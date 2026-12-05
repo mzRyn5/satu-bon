@@ -1,0 +1,626 @@
+<!-- View: Dashboard Super Admin (Admin Console & Database Studio) -->
+<section id="view-admin" class="w-full py-6 hidden space-y-5">
+  
+  <!-- Header 1 Baris Ramping: Tombol Kembali (Ikon Saja) + Judul Sejajar + Segmented Pill Nav -->
+  <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-3 border-b border-divider">
+    <!-- Sisi Kiri: Tombol Kembali (Hanya Ikon) + Judul Admin Console Sejajar + Status Pill -->
+    <div class="flex items-center gap-2.5">
+      <button 
+        type="button"
+        onclick="UI.navigate('home')" 
+        class="p-2 rounded-xl border border-divider bg-surface hover:bg-canvas text-coffee transition-all shadow-xs flex items-center justify-center shrink-0 cursor-pointer"
+        title="Kembali ke Beranda"
+      >
+        <i data-lucide="arrow-left" class="w-4 h-4 text-papaya"></i>
+      </button>
+      <div>
+        <div class="flex items-center gap-2">
+          <h2 class="text-base sm:text-lg font-bold text-coffee leading-tight">Admin Console</h2>
+          <span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-papaya-light text-coffee border border-papaya/40">
+            Super Admin
+          </span>
+        </div>
+      </div>
+    </div>
+
+    <!-- Sisi Kanan: Segmented Pill Navigation Bar (Bisa di-swipe horizontal di layar HP) -->
+    <div class="overflow-x-auto max-w-full pb-1 -mx-1 px-1 sm:overflow-visible touch-scroll-x">
+      <div class="inline-flex p-1 rounded-xl bg-surface border border-divider shadow-xs whitespace-nowrap">
+        <button 
+          type="button" 
+          onclick="UI.switchAdminView('users')" 
+          id="admin-nav-btn-users"
+          class="admin-nav-pill px-3.5 py-1.5 rounded-lg text-xs font-bold transition-all flex items-center gap-1.5 cursor-pointer bg-canvas text-coffee shadow-xs shrink-0"
+        >
+          <i data-lucide="users" class="w-3.5 h-3.5 text-papaya"></i>
+          <span>Pengguna</span>
+        </button>
+
+        <button 
+          type="button" 
+          onclick="UI.switchAdminView('entities')" 
+          id="admin-nav-btn-entities"
+          class="admin-nav-pill px-3.5 py-1.5 rounded-lg text-xs font-semibold text-muted hover:text-coffee transition-all flex items-center gap-1.5 cursor-pointer shrink-0"
+        >
+          <i data-lucide="database" class="w-3.5 h-3.5"></i>
+          <span>Database Studio</span>
+        </button>
+
+        <button 
+          type="button" 
+          onclick="UI.switchAdminView('audit')" 
+          id="admin-nav-btn-audit"
+          class="admin-nav-pill px-3.5 py-1.5 rounded-lg text-xs font-semibold text-muted hover:text-coffee transition-all flex items-center gap-1.5 cursor-pointer shrink-0"
+        >
+          <i data-lucide="activity" class="w-3.5 h-3.5"></i>
+          <span>Audit Trail</span>
+        </button>
+
+        <button 
+          type="button" 
+          onclick="UI.switchAdminView('system')" 
+          id="admin-nav-btn-system"
+          class="admin-nav-pill px-3.5 py-1.5 rounded-lg text-xs font-semibold text-muted hover:text-coffee transition-all flex items-center gap-1.5 cursor-pointer shrink-0"
+        >
+          <i data-lucide="rotate-ccw" class="w-3.5 h-3.5 text-red-500"></i>
+          <span>Reset Database</span>
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- Datalist Autocomplete Pengguna untuk Form ID Relasi -->
+  <datalist id="admin-user-id-datalist">
+    <!-- Diisi dinamis oleh UI.populateAdminUserDatalist() -->
+  </datalist>
+
+  <!-- TAB 1: MANAJEMEN PENGGUNA & ROLE -->
+  <div id="admin-panel-users" class="space-y-4">
+    <!-- Toolbar Kontrol Pengguna -->
+    <div class="bg-surface/70 border border-divider rounded-xl p-2.5 shadow-xs flex flex-col md:flex-row items-stretch md:items-center justify-between gap-2.5">
+      <div class="flex flex-wrap items-center gap-2 flex-1">
+        <!-- Input Search User -->
+        <div class="relative w-full sm:w-auto sm:min-w-[180px] sm:flex-1">
+          <i data-lucide="search" class="w-3.5 h-3.5 text-muted absolute left-3 top-1/2 -translate-y-1/2"></i>
+          <input 
+            type="text" 
+            id="admin-search-users" 
+            placeholder="Cari nama atau email pengguna..." 
+            oninput="UI.filterAdminUsers(this.value)"
+            class="w-full pl-8 pr-3 py-1.5 text-xs rounded-lg border border-divider bg-canvas focus:border-papaya focus:outline-none transition-all"
+          >
+        </div>
+
+        <!-- Filter Role -->
+        <select 
+          id="admin-filter-user-role" 
+          onchange="UI.filterAdminUsers()" 
+          class="text-xs font-semibold text-coffee bg-canvas border border-divider rounded-lg px-2.5 py-1.5 focus:outline-none focus:border-papaya cursor-pointer"
+        >
+          <option value="ALL">Semua Role</option>
+          <option value="USER">Role: USER</option>
+          <option value="SUPER_ADMIN">Role: SUPER_ADMIN</option>
+        </select>
+
+        <!-- Filter Status -->
+        <select 
+          id="admin-filter-user-status" 
+          onchange="UI.filterAdminUsers()" 
+          class="text-xs font-semibold text-coffee bg-canvas border border-divider rounded-lg px-2.5 py-1.5 focus:outline-none focus:border-papaya cursor-pointer"
+        >
+          <option value="ALL">Semua Status</option>
+          <option value="ACTIVE">Status: ACTIVE</option>
+          <option value="SUSPENDED">Status: SUSPENDED</option>
+        </select>
+      </div>
+
+      <div class="flex items-center gap-2 self-end md:self-auto">
+        <button 
+          type="button" 
+          onclick="UI.handleResetDatabaseSuperAdmin()" 
+          class="px-3 py-1.5 text-xs font-semibold rounded-lg border border-red-200 text-red-700 bg-red-50 hover:bg-red-100 transition-all flex items-center gap-1.5 cursor-pointer shadow-xs"
+          title="Kosongkan data aplikasi dan pertahankan akun Super Admin yang sudah ada"
+        >
+          <i data-lucide="trash-2" class="w-3.5 h-3.5 text-red-600"></i>
+          <span>Reset ke Super Admin</span>
+        </button>
+        <button onclick="UI.openCreateUserModal()" class="px-3.5 py-1.5 text-xs font-bold rounded-lg bg-coffee hover:bg-coffee-hover text-white shadow-xs inline-flex items-center gap-1.5 shrink-0 transition-all cursor-pointer">
+          <i data-lucide="user-plus" class="w-3.5 h-3.5 text-papaya"></i>
+          <span>Tambah Pengguna</span>
+        </button>
+      </div>
+    </div>
+
+    <!-- Tabel Pengguna -->
+    <div class="bg-canvas border border-divider rounded-2xl overflow-hidden shadow-sm">
+      <div class="overflow-x-auto">
+        <table class="w-full text-left text-xs">
+          <thead class="bg-surface border-b border-divider text-muted uppercase text-[10px] tracking-wider">
+            <tr>
+              <th class="py-3 px-4 font-bold">Pengguna</th>
+              <th class="py-3 px-4 font-bold">Email</th>
+              <th class="py-3 px-4 font-bold text-center">Hak Akses Role</th>
+              <th class="py-3 px-4 font-bold text-center">Status Akun</th>
+              <th class="py-3 px-4 font-bold">Terdaftar</th>
+              <th class="py-3 px-4 font-bold text-right">Aksi</th>
+            </tr>
+          </thead>
+          <tbody id="admin-users-table-body" class="divide-y divide-divider">
+            <!-- Diisi dinamis -->
+          </tbody>
+        </table>
+      </div>
+      <div id="admin-users-empty" class="hidden text-center py-8 text-xs text-muted">
+        Tidak ada data pengguna yang sesuai dengan filter pencarian.
+      </div>
+    </div>
+  </div>
+
+  <!-- TAB 2: CRUD SELURUH TABEL ENTITAS (12 TABEL) -->
+  <div id="admin-panel-entities" class="space-y-3 hidden">
+    <!-- Toolbar Kontrol CRUD Entitas -->
+    <div class="bg-surface/70 border border-divider rounded-xl p-2.5 shadow-xs flex flex-col md:flex-row items-stretch md:items-center justify-between gap-2.5">
+      <div class="flex flex-wrap items-center gap-2 flex-1">
+        <!-- Pemilih 12 Tabel Entitas -->
+        <div class="relative w-full sm:w-auto sm:min-w-[220px]">
+          <select 
+            id="admin-entity-table-select" 
+            onchange="UI.loadAdminEntityTable(this.value)"
+            class="w-full text-xs font-bold text-coffee bg-canvas border border-divider rounded-lg px-3 py-1.5 focus:outline-none focus:border-papaya cursor-pointer shadow-xs"
+          >
+            <!-- 6 Tabel Sistem Inti (V2 Streamlined) -->
+            <option value="USERS">USERS (Data Akun Pengguna)</option>
+            <option value="BANK_ACCOUNTS">BANK_ACCOUNTS (Rekening Bank)</option>
+            <option value="EXPENSES" selected>EXPENSES (Transaksi Catat Bon)</option>
+            <option value="EXPENSE_SHARES">EXPENSE_SHARES (Porsi Peserta Bon)</option>
+            <option value="REIMBURSEMENTS">REIMBURSEMENTS (Tagihan, Pelunasan & Bukti)</option>
+            <option value="AUDIT_LOGS">AUDIT_LOGS (Log Aktivitas Audit)</option>
+          </select>
+        </div>
+
+        <!-- Input Search Baris Tabel -->
+        <div class="relative w-full sm:w-auto sm:min-w-[160px] sm:flex-1">
+          <i data-lucide="search" class="w-3.5 h-3.5 text-muted absolute left-3 top-1/2 -translate-y-1/2"></i>
+          <input 
+            type="text" 
+            id="admin-entity-search-input" 
+            placeholder="Cari data dalam tabel ini..." 
+            oninput="UI.filterAdminEntityTable(this.value)"
+            class="w-full pl-8 pr-3 py-1.5 text-xs rounded-lg border border-divider bg-canvas focus:border-papaya focus:outline-none transition-all"
+          >
+        </div>
+
+        <!-- Counter Total Baris -->
+        <span id="admin-entity-row-count-badge" class="px-2.5 py-1 rounded-lg bg-canvas text-coffee text-[11px] font-bold border border-divider whitespace-nowrap shadow-xs">
+          0 Baris
+        </span>
+      </div>
+
+      <div class="flex items-center gap-2 self-end md:self-auto">
+        <button onclick="UI.openCreateEntityRowModal()" class="px-3.5 py-1.5 text-xs font-bold rounded-lg bg-coffee hover:bg-coffee-hover text-white shadow-xs inline-flex items-center gap-1.5 shrink-0 transition-all cursor-pointer">
+          <i data-lucide="plus-circle" class="w-3.5 h-3.5 text-papaya"></i>
+          <span>Tambah Baris</span>
+        </button>
+      </div>
+    </div>
+
+    <!-- Tabel Dinamis Seluruh Entitas -->
+    <div class="bg-canvas border border-divider rounded-2xl overflow-hidden shadow-sm">
+      <div class="overflow-x-auto max-h-[550px] overflow-y-auto">
+        <table class="w-full text-left text-xs whitespace-nowrap">
+          <thead id="admin-entity-table-head" class="bg-surface border-b border-divider text-muted uppercase text-[10px] tracking-wider sticky top-0 z-10 shadow-xs">
+            <!-- Header kolom dinamis -->
+          </thead>
+          <tbody id="admin-entity-table-body" class="divide-y divide-divider font-mono text-[11px]">
+            <!-- Body baris data dinamis -->
+          </tbody>
+        </table>
+      </div>
+      <div id="admin-entity-table-empty" class="hidden text-center py-10 text-xs text-muted">
+        Tidak ada data baris pada tabel ini.
+      </div>
+    </div>
+  </div>
+
+  <!-- TAB 3: JEJAK AUDIT TRAIL -->
+  <div id="admin-panel-audit" class="space-y-4 hidden">
+    <div class="bg-canvas border border-divider rounded-2xl p-4 shadow-sm flex items-center justify-between">
+      <div>
+        <h3 class="text-xs font-bold text-coffee uppercase tracking-wide">Jejak Audit Aktivitas Sistem</h3>
+        <p class="text-[11px] text-muted">Merekam setiap aksi administratif, perubahan role, dan manipulasi data entitas.</p>
+      </div>
+    </div>
+
+    <div class="bg-canvas border border-divider rounded-2xl overflow-hidden shadow-sm">
+      <div class="overflow-x-auto max-h-[500px] overflow-y-auto">
+        <table class="w-full text-left text-xs">
+          <thead class="bg-surface border-b border-divider text-muted uppercase text-[10px] tracking-wider sticky top-0 z-10 shadow-xs">
+            <tr>
+              <th class="py-3 px-4 font-bold">Waktu</th>
+              <th class="py-3 px-4 font-bold">Pelaku</th>
+              <th class="py-3 px-4 font-bold">Aksi</th>
+              <th class="py-3 px-4 font-bold">Entitas</th>
+              <th class="py-3 px-4 font-bold">ID Target</th>
+              <th class="py-3 px-4 font-bold">Rincian Perubahan (JSON)</th>
+            </tr>
+          </thead>
+          <tbody id="admin-audit-table-body" class="divide-y divide-divider font-mono text-[11px]">
+            <!-- Diisi dinamis -->
+          </tbody>
+        </table>
+      </div>
+    </div>
+  </div>
+
+  <!-- TAB 4: PUSAT RESET DATABASE & PEMELIHARAAN SUPER ADMIN -->
+  <div id="admin-panel-system" class="space-y-6 hidden">
+    <!-- Card Utama: Pembersihan & Reset Seluruh Database (Fokus Utama Admin) -->
+    <div class="bg-canvas border border-red-200 rounded-2xl p-6 shadow-sm space-y-5">
+      <div class="flex items-center justify-between pb-4 border-b border-red-100">
+        <div class="flex items-center gap-3">
+          <div class="w-10 h-10 rounded-xl bg-red-100 text-red-700 flex items-center justify-center shrink-0">
+            <i data-lucide="alert-triangle" class="w-5 h-5 text-red-600"></i>
+          </div>
+          <div>
+            <div class="flex items-center gap-2">
+              <h3 class="text-base font-bold text-red-700">Pusat Reset Seluruh Database</h3>
+              <span class="px-2 py-0.5 rounded-full text-[10px] font-extrabold bg-red-100 text-red-800 border border-red-300">
+                Zona Kritis Super Admin
+              </span>
+            </div>
+            <p class="text-xs text-muted mt-0.5">Kosongkan seluruh data transaksi dan akun umum, dengan mempertahankan akun Super Admin</p>
+          </div>
+        </div>
+      </div>
+
+      <!-- Ringkasan Transparan Matriks Dampak -->
+      <div class="grid grid-cols-1 md:grid-cols-2 gap-4 text-xs">
+        <!-- Kolom Kiri: Yang Dikosongkan / Dihapus -->
+        <div class="p-4 rounded-xl bg-red-50/60 border border-red-200/80 space-y-2">
+          <div class="font-bold text-red-800 flex items-center gap-1.5">
+            <i data-lucide="trash-2" class="w-4 h-4 text-red-600"></i>
+            <span>Data yang Akan Dihapus / Dikosongkan:</span>
+          </div>
+          <ul class="space-y-1 text-red-900/80 pl-5 list-disc text-[11px]">
+            <li><strong>EXPENSES:</strong> Seluruh riwayat transaksi bon & struk</li>
+            <li><strong>EXPENSE_ITEMS:</strong> Seluruh rincian item menu makanan/minuman</li>
+            <li><strong>EXPENSE_SHARES:</strong> Seluruh pembagian porsi & hitungan pajak</li>
+            <li><strong>SETTLEMENTS:</strong> Seluruh bukti transfer dan pelunasan</li>
+            <li><strong>AUDIT_LOGS:</strong> Seluruh jejak riwayat aktivitas sistem</li>
+            <li><strong>USERS:</strong> Seluruh akun pengguna biasa (ber-role <code>USER</code>)</li>
+          </ul>
+        </div>
+
+        <!-- Kolom Kanan: Yang Dilindungi & Dipertahankan -->
+        <div class="p-4 rounded-xl bg-emerald-50/70 border border-emerald-200 space-y-2">
+          <div class="font-bold text-emerald-800 flex items-center gap-1.5">
+            <i data-lucide="shield-check" class="w-4 h-4 text-emerald-600"></i>
+            <span>Data yang Tetap Dilindungi & Dipertahankan:</span>
+          </div>
+          <ul class="space-y-1 text-emerald-900/80 pl-5 list-disc text-[11px]">
+            <li><strong>Akun Super Admin:</strong> Seluruh akun ber-role <code>SUPER_ADMIN</code> tetap utuh (email, kata sandi terenkripsi, & profil tidak dihapus)</li>
+            <li><strong>Struktur Database:</strong> 6 Tabel spreadsheet tetap utuh beserta baris header kolomnya</li>
+            <li><strong>Koneksi & Sesi:</strong> Hak akses konsol admin tetap aktif setelah pembersihan</li>
+          </ul>
+        </div>
+      </div>
+
+      <!-- Daftar Akun Super Admin yang Dilindungi -->
+      <div class="p-3.5 rounded-xl bg-surface border border-divider space-y-2">
+        <div class="flex items-center justify-between text-xs">
+          <div class="font-bold text-coffee flex items-center gap-1.5">
+            <i data-lucide="lock" class="w-3.5 h-3.5 text-papaya"></i>
+            <span>Akun Super Admin yang Terdeteksi & Terlindungi:</span>
+          </div>
+          <span class="text-[10px] text-muted font-mono" id="admin-reset-superadmin-count">1 Akun Terdeteksi</span>
+        </div>
+        <div id="admin-reset-superadmin-list" class="flex flex-wrap gap-2 pt-1">
+          <!-- Diisi dinamis oleh UI.loadAdminResetConfig() -->
+          <span class="px-2.5 py-1 rounded-lg text-xs font-semibold bg-canvas border border-divider text-coffee flex items-center gap-1.5 shadow-2xs">
+            <span class="w-2 h-2 rounded-full bg-emerald-500"></span>
+            <span>admin@gmail.com</span>
+            <span class="text-[10px] text-muted">(Super Admin)</span>
+          </span>
+        </div>
+      </div>
+
+      <!-- Tombol Aksi Buka Modal Konfirmasi -->
+      <div class="pt-2 flex flex-col sm:flex-row items-stretch sm:items-center justify-between gap-3 border-t border-red-100">
+        <p class="text-[11px] text-muted">
+          Pembersihan memerlukan konfirmasi keamanan ketik kata <code>RESET</code>.
+        </p>
+        <button 
+          type="button" 
+          onclick="UI.openResetDatabaseModal()" 
+          class="px-5 py-2.5 text-xs font-bold rounded-xl bg-red-600 hover:bg-red-700 text-white shadow-sm inline-flex items-center justify-center gap-2 transition-all cursor-pointer"
+        >
+          <i data-lucide="trash-2" class="w-4 h-4"></i>
+          <span>Mulai Reset Seluruh Database...</span>
+        </button>
+      </div>
+    </div>
+
+    <!-- Card 2: Pengaturan Tambahan (Google OAuth 2.0 Integration) -->
+    <div class="bg-canvas border border-divider rounded-2xl p-6 shadow-sm space-y-4">
+      <div class="flex items-center justify-between pb-3 border-b border-divider">
+        <div class="flex items-center gap-2.5">
+          <div class="w-8 h-8 rounded-xl bg-papaya-light text-coffee flex items-center justify-center">
+            <svg class="w-4 h-4" viewBox="0 0 24 24">
+              <path fill="#4285F4" d="M22.56 12.25c0-.78-.07-1.53-.2-2.25H12v4.26h5.92c-.26 1.37-1.04 2.53-2.21 3.31v2.77h3.57c2.08-1.92 3.28-4.74 3.28-8.09z"/>
+              <path fill="#34A853" d="M12 23c2.97 0 5.46-.98 7.28-2.66l-3.57-2.77c-.98.66-2.23 1.06-3.71 1.06-2.86 0-5.29-1.93-6.16-4.53H2.18v2.84C3.99 20.53 7.7 23 12 23z"/>
+              <path fill="#FBBC05" d="M5.84 14.09c-.22-.66-.35-1.36-.35-2.09s.13-1.43.35-2.09V7.06H2.18C1.43 8.55 1 10.22 1 12s.43 3.45 1.18 4.94l2.85-2.22.81-.63z"/>
+              <path fill="#EA4335" d="M12 5.38c1.62 0 3.06.56 4.21 1.64l3.15-3.15C17.45 2.09 14.97 1 12 1 7.7 1 3.99 3.47 2.18 7.06l3.66 2.84c.87-2.6 3.3-4.52 6.16-4.52z"/>
+            </svg>
+          </div>
+          <div>
+            <h3 class="text-sm font-bold text-coffee">Konfigurasi Tambahan: Google OAuth 2.0 Client ID</h3>
+            <p class="text-[11px] text-muted">Integrasi Google Sign-In Resmi untuk akses 1-klik pengguna</p>
+          </div>
+        </div>
+        <span id="admin-google-status-badge" class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-amber-100 text-amber-800 border border-amber-300">
+          Memeriksa...
+        </span>
+      </div>
+
+      <div class="space-y-3">
+        <div>
+          <label class="block text-xs font-semibold text-coffee mb-1">Google OAuth Client ID (Web Client)</label>
+          <div class="flex gap-2">
+            <input 
+              type="text" 
+              id="admin-google-client-id-input" 
+              placeholder="Contoh: 123456789-abcdef.apps.googleusercontent.com" 
+              class="flex-1 px-3 py-2 text-xs rounded-xl border border-divider bg-surface focus:bg-canvas focus:border-papaya focus:outline-none font-mono"
+            >
+            <button 
+              type="button" 
+              onclick="UI.saveGoogleClientIdFromAdmin()" 
+              class="px-4 py-2 text-xs font-bold rounded-xl bg-coffee hover:bg-coffee-hover text-white shadow-xs inline-flex items-center gap-1.5 shrink-0 transition-all cursor-pointer"
+            >
+              <i data-lucide="save" class="w-3.5 h-3.5 text-papaya"></i>
+              <span>Simpan Client ID</span>
+            </button>
+          </div>
+        </div>
+
+        <div class="p-3 rounded-xl bg-surface border border-divider text-[11px] text-muted space-y-1">
+          <p class="font-semibold text-coffee flex items-center gap-1.5">
+            <i data-lucide="info" class="w-3.5 h-3.5 text-papaya"></i>
+            <span>Cara Mendapatkan Google Client ID:</span>
+          </p>
+          <ol class="list-decimal pl-5 space-y-0.5">
+            <li>Buka <strong>Google Cloud Console</strong> &gt; <em>APIs & Services</em> &gt; <em>Credentials</em>.</li>
+            <li>Buat <strong>OAuth 2.0 Client ID</strong> dengan tipe <strong>Web application</strong>.</li>
+            <li>Tambahkan URL origin web app Apps Script Anda (misal <code>https://script.google.com</code>) ke Authorized JavaScript origins.</li>
+            <li>Salin Client ID ke input di atas lalu klik <strong>Simpan Client ID</strong>.</li>
+          </ol>
+        </div>
+      </div>
+    </div>
+  </div>
+  <div id="modal-admin-user" class="fixed inset-0 z-50 bg-black/50 backdrop-blur-xs flex items-center justify-center p-4 hidden">
+    <div class="bg-canvas border border-divider rounded-2xl w-full max-w-md p-6 shadow-xl space-y-4">
+      <div class="flex items-center justify-between border-b border-divider pb-3">
+        <div class="flex items-center gap-2">
+          <div class="w-8 h-8 rounded-xl bg-papaya-light text-coffee flex items-center justify-center">
+            <i data-lucide="user-cog" class="w-4 h-4 text-papaya"></i>
+          </div>
+          <div>
+            <h3 id="modal-admin-user-title" class="text-sm font-bold text-coffee">Tambah Pengguna Baru</h3>
+            <p class="text-[11px] text-muted">Atur data profil dan hak akses role akun</p>
+          </div>
+        </div>
+        <button onclick="UI.closeModal('modal-admin-user')" class="p-1 rounded-lg text-muted hover:text-coffee hover:bg-surface">
+          <i data-lucide="x" class="w-4 h-4"></i>
+        </button>
+      </div>
+
+      <form onsubmit="UI.handleSaveAdminUser(event)" class="space-y-3.5 text-xs">
+        <input type="hidden" id="admin-user-form-id">
+
+        <div>
+          <label class="block font-bold text-coffee mb-1">Nama Lengkap</label>
+          <input type="text" id="admin-user-form-name" required placeholder="Contoh: Dimas Setiawan" class="w-full px-3 py-2 rounded-xl border border-divider bg-surface focus:bg-canvas focus:border-papaya focus:outline-none">
+        </div>
+
+        <div>
+          <label class="block font-bold text-coffee mb-1">Alamat Email</label>
+          <input type="email" id="admin-user-form-email" required placeholder="contoh@satubon.local" class="w-full px-3 py-2 rounded-xl border border-divider bg-surface focus:bg-canvas focus:border-papaya focus:outline-none">
+        </div>
+
+        <div>
+          <label class="block font-bold text-coffee mb-1">
+            <span>Password</span>
+            <span id="admin-user-form-password-hint" class="font-normal text-muted">(Wajib untuk pengguna baru)</span>
+          </label>
+          <input type="password" id="admin-user-form-password" placeholder="Minimal 6 karakter" class="w-full px-3 py-2 rounded-xl border border-divider bg-surface focus:bg-canvas focus:border-papaya focus:outline-none">
+        </div>
+
+        <div class="grid grid-cols-2 gap-3">
+          <div>
+            <label class="block font-bold text-coffee mb-1">Hak Akses Role</label>
+            <select id="admin-user-form-role" class="w-full px-3 py-2 rounded-xl border border-divider bg-surface font-semibold text-coffee focus:border-papaya focus:outline-none cursor-pointer">
+              <option value="USER">USER (Pengguna Biasa)</option>
+              <option value="SUPER_ADMIN">SUPER_ADMIN (Hak Penuh)</option>
+            </select>
+          </div>
+
+          <div>
+            <label class="block font-bold text-coffee mb-1">Status Akun</label>
+            <select id="admin-user-form-status" class="w-full px-3 py-2 rounded-xl border border-divider bg-surface font-semibold text-coffee focus:border-papaya focus:outline-none cursor-pointer">
+              <option value="ACTIVE">ACTIVE (Aktif)</option>
+              <option value="SUSPENDED">SUSPENDED (Ditangguhkan)</option>
+            </select>
+          </div>
+        </div>
+
+        <div class="flex items-center justify-end gap-2 pt-2 border-t border-divider mt-4">
+          <button type="button" onclick="UI.closeModal('modal-admin-user')" class="px-4 py-2 text-xs font-semibold rounded-xl border border-divider text-muted hover:text-coffee hover:bg-surface">
+            Batal
+          </button>
+          <button type="submit" id="btn-save-admin-user" class="px-4 py-2 text-xs font-bold rounded-xl bg-coffee hover:bg-coffee-hover text-white shadow inline-flex items-center gap-1.5">
+            <i data-lucide="check" class="w-3.5 h-3.5 text-papaya"></i>
+            <span>Simpan Pengguna</span>
+          </button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- MODAL 2: FORM DINAMIS CRUD BARIS ENTITAS TABEL -->
+  <div id="modal-admin-entity-row" class="fixed inset-0 z-50 bg-black/50 backdrop-blur-xs flex items-center justify-center p-4 hidden">
+    <div class="bg-canvas border border-divider rounded-2xl w-full max-w-xl max-h-[85vh] flex flex-col p-6 shadow-xl space-y-4">
+      <div class="flex items-center justify-between border-b border-divider pb-3">
+        <div class="flex items-center gap-2">
+          <div class="w-8 h-8 rounded-xl bg-papaya-light text-coffee flex items-center justify-center">
+            <i data-lucide="edit-3" class="w-4 h-4 text-papaya"></i>
+          </div>
+          <div>
+            <h3 id="modal-admin-row-title" class="text-sm font-bold text-coffee">Form Baris Entitas</h3>
+            <p id="modal-admin-row-subtitle" class="text-[11px] text-muted">Tabel: USERS</p>
+          </div>
+        </div>
+        <button onclick="UI.closeModal('modal-admin-entity-row')" class="p-1 rounded-lg text-muted hover:text-coffee hover:bg-surface">
+          <i data-lucide="x" class="w-4 h-4"></i>
+        </button>
+      </div>
+
+      <form id="admin-dynamic-row-form" onsubmit="UI.handleSaveAdminEntityRow(event)" class="space-y-3.5 text-xs overflow-y-auto pr-1 flex-1">
+        <input type="hidden" id="admin-row-table-name">
+        <input type="hidden" id="admin-row-is-edit">
+        <input type="hidden" id="admin-row-pk-column">
+        <input type="hidden" id="admin-row-pk-value">
+
+        <!-- Container Field Dinamis -->
+        <div id="admin-dynamic-fields-container" class="space-y-3">
+          <!-- Diisi otomatis berdasarkan kolom tabel -->
+        </div>
+
+        <div class="flex items-center justify-end gap-2 pt-3 border-t border-divider">
+          <button type="button" onclick="UI.closeModal('modal-admin-entity-row')" class="px-4 py-2 text-xs font-semibold rounded-xl border border-divider text-muted hover:text-coffee hover:bg-surface">
+            Batal
+          </button>
+          <button type="submit" id="btn-save-admin-entity-row" class="px-4 py-2 text-xs font-bold rounded-xl bg-coffee hover:bg-coffee-hover text-white shadow inline-flex items-center gap-1.5">
+            <i data-lucide="save" class="w-3.5 h-3.5 text-papaya"></i>
+            <span>Simpan Data</span>
+          </button>
+        </div>
+      </form>
+    </div>
+  </div>
+
+  <!-- MODAL 3: KONFIRMASI KEAMANAN DUA TAHAP RESET DATABASE -->
+  <div id="modal-admin-confirm-reset" class="fixed inset-0 z-50 bg-black/60 backdrop-blur-xs flex items-center justify-center p-4 hidden">
+    <div class="bg-canvas border border-red-200 rounded-2xl w-full max-w-md p-6 shadow-2xl space-y-4 animate-in fade-in zoom-in-95 duration-200">
+      <div class="flex items-center justify-between border-b border-red-100 pb-3">
+        <div class="flex items-center gap-2.5">
+          <div class="w-9 h-9 rounded-xl bg-red-100 text-red-700 flex items-center justify-center shrink-0">
+            <i data-lucide="alert-octagon" class="w-5 h-5 text-red-600"></i>
+          </div>
+          <div>
+            <h3 class="text-sm font-bold text-red-700">Konfirmasi Kritis Reset Database</h3>
+            <p class="text-[11px] text-muted">Tindakan ini permanen dan tidak dapat dibatalkan</p>
+          </div>
+        </div>
+        <button type="button" onclick="UI.closeResetDatabaseModal()" class="p-1.5 rounded-lg text-muted hover:text-coffee hover:bg-surface transition-all">
+          <i data-lucide="x" class="w-4 h-4"></i>
+        </button>
+      </div>
+
+      <div class="space-y-3 text-xs">
+        <p class="text-muted leading-relaxed">
+          Anda akan mengosongkan seluruh data bon, item, pembagian, pelunasan, jejak audit, dan menghapus seluruh akun pengguna umum. Hanya akun <strong>Super Admin</strong> yang akan dipertahankan.
+        </p>
+
+        <div class="p-3 rounded-xl bg-red-50 border border-red-200 text-red-900 space-y-1.5">
+          <label class="block font-bold">
+            Ketik kata <span class="font-mono text-red-700 bg-red-100 px-1 py-0.5 rounded border border-red-300">RESET</span> di bawah ini untuk mengonfirmasi:
+          </label>
+          <input 
+            type="text" 
+            id="admin-reset-confirm-input" 
+            placeholder="Ketik RESET" 
+            oninput="UI.onResetDbInput(this.value)" 
+            autocomplete="off"
+            class="w-full px-3 py-2 rounded-xl border border-red-300 bg-canvas text-coffee font-mono font-bold text-sm tracking-widest focus:border-red-600 focus:outline-none uppercase"
+          >
+        </div>
+      </div>
+
+      <div class="flex items-center justify-end gap-2 pt-3 border-t border-divider">
+        <button 
+          type="button" 
+          onclick="UI.closeResetDatabaseModal()" 
+          class="px-4 py-2 text-xs font-semibold rounded-xl border border-divider text-muted hover:text-coffee hover:bg-surface cursor-pointer"
+        >
+          Batal
+        </button>
+        <button 
+          type="button" 
+          id="btn-confirm-reset-db" 
+          onclick="UI.executeResetDatabaseSuperAdmin()" 
+          disabled 
+          class="px-4 py-2 text-xs font-bold rounded-xl bg-red-600 text-white shadow opacity-50 cursor-not-allowed inline-flex items-center gap-1.5 transition-all"
+        >
+          <i data-lucide="trash-2" class="w-3.5 h-3.5"></i>
+          <span>Konfirmasi Reset Total</span>
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- MODAL 4: HASIL RESET KATA SANDI SEMENTARA (KHUSUS SUPER ADMIN) -->
+  <div id="modal-admin-temp-password" class="fixed inset-0 z-50 bg-black/60 backdrop-blur-xs flex items-center justify-center p-4 hidden">
+    <div class="bg-canvas border border-amber-200 rounded-2xl w-full max-w-sm p-6 shadow-2xl space-y-4 animate-in fade-in zoom-in-95 duration-200">
+      <div class="flex items-center justify-between border-b border-amber-100 pb-3">
+        <div class="flex items-center gap-2.5">
+          <div class="w-9 h-9 rounded-xl bg-amber-100 text-amber-800 flex items-center justify-center shrink-0">
+            <i data-lucide="key" class="w-5 h-5 text-amber-700"></i>
+          </div>
+          <div>
+            <h3 class="text-sm font-bold text-coffee">Kata Sandi Sementara</h3>
+            <p id="admin-temp-user-info" class="text-[11px] text-muted">Untuk: Pengguna</p>
+          </div>
+        </div>
+        <button type="button" onclick="UI.closeModal('modal-admin-temp-password')" class="p-1.5 rounded-lg text-muted hover:text-coffee hover:bg-surface transition-all cursor-pointer">
+          <i data-lucide="x" class="w-4 h-4"></i>
+        </button>
+      </div>
+
+      <div class="space-y-3 text-xs">
+        <p class="text-muted leading-relaxed">
+          Kata sandi berhasil direset. Silakan berikan kata sandi sementara ini kepada pengguna:
+        </p>
+
+        <!-- Kotak Password Monospace + Tombol Hanya Ikon Salin Saja -->
+        <div class="flex items-center justify-between p-3 rounded-xl bg-amber-50/70 border border-amber-200">
+          <span id="admin-temp-password-text" class="font-mono font-extrabold text-base text-coffee tracking-wider select-all">SB#000000</span>
+          <button 
+            type="button" 
+            onclick="UI.copyTempPassword()" 
+            class="p-2 rounded-lg bg-coffee hover:bg-coffee-hover text-white transition-all shadow-xs cursor-pointer flex items-center justify-center shrink-0" 
+            title="Salin Kata Sandi"
+          >
+            <i data-lucide="copy" class="w-4 h-4"></i>
+          </button>
+        </div>
+
+        <div class="p-2.5 rounded-xl bg-surface border border-divider text-[11px] text-muted flex items-start gap-2">
+          <i data-lucide="info" class="w-4 h-4 text-amber-600 shrink-0 mt-0.5"></i>
+          <span>Pengguna disarankan segera mengganti kata sandi setelah berhasil login kembali.</span>
+        </div>
+      </div>
+
+      <div class="flex items-center justify-end pt-3 border-t border-divider">
+        <button 
+          type="button" 
+          onclick="UI.closeModal('modal-admin-temp-password')" 
+          class="px-4 py-2 text-xs font-semibold rounded-xl bg-coffee hover:bg-coffee-hover text-white transition-all cursor-pointer"
+        >
+          Tutup
+        </button>
+      </div>
+    </div>
+  </div>
+
+</section>

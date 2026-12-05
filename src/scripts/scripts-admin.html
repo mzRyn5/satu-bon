@@ -1,0 +1,1461 @@
+<script>
+  /**
+   * scripts/scripts-admin.html — Super Admin Studio & Database Maintenance
+   * Mengelola panel manajemen user, reset password sementara, browser seluruh entitas tabel,
+   * audit trail, dan reset database komprehensif.
+   */
+  window.UI = window.UI || {};
+  Object.assign(window.UI, {
+    _adminActiveTab: 'users',
+    _adminUsersList: [],
+    _adminEntityCurrentTable: 'USERS',
+    _adminEntityTableData: null,
+    _adminEntityFilterQuery: '',
+    _adminUserFilterQuery: '',
+
+// --- Admin Console Views (Dropdown Selector Terpadu) ---
+    _adminActiveView: 'users',
+
+    populateAdminUserDatalist() {
+      const datalist = document.getElementById('admin-user-id-datalist');
+      if (!datalist) return;
+      const users = State.get().allUsersForPicker || this._adminUsersList || [];
+      datalist.innerHTML = users.map(u => `<option value="${u.user_id}">${u.display_name} (${u.email || u.role})</option>`).join('');
+    },
+
+    getEntityFieldMeta(columnName, tableName) {
+      const col = String(columnName || '').trim();
+      const colLower = col.toLowerCase();
+      const tName = String(tableName || '').toUpperCase();
+
+      // 1. Timestamps (otomatis dihitung server)
+      if (colLower === 'created_at' || colLower === 'updated_at') {
+        return {
+          type: 'timestamp',
+          label: col,
+          hint: 'Dihitung otomatis oleh server'
+        };
+      }
+
+      // 2. Foreign Key Pengguna
+      const userFkCols = [
+        'user_id', 'actor_user_id', 'to_user_id', 'from_user_id', 
+        'recorded_by_user_id', 'created_by_user_id', 'payer_user_id', 
+        'uploaded_by_user_id', 'recipient_user_id', 'owner_user_id'
+      ];
+      if (userFkCols.includes(colLower)) {
+        return {
+          type: 'id',
+          prefix: 'usr_',
+          label: 'ID Pengguna',
+          hint: 'Format standar: usr_xxx (Bisa pilih pengguna dari opsi)',
+          datalist: 'admin-user-id-datalist',
+          placeholder: 'usr_...'
+        };
+      }
+
+      // 3. ID / Primary Key spesifik entitas
+      if (colLower === 'expense_id') {
+        return {
+          type: 'id',
+          prefix: 'exp_',
+          label: 'ID Transaksi Bon',
+          hint: 'Format standar: exp_xxx atau exp_YYYYMMDD_xxx',
+          placeholder: 'exp_...'
+        };
+      }
+      if (colLower === 'expense_share_id') {
+        return {
+          type: 'id',
+          prefix: 'shr_',
+          label: 'ID Porsi Bon',
+          hint: 'Format standar: shr_xxx',
+          placeholder: 'shr_...'
+        };
+      }
+      if (colLower === 'reimbursement_id') {
+        return {
+          type: 'id',
+          prefix: 'reimb_',
+          label: 'ID Reimburse',
+          hint: 'Format standar: reimb_xxx',
+          placeholder: 'reimb_...'
+        };
+      }
+      if (colLower === 'group_id') {
+        return {
+          type: 'id',
+          prefix: 'grp_',
+          label: 'ID Grup',
+          hint: 'Format standar: grp_xxx',
+          placeholder: 'grp_...'
+        };
+      }
+      if (colLower === 'membership_id') {
+        return {
+          type: 'id',
+          prefix: 'mbr_',
+          label: 'ID Keanggotaan',
+          hint: 'Format standar: mbr_xxx',
+          placeholder: 'mbr_...'
+        };
+      }
+      if (colLower === 'bank_account_id') {
+        return {
+          type: 'id',
+          prefix: 'bnk_',
+          label: 'ID Rekening Bank',
+          hint: 'Format standar: bnk_xxx',
+          placeholder: 'bnk_...'
+        };
+      }
+      if (colLower === 'attachment_id' || colLower === 'drive_file_id') {
+        return {
+          type: 'id',
+          prefix: 'att_',
+          label: 'ID Lampiran / File',
+          hint: 'Format standar: att_xxx',
+          placeholder: 'att_...'
+        };
+      }
+      if (colLower === 'audit_id') {
+        return {
+          type: 'id',
+          prefix: 'aud_',
+          label: 'ID Audit Trail',
+          hint: 'Format standar: aud_xxx',
+          placeholder: 'aud_...'
+        };
+      }
+      if (colLower === 'formula_id') {
+        return {
+          type: 'id',
+          prefix: 'form_',
+          label: 'ID Formula',
+          hint: 'Format standar: form_xxx',
+          placeholder: 'form_...'
+        };
+      }
+      if (colLower === 'category_id') {
+        return {
+          type: 'id',
+          prefix: 'cat_',
+          label: 'ID Kategori',
+          hint: 'Format standar: cat_xxx',
+          placeholder: 'cat_...'
+        };
+      }
+      if (colLower === 'notification_id') {
+        return {
+          type: 'id',
+          prefix: 'notif_',
+          label: 'ID Notifikasi',
+          hint: 'Format standar: notif_xxx',
+          placeholder: 'notif_...'
+        };
+      }
+      if (colLower === 'content_id') {
+        return {
+          type: 'id',
+          prefix: 'cnt_',
+          label: 'ID Konten',
+          hint: 'Format standar: cnt_xxx',
+          placeholder: 'cnt_...'
+        };
+      }
+      if (colLower.endsWith('_id') || colLower === 'id') {
+        return {
+          type: 'id',
+          prefix: 'id_',
+          label: 'ID Entitas',
+          hint: 'Format standar: id_xxx',
+          placeholder: 'id_...'
+        };
+      }
+
+      // 4. Kolom Tipe Enum
+      if (colLower === 'role') {
+        return {
+          type: 'enum',
+          options: ['USER', 'SUPER_ADMIN'],
+          hint: 'Pilihan role akses pengguna',
+          label: 'Role Akun'
+        };
+      }
+      if (colLower === 'status') {
+        if (tName === 'USERS') {
+          return { type: 'enum', options: ['ACTIVE', 'SUSPENDED', 'DELETED'], hint: 'Status aktifitas akun pengguna', label: 'Status Pengguna' };
+        }
+        if (tName === 'BANK_ACCOUNTS') {
+          return { type: 'enum', options: ['ACTIVE', 'DELETED'], hint: 'Status keaktifan rekening bank', label: 'Status Rekening' };
+        }
+        if (tName === 'GROUPS') {
+          return { type: 'enum', options: ['ACTIVE', 'ARCHIVED'], hint: 'Status grup patungan', label: 'Status Grup' };
+        }
+        if (tName === 'GROUP_MEMBERS') {
+          return { type: 'enum', options: ['ACTIVE', 'LEFT', 'REMOVED'], hint: 'Status anggota di grup', label: 'Status Anggota' };
+        }
+        if (tName === 'EXPENSES') {
+          return { type: 'enum', options: ['ACTIVE', 'CANCELLED'], hint: 'Status pengeluaran transaksi', label: 'Status Bon' };
+        }
+        if (tName === 'REIMBURSEMENTS') {
+          return { type: 'enum', options: ['RECORDED', 'PAID', 'CANCELLED'], hint: 'Status pelunasan hutang', label: 'Status Pelunasan' };
+        }
+        return { type: 'enum', options: ['ACTIVE', 'INACTIVE'], hint: 'Status keaktifan entitas', label: 'Status Entitas' };
+      }
+      if (colLower === 'visibility') {
+        return { type: 'enum', options: ['PUBLIC', 'PRIVATE'], hint: 'Visibilitas data rekening', label: 'Visibilitas' };
+      }
+      if (colLower === 'currency') {
+        return { type: 'enum', options: ['IDR'], hint: 'Mata uang transaksi', label: 'Mata Uang' };
+      }
+      if (colLower === 'split_method') {
+        return { type: 'enum', options: ['EQUAL', 'FORMULA', 'MANUAL', 'ITEMIZED'], hint: 'Metode pembagian bon', label: 'Metode Split' };
+      }
+      if (colLower === 'member_role') {
+        return { type: 'enum', options: ['MEMBER', 'OWNER'], hint: 'Peran anggota grup', label: 'Peran Anggota' };
+      }
+      if (colLower === 'auth_provider') {
+        return { type: 'enum', options: ['EMAIL', 'GOOGLE'], hint: 'Penyedia otentikasi login', label: 'Auth Provider' };
+      }
+      if (colLower === 'is_default') {
+        return { type: 'enum', options: ['false', 'true'], hint: 'Rekening penerimaan utama', label: 'Rekening Utama' };
+      }
+      if (colLower === 'content_type') {
+        return { type: 'enum', options: ['BANNER', 'GUIDE_SLIDE', 'ANNOUNCEMENT'], hint: 'Format jenis konten', label: 'Tipe Konten' };
+      }
+      if (colLower === 'event_type') {
+        return { type: 'enum', options: ['EXPENSE_CREATED', 'EXPENSE_UPDATED', 'REIMBURSEMENT_SETTLED', 'GROUP_INVITE', 'SYSTEM'], hint: 'Jenis event notifikasi', label: 'Tipe Event' };
+      }
+      if (colLower === 'entity_type') {
+        return { type: 'enum', options: ['EXPENSE', 'REIMBURSEMENT', 'GROUP', 'SYSTEM', 'USER', 'BANK_ACCOUNT'], hint: 'Jenis tabel / entitas', label: 'Tipe Entitas' };
+      }
+      if (colLower === 'mime_type') {
+        return { type: 'enum', options: ['image/jpeg', 'image/png', 'image/webp', 'application/pdf'], hint: 'Tipe format file lampiran', label: 'MIME Type' };
+      }
+
+      // 5. Kolom Email
+      if (colLower === 'email') {
+        return {
+          type: 'email',
+          label: 'Alamat Email',
+          hint: 'Format email standar: nama@domain.com',
+          placeholder: 'nama@satubon.id'
+        };
+      }
+
+      // 6. Kolom Angka / Nominal Finansial
+      const numCols = ['total_amount', 'amount', 'share_amount', 'input_value', 'size_bytes', 'display_order'];
+      if (numCols.includes(colLower)) {
+        return {
+          type: 'number',
+          label: col,
+          hint: 'Angka murni tanpa simbol Rp atau titik ribuan (contoh: 50000)',
+          placeholder: '0'
+        };
+      }
+
+      // 7. Nomor Rekening Bank
+      if (colLower === 'account_number') {
+        return {
+          type: 'account_number',
+          label: 'Nomor Rekening',
+          hint: 'Angka murni 4-25 digit tanpa spasi atau dash',
+          placeholder: '1234567890'
+        };
+      }
+
+      // 8. Kolom JSON Data
+      if (colLower.endsWith('_json') || colLower === 'formula_snapshot') {
+        return {
+          type: 'json',
+          label: col,
+          hint: 'Format JSON valid, contoh: {"key": "nilai"} atau []',
+          placeholder: '{\n  "key": "value"\n}'
+        };
+      }
+
+      // 9. Kolom Tanggal
+      if (colLower.endsWith('_date') || colLower.endsWith('_at')) {
+        return {
+          type: 'date',
+          label: col,
+          hint: 'Format tanggal YYYY-MM-DD',
+          placeholder: 'YYYY-MM-DD'
+        };
+      }
+
+      // 10. Kolom URL
+      if (colLower.endsWith('_url')) {
+        return {
+          type: 'url',
+          label: col,
+          hint: 'Tautan URL lengkap diawali http:// atau https://',
+          placeholder: 'https://...'
+        };
+      }
+
+      // 11. Teks Biasa
+      return {
+        type: 'text',
+        label: col,
+        hint: `Nilai standar untuk kolom ${col}`,
+        placeholder: `Masukkan ${col}`
+      };
+    },
+
+    getIdFormatSuggestion(columnName, tableName) {
+      const meta = this.getEntityFieldMeta(columnName, tableName);
+      return {
+        prefix: meta.prefix || 'id_',
+        hint: meta.hint || `Format: ${meta.prefix || 'id_'}xxx`
+      };
+    },
+
+    autoFillGeneratedId(fieldId, prefix) {
+      const el = document.getElementById(fieldId);
+      if (!el) return;
+      const cleanPrefix = prefix || 'id_';
+      const randomSuffix = Date.now().toString(36) + '_' + Math.random().toString(36).slice(2, 6);
+      el.value = cleanPrefix + randomSuffix;
+      el.dispatchEvent(new Event('input', { bubbles: true }));
+      API.showToast(`ID baru (${el.value}) otomatis dihasilkan & sesuai standar!`, 'info');
+    },
+
+    applyFieldSuggestion(col, suggestedValue, tableName) {
+      const el = document.getElementById('field-' + col);
+      if (!el) return;
+      el.value = suggestedValue;
+      this.validateAdminEntityInput(col, tableName);
+      API.showToast(`Saran diterapkan untuk kolom ${col}!`, 'info');
+    },
+
+    validateAdminEntityInput(col, tableName) {
+      const el = document.getElementById('field-' + col);
+      const fb = document.getElementById('feedback-' + col);
+      if (!el) return true;
+
+      const tName = tableName || (this._adminEntityTableData && this._adminEntityTableData.tableName) || '';
+      const meta = this.getEntityFieldMeta(col, tName);
+      const rawVal = el.value;
+      const val = String(rawVal || '').trim();
+
+      const isEdit = document.getElementById('admin-row-is-edit')?.value === 'true';
+      const pkCol = document.getElementById('admin-row-pk-column')?.value;
+      const isPk = (col === pkCol);
+
+      let result = { valid: true };
+
+      if (isPk && !isEdit && val === '') {
+        result = { valid: true, note: 'Akan di-generate otomatis oleh server jika dikosongkan' };
+      } else if (meta.type === 'id') {
+        if (val === '') {
+          if (isPk) {
+            result = { 
+              valid: false, 
+              error: 'Primary Key tidak boleh kosong.', 
+              suggestion: (meta.prefix || 'id_') + Date.now().toString(36) 
+            };
+          } else {
+            result = { valid: true };
+          }
+        } else {
+          const validChars = /^[a-z0-9_-]+$/;
+          if (!validChars.test(val)) {
+            let clean = val.toLowerCase().replace(/[\s\W-]+/g, '_').replace(/^_+|_+$/g, '');
+            if (meta.prefix && !clean.startsWith(meta.prefix)) {
+              clean = meta.prefix + clean;
+            }
+            result = {
+              valid: false,
+              error: 'Format ID tidak standar: Hanya huruf kecil (a-z), angka (0-9), dash (-), dan garis bawah (_).',
+              suggestion: clean
+            };
+          } else if (meta.prefix && !val.startsWith(meta.prefix)) {
+            result = {
+              valid: false,
+              error: `Format ID belum diawali dengan prefix standar "${meta.prefix}".`,
+              suggestion: meta.prefix + val
+            };
+          }
+        }
+      } else if (meta.type === 'email') {
+        if (val === '') {
+          result = { valid: false, error: 'Email wajib diisi.', suggestion: 'user@satubon.id' };
+        } else {
+          const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+          if (!emailRegex.test(val)) {
+            let clean = val.toLowerCase().replace(/\s+/g, '');
+            if (!clean.includes('@')) clean += '@gmail.com';
+            else if (!clean.split('@')[1].includes('.')) clean += '.com';
+            result = {
+              valid: false,
+              error: 'Format email tidak valid (harus mengandung @ dan domain, misal nama@domain.com).',
+              suggestion: clean
+            };
+          }
+        }
+      } else if (meta.type === 'number') {
+        if (val !== '') {
+          const numRegex = /^-?\d+(\.\d+)?$/;
+          if (!numRegex.test(val)) {
+            let clean = val.replace(/[^0-9,\.]/g, '').replace(/,/g, '.');
+            if ((clean.match(/\./g) || []).length > 1) {
+              clean = clean.replace(/\./g, '');
+            }
+            if (!clean || isNaN(Number(clean))) clean = '0';
+            result = {
+              valid: false,
+              error: 'Nilai harus berupa angka numerik murni tanpa simbol Rp atau titik ribuan.',
+              suggestion: clean
+            };
+          }
+        }
+      } else if (meta.type === 'account_number') {
+        if (val !== '') {
+          const accRegex = /^\d{4,25}$/;
+          if (!accRegex.test(val)) {
+            const clean = val.replace(/\D/g, '');
+            result = {
+              valid: false,
+              error: 'Nomor rekening harus berupa 4-25 digit angka murni tanpa spasi atau tanda hubung.',
+              suggestion: clean || '1234567890'
+            };
+          }
+        }
+      } else if (meta.type === 'json') {
+        if (val !== '') {
+          try {
+            JSON.parse(val);
+          } catch (err) {
+            result = {
+              valid: false,
+              error: `Sintaks JSON tidak valid: ${err.message}`,
+              suggestion: (val.startsWith('{') || val.startsWith('[')) ? null : '{}'
+            };
+          }
+        }
+      } else if (meta.type === 'url') {
+        if (val !== '') {
+          if (!/^https?:\/\//i.test(val)) {
+            result = {
+              valid: false,
+              error: 'Alamat URL harus diawali dengan http:// atau https://',
+              suggestion: 'https://' + val
+            };
+          }
+        }
+      } else if (meta.type === 'enum') {
+        if (val !== '' && meta.options && !meta.options.includes(val)) {
+          result = {
+            valid: false,
+            error: `Nilai "${val}" tidak ada di daftar opsi standar.`,
+            suggestion: meta.options[0]
+          };
+        }
+      }
+
+      // Update Tampilan DOM & Alert Saran
+      if (!fb) return result.valid;
+
+      if (!result.valid) {
+        el.classList.add('border-rose-400', 'bg-rose-50/20');
+        el.classList.remove('border-divider', 'border-emerald-300');
+
+        fb.innerHTML = `
+          <div class="mt-1.5 p-2 rounded-xl bg-rose-50 border border-rose-200 text-rose-800 text-[11px]">
+            <div class="flex items-start gap-1.5 font-medium">
+              <i data-lucide="alert-triangle" class="w-3.5 h-3.5 text-rose-500 mt-0.5 shrink-0"></i>
+              <span>${result.error}</span>
+            </div>
+            ${result.suggestion ? `
+              <div class="mt-1.5 pt-1.5 border-t border-rose-200 flex items-center justify-between gap-2">
+                <div class="text-[10px] text-coffee font-mono truncate">
+                  <span class="text-muted">Saran Standar:</span> <b class="text-rose-700">${result.suggestion}</b>
+                </div>
+                <button 
+                  type="button" 
+                  onclick="UI.applyFieldSuggestion('${col}', '${result.suggestion.replace(/'/g, "\\'")}', '${tName}')" 
+                  class="px-2 py-0.5 rounded-lg bg-papaya text-white font-bold text-[10px] hover:bg-papaya/90 transition-all cursor-pointer inline-flex items-center gap-1 shrink-0 shadow-xs"
+                >
+                  <i data-lucide="sparkles" class="w-3 h-3"></i>
+                  <span>Gunakan Saran</span>
+                </button>
+              </div>
+            ` : ''}
+          </div>
+        `;
+        this.initLucide();
+        return false;
+      } else {
+        el.classList.remove('border-rose-400', 'bg-rose-50/20');
+        el.classList.add('border-divider');
+
+        if (val !== '' || result.note) {
+          fb.innerHTML = `
+            <div class="mt-1 text-[10px] text-emerald-600 flex items-center gap-1 font-medium">
+              <i data-lucide="check" class="w-3 h-3 text-emerald-500"></i>
+              <span>${result.note || 'Sesuai format standar'}</span>
+            </div>
+          `;
+          this.initLucide();
+        } else {
+          fb.innerHTML = '';
+        }
+        return true;
+      }
+    },
+
+    switchAdminView(value) {
+      const targetVal = value || this._adminActiveView || 'users';
+      this._adminActiveView = targetVal;
+
+      // Update segmented pill button states
+      const activeTabKey = targetVal.startsWith('entities') ? 'entities' : targetVal;
+      ['users', 'entities', 'audit', 'system'].forEach(tab => {
+        const btn = document.getElementById('admin-nav-btn-' + tab);
+        if (btn) {
+          const isActive = (tab === activeTabKey);
+          if (isActive) {
+            btn.className = 'admin-nav-pill px-3.5 py-1.5 rounded-lg text-xs font-bold transition-all flex items-center gap-1.5 cursor-pointer bg-canvas text-coffee shadow-xs';
+            const icon = btn.querySelector('i, [data-lucide]');
+            if (icon) icon.classList.add('text-papaya');
+          } else {
+            btn.className = 'admin-nav-pill px-3.5 py-1.5 rounded-lg text-xs font-semibold text-muted hover:text-coffee transition-all flex items-center gap-1.5 cursor-pointer';
+            const icon = btn.querySelector('i, [data-lucide]');
+            if (icon) icon.classList.remove('text-papaya');
+          }
+        }
+      });
+
+      const selectorEl = document.getElementById('admin-view-selector');
+      if (selectorEl && selectorEl.value !== targetVal) {
+        selectorEl.value = targetVal;
+      }
+
+      const panelUsers = document.getElementById('admin-panel-users');
+      const panelEntities = document.getElementById('admin-panel-entities');
+      const panelAudit = document.getElementById('admin-panel-audit');
+      const panelSystem = document.getElementById('admin-panel-system');
+
+      if (targetVal === 'users') {
+        if (panelUsers) panelUsers.classList.remove('hidden');
+        if (panelEntities) panelEntities.classList.add('hidden');
+        if (panelAudit) panelAudit.classList.add('hidden');
+        if (panelSystem) panelSystem.classList.add('hidden');
+        this.loadAdminUsers();
+      } else if (targetVal === 'audit') {
+        if (panelAudit) panelAudit.classList.remove('hidden');
+        if (panelUsers) panelUsers.classList.add('hidden');
+        if (panelEntities) panelEntities.classList.add('hidden');
+        if (panelSystem) panelSystem.classList.add('hidden');
+        this.loadAdminAudit();
+      } else if (targetVal === 'system') {
+        if (panelSystem) panelSystem.classList.remove('hidden');
+        if (panelUsers) panelUsers.classList.add('hidden');
+        if (panelEntities) panelEntities.classList.add('hidden');
+        if (panelAudit) panelAudit.classList.add('hidden');
+        this.loadAdminResetConfig();
+      } else if (targetVal.startsWith('entities:') || targetVal === 'entities') {
+        if (panelEntities) panelEntities.classList.remove('hidden');
+        if (panelUsers) panelUsers.classList.add('hidden');
+        if (panelAudit) panelAudit.classList.add('hidden');
+        if (panelSystem) panelSystem.classList.add('hidden');
+        
+        const tName = targetVal.includes(':') ? targetVal.split(':')[1] : (this._adminEntityCurrentTable || 'USERS');
+        this.loadAdminEntityTable(tName);
+      }
+
+      this.populateAdminUserDatalist();
+      this.initLucide();
+    },
+
+    // Kompatibilitas mundur
+    switchAdminTab(tab) {
+      this.switchAdminView(tab);
+    },
+
+    // --- TAB 1: Manajemen Pengguna & Hak Akses Role ---
+    async loadAdminUsers() {
+      try {
+        const users = await API.call('getAllUsers');
+        this._adminUsersList = users || [];
+        this.filterAdminUsers();
+      } catch (err) {
+        API.showToast('Gagal memuat pengguna: ' + err.message, 'error');
+      }
+      this.initLucide();
+    },
+
+    filterAdminUsers(query) {
+      if (query !== undefined) this._adminUserFilterQuery = String(query).trim().toLowerCase();
+      const q = this._adminUserFilterQuery || '';
+      const roleFilter = document.getElementById('admin-filter-user-role') ? document.getElementById('admin-filter-user-role').value : 'ALL';
+      const statusFilter = document.getElementById('admin-filter-user-status') ? document.getElementById('admin-filter-user-status').value : 'ALL';
+
+      const filtered = (this._adminUsersList || []).filter(u => {
+        const matchesQuery = !q || (u.display_name || '').toLowerCase().includes(q) || (u.email || '').toLowerCase().includes(q);
+        const matchesRole = roleFilter === 'ALL' || u.role === roleFilter;
+        const userStatus = String(u.status || 'ACTIVE').trim().toUpperCase();
+        const matchesStatus = statusFilter === 'ALL' || userStatus === statusFilter;
+        return matchesQuery && matchesRole && matchesStatus;
+      });
+
+      this.renderAdminUsersTable(filtered);
+    },
+
+    renderAdminUsersTable(users) {
+      const tbody = document.getElementById('admin-users-table-body');
+      const emptyState = document.getElementById('admin-users-empty');
+      if (!tbody) return;
+
+      if (!users || users.length === 0) {
+        tbody.innerHTML = '';
+        if (emptyState) emptyState.classList.remove('hidden');
+        return;
+      }
+      if (emptyState) emptyState.classList.add('hidden');
+
+      const myId = State.get().currentUser ? State.get().currentUser.user_id : null;
+
+      tbody.innerHTML = users.map(u => {
+        const isMe = (u.user_id === myId);
+        const isSuperAdmin = (u.role === 'SUPER_ADMIN');
+        const userStatus = String(u.status || 'ACTIVE').trim().toUpperCase();
+        const isActive = (userStatus === 'ACTIVE');
+        const nextStatus = isActive ? 'SUSPENDED' : 'ACTIVE';
+
+        const dateStr = u.created_at ? new Date(u.created_at).toLocaleDateString('id-ID', { year: 'numeric', month: 'short', day: 'numeric' }) : '-';
+
+        return `
+          <tr class="hover:bg-surface/80 transition-colors">
+            <!-- Pengguna Profil -->
+            <td class="py-3 px-4">
+              <div class="flex items-center gap-2.5">
+                <div class="w-8 h-8 rounded-xl bg-papaya-light text-coffee font-extrabold flex items-center justify-center text-xs shadow-xs">
+                  ${(u.display_name || 'U').charAt(0).toUpperCase()}
+                </div>
+                <div>
+                  <div class="font-bold text-coffee flex items-center gap-1.5">
+                    <span>${u.display_name}</span>
+                    ${isMe ? '<span class="text-[9px] px-1.5 py-0.2 rounded bg-coffee text-white font-extrabold">(Saya)</span>' : ''}
+                  </div>
+                  <div class="text-[10px] text-muted font-mono sm:hidden">${u.email}</div>
+                </div>
+              </div>
+            </td>
+
+            <!-- Email -->
+            <td class="py-3 px-4 text-muted font-mono text-[11px] hidden sm:table-cell">
+              ${u.email}
+            </td>
+
+            <!-- Role dengan Quick Switcher -->
+            <td class="py-3 px-4 text-center">
+              <button 
+                type="button" 
+                onclick="UI.toggleAdminUserRole('${u.user_id}', '${isSuperAdmin ? 'USER' : 'SUPER_ADMIN'}')"
+                class="px-2.5 py-1 rounded-lg text-[10px] font-extrabold inline-flex items-center gap-1.5 transition-all shadow-xs cursor-pointer ${
+                  isSuperAdmin 
+                    ? 'bg-coffee text-white hover:bg-coffee-hover' 
+                    : 'bg-canvas border border-divider text-muted hover:text-coffee hover:bg-surface'
+                }"
+                title="Klik untuk ubah role ke ${isSuperAdmin ? 'USER' : 'SUPER_ADMIN'}"
+                ${isMe ? 'disabled title="Anda tidak dapat mencabut hak Super Admin diri sendiri"' : ''}
+              >
+                <i data-lucide="${isSuperAdmin ? 'shield-check' : 'user'}" class="w-3 h-3 ${isSuperAdmin ? 'text-papaya' : 'text-muted'}"></i>
+                <span>${u.role}</span>
+              </button>
+            </td>
+
+            <!-- Status dengan Quick Toggle (Suspend / Aktifkan) -->
+            <td class="py-3 px-4 text-center">
+              <button 
+                type="button" 
+                onclick="UI.toggleUserStatus('${u.user_id}', '${nextStatus}')"
+                class="px-2.5 py-1 rounded-lg text-[10px] font-extrabold inline-flex items-center gap-1.5 transition-all shadow-xs cursor-pointer ${
+                  isActive 
+                    ? 'bg-emerald-50 text-emerald-800 border border-emerald-300 hover:bg-emerald-100' 
+                    : 'bg-rose-50 text-rose-800 border border-rose-300 hover:bg-rose-100'
+                }"
+                title="Klik untuk ${isActive ? 'Suspend (Tangguhkan Akun)' : 'Aktifkan Kembali'}"
+                ${isMe ? 'disabled title="Anda tidak dapat menonaktifkan akun sendiri"' : ''}
+              >
+                <span class="w-1.5 h-1.5 rounded-full ${isActive ? 'bg-emerald-600' : 'bg-rose-600'}"></span>
+                <span>${userStatus}</span>
+              </button>
+            </td>
+
+            <!-- Tanggal Terdaftar -->
+            <td class="py-3 px-4 text-muted text-[11px]">
+              ${dateStr}
+            </td>
+
+            <!-- Aksi Edit & Hapus -->
+            <td class="py-3 px-4 text-right">
+              <div class="flex items-center justify-end gap-1.5">
+                <button 
+                  type="button" 
+                  onclick="UI.openEditUserModal('${u.user_id}')" 
+                  class="p-1.5 rounded-lg border border-divider bg-canvas hover:bg-surface text-coffee transition-all shadow-xs cursor-pointer" 
+                  title="Edit Data Pengguna"
+                >
+                  <i data-lucide="edit-2" class="w-3.5 h-3.5"></i>
+                </button>
+
+                <button 
+                  type="button" 
+                  onclick="UI.handleQuickResetUserPassword('${u.user_id}', '${(u.display_name || '').replace(/'/g, "\\'")}', '${u.email}')" 
+                  class="p-1.5 rounded-lg border border-amber-300 bg-amber-50/70 hover:bg-amber-100 text-amber-800 transition-all shadow-xs cursor-pointer" 
+                  title="Reset Kata Sandi Sementara"
+                >
+                  <i data-lucide="key" class="w-3.5 h-3.5 text-amber-700"></i>
+                </button>
+
+                <button 
+                  type="button" 
+                  onclick="UI.handleDeleteUser('${u.user_id}', '${u.display_name}')" 
+                  class="p-1.5 rounded-lg border border-rose-200 bg-canvas hover:bg-rose-50 text-rose-600 transition-all shadow-xs disabled:opacity-30 disabled:cursor-not-allowed cursor-pointer" 
+                  title="${isMe ? 'Tidak bisa menghapus diri sendiri' : 'Hapus Pengguna'}"
+                  ${isMe ? 'disabled' : ''}
+                >
+                  <i data-lucide="trash-2" class="w-3.5 h-3.5"></i>
+                </button>
+              </div>
+            </td>
+          </tr>
+        `;
+      }).join('');
+
+      this.initLucide();
+    },
+
+    async toggleAdminUserRole(targetUserId, newRole) {
+      if (!confirm(`Ubah hak akses role akun ini menjadi "${newRole}"?`)) return;
+      try {
+        await API.call('updateUserRole', { targetUserId, newRole });
+        API.showToast(`Role berhasil diubah menjadi ${newRole}`, 'success');
+        await this.loadAdminUsers();
+      } catch (err) {
+        API.showToast(err.message, 'error');
+      }
+    },
+
+    async toggleUserStatus(targetUserId, newStatus) {
+      const isSuspending = (newStatus === 'SUSPENDED');
+      const actionText = isSuspending ? 'menangguhkan (SUSPEND) akun pengguna ini? Pengguna yang ditangguhkan tidak akan dapat mengakses aplikasi' : 'mengaktifkan kembali akun pengguna ini';
+      if (!confirm(`Apakah Anda yakin ingin ${actionText}?`)) return;
+
+      try {
+        await API.call('updateUserStatus', { targetUserId, newStatus });
+        API.showToast(`Status akun pengguna berhasil diubah menjadi ${newStatus}!`, 'success');
+        await this.loadAdminUsers();
+      } catch (err) {
+        API.showToast(err.message, 'error');
+      }
+    },
+
+    openCreateUserModal() {
+      document.getElementById('modal-admin-user-title').innerText = 'Tambah Pengguna Baru';
+      document.getElementById('admin-user-form-id').value = '';
+      document.getElementById('admin-user-form-name').value = '';
+      document.getElementById('admin-user-form-email').value = '';
+      document.getElementById('admin-user-form-password').value = '';
+      document.getElementById('admin-user-form-password').required = true;
+      document.getElementById('admin-user-form-password-hint').innerText = '(Wajib untuk pengguna baru)';
+      document.getElementById('admin-user-form-role').value = 'USER';
+      document.getElementById('admin-user-form-status').value = 'ACTIVE';
+
+      document.getElementById('modal-admin-user').classList.remove('hidden');
+      this.initLucide();
+    },
+
+    openEditUserModal(userId) {
+      const user = (this._adminUsersList || []).find(u => u.user_id === userId);
+      if (!user) return;
+
+      document.getElementById('modal-admin-user-title').innerText = 'Edit Pengguna: ' + user.display_name;
+      document.getElementById('admin-user-form-id').value = user.user_id;
+      document.getElementById('admin-user-form-name').value = user.display_name || '';
+      document.getElementById('admin-user-form-email').value = user.email || '';
+      document.getElementById('admin-user-form-password').value = '';
+      document.getElementById('admin-user-form-password').required = false;
+      document.getElementById('admin-user-form-password-hint').innerText = '(Kosongkan jika tidak ingin ganti password)';
+      document.getElementById('admin-user-form-role').value = user.role || 'USER';
+      document.getElementById('admin-user-form-status').value = user.status || 'ACTIVE';
+
+      document.getElementById('modal-admin-user').classList.remove('hidden');
+      this.initLucide();
+    },
+
+    async handleSaveAdminUser(e) {
+      e.preventDefault();
+      const id = document.getElementById('admin-user-form-id').value;
+      const name = document.getElementById('admin-user-form-name').value.trim();
+      const email = document.getElementById('admin-user-form-email').value.trim();
+      const password = document.getElementById('admin-user-form-password').value;
+      const role = document.getElementById('admin-user-form-role').value;
+      const status = document.getElementById('admin-user-form-status').value;
+
+      const btn = document.getElementById('btn-save-admin-user');
+      btn.disabled = true;
+      btn.innerText = 'Menyimpan...';
+
+      try {
+        if (id) {
+          await API.call('updateUser', {
+            targetUserId: id,
+            data: { displayName: name, email, password, role, status }
+          });
+          API.showToast('Data pengguna berhasil diperbarui!', 'success');
+        } else {
+          await API.call('createUser', {
+            displayName: name,
+            email,
+            password,
+            role,
+            status
+          });
+          API.showToast('Pengguna baru berhasil ditambahkan!', 'success');
+        }
+        this.closeModal('modal-admin-user');
+        await this.loadAdminUsers();
+      } catch (err) {
+        API.showToast(err.message, 'error');
+      } finally {
+        btn.disabled = false;
+        btn.innerHTML = '<i data-lucide="check" class="w-3.5 h-3.5 text-papaya"></i><span>Simpan Pengguna</span>';
+        this.initLucide();
+      }
+    },
+
+    async handleDeleteUser(userId, name) {
+      if (!confirm(`Hapus akun "${name}" secara permanen? Data transaksi yang terkait dengan akun ini mungkin terpengaruh.`)) return;
+      try {
+        await API.call('deleteUser', { targetUserId: userId });
+        API.showToast(`Akun ${name} berhasil dihapus`, 'info');
+        await this.loadAdminUsers();
+      } catch (err) {
+        API.showToast(err.message, 'error');
+      }
+    },
+
+    async handleQuickResetUserPassword(userId, name, email) {
+      if (!confirm(`Reset kata sandi untuk "${name}" (${email}) ke kata sandi sementara baru?`)) return;
+
+      this.showLoadingOverlay('Mereset kata sandi sementara...');
+      try {
+        const res = await API.call('resetUserTemporaryPassword', { targetUserId: userId });
+        const tempPass = res && res.temporaryPassword ? res.temporaryPassword : '';
+        this._lastTempPassword = tempPass;
+
+        const infoEl = document.getElementById('admin-temp-user-info');
+        if (infoEl) {
+          infoEl.innerText = `Untuk: ${res.targetDisplayName || name} (${res.targetEmail || email})`;
+        }
+
+        const passEl = document.getElementById('admin-temp-password-text');
+        if (passEl) {
+          passEl.innerText = tempPass;
+        }
+
+        // Buka modal hasil reset
+        const modal = document.getElementById('modal-admin-temp-password');
+        if (modal) modal.classList.remove('hidden');
+
+        // Otomatis salin ke clipboard jika browser mengizinkan
+        if (navigator.clipboard && navigator.clipboard.writeText) {
+          navigator.clipboard.writeText(tempPass).then(() => {
+            API.showToast('Kata sandi sementara dibuat & disalin ke clipboard!', 'success');
+          }).catch(() => {
+            API.showToast('Kata sandi sementara berhasil dibuat!', 'success');
+          });
+        } else {
+          API.showToast('Kata sandi sementara berhasil dibuat!', 'success');
+        }
+
+        this.initLucide();
+      } catch (err) {
+        API.showToast(err.message || 'Gagal mereset kata sandi sementara', 'error');
+      } finally {
+        this.hideLoadingOverlay();
+      }
+    },
+
+    copyTempPassword() {
+      const pass = this._lastTempPassword || (document.getElementById('admin-temp-password-text') ? document.getElementById('admin-temp-password-text').innerText.trim() : '');
+      if (!pass) return;
+
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        navigator.clipboard.writeText(pass)
+          .then(() => {
+            API.showToast('Kata sandi sementara disalin ke clipboard!', 'success');
+          })
+          .catch(() => {
+            this.copyText(pass, 'Kata sandi sementara');
+          });
+      } else {
+        this.copyText(pass, 'Kata sandi sementara');
+      }
+    },
+
+    // --- TAB 2: CRUD SELURUH TABEL ENTITAS (12 TABEL) ---
+    async loadAdminEntityTable(tableName) {
+      const targetTable = tableName || this._adminEntityCurrentTable || 'USERS';
+      this._adminEntityCurrentTable = targetTable;
+
+      const selectEl = document.getElementById('admin-entity-table-select');
+      if (selectEl) selectEl.value = targetTable;
+
+      const badge = document.getElementById('admin-entity-row-count-badge');
+      if (badge) badge.innerText = 'Memuat...';
+
+      try {
+        const res = await API.call('getAdminTableData', { tableName: targetTable });
+        this._adminEntityTableData = res;
+        this.filterAdminEntityTable();
+      } catch (err) {
+        API.showToast('Gagal memuat tabel: ' + err.message, 'error');
+      }
+      this.initLucide();
+    },
+
+    filterAdminEntityTable(query) {
+      if (query !== undefined) this._adminEntityFilterQuery = String(query).trim().toLowerCase();
+      const q = this._adminEntityFilterQuery || '';
+
+      const tableData = this._adminEntityTableData;
+      if (!tableData) return;
+
+      const rows = tableData.rows || [];
+      const filtered = rows.filter(r => {
+        if (!q) return true;
+        return Object.values(r).some(val => String(val || '').toLowerCase().includes(q));
+      });
+
+      const badge = document.getElementById('admin-entity-row-count-badge');
+      if (badge) badge.innerText = `${filtered.length} / ${rows.length} Baris`;
+
+      this.renderAdminEntityTable(filtered);
+    },
+
+    renderAdminEntityTable(rows) {
+      const thead = document.getElementById('admin-entity-table-head');
+      const tbody = document.getElementById('admin-entity-table-body');
+      const emptyState = document.getElementById('admin-entity-table-empty');
+      if (!thead || !tbody) return;
+
+      const tableData = this._adminEntityTableData;
+      if (!tableData) return;
+
+      const cols = tableData.columns || [];
+      const pkCol = cols[0];
+
+      // 1. Render Header Kolom
+      thead.innerHTML = `
+        <tr>
+          ${cols.map((col, idx) => `
+            <th class="py-3 px-3.5 font-bold ${idx === 0 ? 'bg-surface' : ''}">${col}</th>
+          `).join('')}
+          <th class="py-3 px-3.5 font-bold text-right sticky right-0 bg-surface shadow-xs">Aksi</th>
+        </tr>
+      `;
+
+      // 2. Render Baris
+      if (!rows || rows.length === 0) {
+        tbody.innerHTML = '';
+        if (emptyState) emptyState.classList.remove('hidden');
+        return;
+      }
+      if (emptyState) emptyState.classList.add('hidden');
+
+      tbody.innerHTML = rows.map((r, rowIdx) => {
+        const pkVal = r[pkCol];
+        return `
+          <tr class="hover:bg-surface/80 transition-colors">
+            ${cols.map((col, colIdx) => {
+              const val = r[col];
+              let displayVal = (val === undefined || val === null) ? '' : String(val);
+              const isTruncated = displayVal.length > 40;
+              const shortVal = isTruncated ? displayVal.substring(0, 37) + '...' : displayVal;
+
+              return `
+                <td class="py-2.5 px-3.5 ${colIdx === 0 ? 'font-bold text-coffee' : 'text-ink'}" title="${displayVal}">
+                  ${shortVal}
+                </td>
+              `;
+            }).join('')}
+            <td class="py-2.5 px-3.5 text-right sticky right-0 bg-canvas group-hover:bg-surface shadow-xs">
+              <div class="flex items-center justify-end gap-1.5">
+                <button 
+                  type="button" 
+                  onclick="UI.openEditEntityRowModal(${rowIdx})" 
+                  class="p-1.5 rounded-lg border border-divider bg-surface hover:bg-canvas text-coffee transition-all shadow-xs" 
+                  title="Edit Baris"
+                >
+                  <i data-lucide="edit-2" class="w-3 h-3"></i>
+                </button>
+                <button 
+                  type="button" 
+                  onclick="UI.handleDeleteEntityRow('${pkCol}', '${pkVal}')" 
+                  class="p-1.5 rounded-lg border border-rose-200 bg-surface hover:bg-rose-50 text-rose-600 transition-all shadow-xs" 
+                  title="Hapus Baris"
+                >
+                  <i data-lucide="trash-2" class="w-3 h-3"></i>
+                </button>
+              </div>
+            </td>
+          </tr>
+        `;
+      }).join('');
+
+      this.initLucide();
+    },
+
+    renderAdminEntityFieldInput(col, val, isPk, isEdit, tName) {
+      const meta = this.getEntityFieldMeta(col, tName);
+      const isIdField = (meta.type === 'id');
+      const isUserFk = !!meta.datalist;
+
+      let inputHtml = '';
+      if (meta.type === 'enum') {
+        const opts = meta.options || [];
+        inputHtml = `
+          <select 
+            name="${col}" 
+            id="field-${col}" 
+            onchange="UI.validateAdminEntityInput('${col}', '${tName}')"
+            class="w-full px-3 py-2 rounded-xl border border-divider bg-surface font-mono text-xs text-coffee focus:bg-canvas focus:border-papaya focus:outline-none cursor-pointer"
+          >
+            ${!val ? '<option value="" disabled selected>-- Pilih opsi standar --</option>' : ''}
+            ${opts.map(opt => `<option value="${opt}" ${val === opt ? 'selected' : ''}>${opt}</option>`).join('')}
+            ${(val && !opts.includes(val)) ? `<option value="${val.replace(/"/g, '&quot;')}" selected>${val} (Kustom)</option>` : ''}
+          </select>
+        `;
+      } else if (meta.type === 'json') {
+        inputHtml = `
+          <textarea 
+            name="${col}" 
+            id="field-${col}" 
+            rows="3" 
+            oninput="UI.validateAdminEntityInput('${col}', '${tName}')"
+            placeholder="${meta.placeholder || ''}" 
+            class="w-full px-3 py-2 rounded-xl border border-divider bg-surface font-mono text-xs focus:bg-canvas focus:border-papaya focus:outline-none"
+          >${val ? val.replace(/</g, '&lt;').replace(/>/g, '&gt;') : ''}</textarea>
+        `;
+      } else if (meta.type === 'date') {
+        inputHtml = `
+          <input 
+            type="date" 
+            name="${col}" 
+            id="field-${col}" 
+            value="${val ? val.split('T')[0] : ''}" 
+            onchange="UI.validateAdminEntityInput('${col}', '${tName}')"
+            class="w-full px-3 py-2 rounded-xl border border-divider bg-surface font-mono text-xs focus:bg-canvas focus:border-papaya focus:outline-none"
+          />
+        `;
+      } else {
+        const inputType = meta.type === 'email' ? 'email' : 'text';
+        const readonlyAttr = (isPk && isEdit) ? 'readonly' : '';
+        const readonlyClass = (isPk && isEdit) ? 'readonly bg-surface/50 text-muted cursor-not-allowed' : '';
+        const placeholder = isPk && !isEdit ? 'Otomatis dibuat jika kosong' : (meta.placeholder || `Nilai untuk ${col}`);
+        const datalistAttr = isUserFk ? 'list="admin-user-id-datalist"' : '';
+
+        inputHtml = `
+          <input 
+            type="${inputType}" 
+            name="${col}" 
+            id="field-${col}" 
+            value="${val ? String(val).replace(/"/g, '&quot;') : ''}" 
+            placeholder="${placeholder}" 
+            oninput="UI.validateAdminEntityInput('${col}', '${tName}')"
+            class="w-full px-3 py-2 rounded-xl border border-divider bg-surface font-mono text-xs focus:bg-canvas focus:border-papaya focus:outline-none ${readonlyClass}"
+            ${readonlyAttr}
+            ${datalistAttr}
+          />
+        `;
+      }
+
+      return `
+        <div class="space-y-1">
+          <div class="flex items-center justify-between">
+            <label class="font-bold text-coffee font-mono text-xs flex items-center gap-1.5">
+              <span>${col}</span>
+              ${isPk ? `<span class="text-[10px] ${isEdit ? 'text-muted font-normal' : 'text-papaya font-bold bg-papaya-light px-1.5 py-0.2 rounded'}">(${isEdit ? 'Primary Key — Terkunci' : 'Primary Key'})</span>` : ''}
+              <span class="text-[10px] text-muted font-normal uppercase">· ${meta.type}</span>
+            </label>
+            ${(isIdField && (!isPk || !isEdit)) ? `
+              <button 
+                type="button" 
+                onclick="UI.autoFillGeneratedId('field-${col}', '${meta.prefix}')" 
+                class="px-2 py-0.5 text-[10px] font-bold rounded-lg bg-papaya-light hover:bg-papaya hover:text-white text-coffee transition-all shadow-xs cursor-pointer inline-flex items-center gap-1"
+                title="Generate ID acak berstandar"
+              >
+                <i data-lucide="sparkles" class="w-3 h-3 text-papaya"></i>
+                <span>Auto-Gen ID</span>
+              </button>
+            ` : ''}
+          </div>
+
+          ${inputHtml}
+
+          <div class="flex items-center justify-between text-[10px] text-muted">
+            <span>${meta.hint}</span>
+            ${isUserFk ? '<span class="text-coffee font-medium">Bisa ketik nama / ID</span>' : ''}
+          </div>
+
+          <div id="feedback-${col}"></div>
+        </div>
+      `;
+    },
+
+    openCreateEntityRowModal() {
+      const tableData = this._adminEntityTableData;
+      if (!tableData) return;
+
+      const tName = tableData.tableName;
+      const cols = tableData.columns || [];
+      const pkCol = cols[0];
+
+      document.getElementById('modal-admin-row-title').innerText = `Tambah Baris Baru: ${tName}`;
+      document.getElementById('modal-admin-row-subtitle').innerText = `Skema tabel ${tName} (${cols.length} Kolom)`;
+      document.getElementById('admin-row-table-name').value = tName;
+      document.getElementById('admin-row-is-edit').value = 'false';
+      document.getElementById('admin-row-pk-column').value = pkCol;
+      document.getElementById('admin-row-pk-value').value = '';
+
+      const container = document.getElementById('admin-dynamic-fields-container');
+      container.innerHTML = cols.map((col, idx) => {
+        const isPk = (idx === 0);
+        const isTimestamp = (col === 'created_at' || col === 'updated_at');
+
+        if (isTimestamp) {
+          return `
+            <div class="p-2.5 rounded-xl bg-surface/80 border border-divider flex items-center justify-between text-xs">
+              <div class="flex items-center gap-1.5 font-bold text-coffee font-mono">
+                <i data-lucide="clock" class="w-3.5 h-3.5 text-papaya"></i>
+                <span>${col}</span>
+              </div>
+              <span class="text-[11px] font-semibold text-muted bg-canvas border border-divider px-2 py-0.5 rounded-lg">
+                Dihitung otomatis oleh server
+              </span>
+            </div>
+          `;
+        }
+
+        return this.renderAdminEntityFieldInput(col, '', isPk, false, tName);
+      }).join('');
+
+      document.getElementById('modal-admin-entity-row').classList.remove('hidden');
+      this.initLucide();
+    },
+
+    openEditEntityRowModal(rowIdx) {
+      const tableData = this._adminEntityTableData;
+      if (!tableData) return;
+
+      const tName = tableData.tableName;
+      const cols = tableData.columns || [];
+      const pkCol = cols[0];
+      const row = tableData.rows[rowIdx];
+      if (!row) return;
+
+      const pkVal = row[pkCol];
+
+      document.getElementById('modal-admin-row-title').innerText = `Edit Baris: ${pkVal}`;
+      document.getElementById('modal-admin-row-subtitle').innerText = `Tabel ${tName}`;
+      document.getElementById('admin-row-table-name').value = tName;
+      document.getElementById('admin-row-is-edit').value = 'true';
+      document.getElementById('admin-row-pk-column').value = pkCol;
+      document.getElementById('admin-row-pk-value').value = pkVal;
+
+      const container = document.getElementById('admin-dynamic-fields-container');
+      container.innerHTML = cols.map((col, idx) => {
+        const isPk = (idx === 0);
+        const isTimestamp = (col === 'created_at' || col === 'updated_at');
+        const val = row[col] !== undefined && row[col] !== null ? String(row[col]) : '';
+
+        if (isTimestamp) {
+          return `
+            <div class="p-2.5 rounded-xl bg-surface/80 border border-divider flex items-center justify-between text-xs">
+              <div class="flex items-center gap-1.5 font-bold text-coffee font-mono">
+                <i data-lucide="clock" class="w-3.5 h-3.5 text-papaya"></i>
+                <span>${col}</span>
+              </div>
+              <span class="text-[11px] font-semibold text-muted bg-canvas border border-divider px-2 py-0.5 rounded-lg">
+                ${val ? val.split('T')[0] : 'Otomatis diperbarui'}
+              </span>
+            </div>
+          `;
+        }
+
+        return this.renderAdminEntityFieldInput(col, val, isPk, true, tName);
+      }).join('');
+
+      document.getElementById('modal-admin-entity-row').classList.remove('hidden');
+      this.initLucide();
+    },
+
+    async handleSaveAdminEntityRow(e) {
+      e.preventDefault();
+      const form = document.getElementById('admin-dynamic-row-form');
+      const tName = document.getElementById('admin-row-table-name').value;
+      const isEdit = document.getElementById('admin-row-is-edit').value === 'true';
+      const pkCol = document.getElementById('admin-row-pk-column').value;
+      const pkVal = document.getElementById('admin-row-pk-value').value;
+
+      const tableData = this._adminEntityTableData;
+      const cols = (tableData && tableData.columns) || [];
+
+      // Validasi semua kolom yang ada di form sebelum dikirim ke API
+      let hasError = false;
+      let firstErrorCol = null;
+
+      cols.forEach(col => {
+        if (col === 'created_at' || col === 'updated_at') return;
+        const isValid = this.validateAdminEntityInput(col, tName);
+        if (!isValid) {
+          hasError = true;
+          if (!firstErrorCol) firstErrorCol = col;
+        }
+      });
+
+      if (hasError && firstErrorCol) {
+        API.showToast(`Input pada kolom "${firstErrorCol}" belum sesuai format standard. Silakan periksa atau gunakan saran yang tersedia!`, 'warning');
+        const errEl = document.getElementById('field-' + firstErrorCol);
+        if (errEl) errEl.focus();
+        return;
+      }
+
+      const formData = new FormData(form);
+      const rowData = {};
+      formData.forEach((val, key) => {
+        if (!key.startsWith('admin-row-') && key !== 'created_at' && key !== 'updated_at') {
+          rowData[key] = val;
+        }
+      });
+
+      const btn = document.getElementById('btn-save-admin-entity-row');
+      btn.disabled = true;
+      btn.innerText = 'Menyimpan...';
+
+      try {
+        if (isEdit) {
+          await API.call('updateAdminTableRow', {
+            tableName: tName,
+            idColumn: pkCol,
+            idValue: pkVal,
+            rowData: rowData
+          });
+          API.showToast(`Baris pada tabel ${tName} berhasil diperbarui!`, 'success');
+        } else {
+          await API.call('insertAdminTableRow', {
+            tableName: tName,
+            rowData: rowData
+          });
+          API.showToast(`Baris baru berhasil ditambahkan ke tabel ${tName}!`, 'success');
+        }
+        this.closeModal('modal-admin-entity-row');
+        await this.loadAdminEntityTable(tName);
+      } catch (err) {
+        API.showToast(err.message, 'error');
+      } finally {
+        btn.disabled = false;
+        btn.innerHTML = '<i data-lucide="save" class="w-3.5 h-3.5 text-papaya"></i><span>Simpan Data</span>';
+        this.initLucide();
+      }
+    },
+
+    async handleDeleteEntityRow(pkCol, pkVal) {
+      const tName = this._adminEntityCurrentTable;
+      if (!confirm(`Hapus baris dengan ${pkCol} = "${pkVal}" dari tabel "${tName}"? Aksi ini permanen!`)) return;
+
+      try {
+        await API.call('deleteAdminTableRow', {
+          tableName: tName,
+          idColumn: pkCol,
+          idValue: pkVal
+        });
+        API.showToast(`Baris berhasil dihapus dari ${tName}`, 'info');
+        await this.loadAdminEntityTable(tName);
+      } catch (err) {
+        API.showToast(err.message, 'error');
+      }
+    },
+
+    // --- TAB 3: JEJAK AUDIT TRAIL ---
+    async loadAdminAudit() {
+      const tbody = document.getElementById('admin-audit-table-body');
+      if (!tbody) return;
+      tbody.innerHTML = '<tr><td colspan="6" class="text-center py-6 text-muted">Memuat log audit...</td></tr>';
+
+      try {
+        const logs = await API.call('getAuditLogs', { limit: 100 });
+        if (!logs || logs.length === 0) {
+          tbody.innerHTML = '<tr><td colspan="6" class="text-center py-8 text-muted">Belum ada jejak aktivitas tercatat.</td></tr>';
+          return;
+        }
+
+        tbody.innerHTML = logs.map(l => {
+          const time = l.created_at ? new Date(l.created_at).toLocaleString('id-ID') : '-';
+          let detail = l.after_json || l.before_json || '-';
+          if (detail.length > 50) {
+            detail = detail.substring(0, 47) + '...';
+          }
+
+          return `
+            <tr class="hover:bg-surface transition-colors">
+              <td class="py-2.5 px-4 text-muted whitespace-nowrap">${time}</td>
+              <td class="py-2.5 px-4 font-semibold text-ink">${l.actor_name || l.actor_user_id || 'Sistem'}</td>
+              <td class="py-2.5 px-4">
+                <span class="px-2 py-0.5 rounded text-[10px] font-bold bg-papaya-light text-coffee border border-papaya">
+                  ${l.action}
+                </span>
+              </td>
+              <td class="py-2.5 px-4 font-bold text-coffee">${l.entity_type}</td>
+              <td class="py-2.5 px-4 text-muted font-mono text-[10px]">${l.entity_id || '-'}</td>
+              <td class="py-2.5 px-4 text-muted font-mono text-[10px]" title="${(l.after_json || l.before_json || '').replace(/"/g, '&quot;')}">${detail}</td>
+            </tr>
+          `;
+        }).join('');
+      } catch (err) {
+        tbody.innerHTML = `<tr><td colspan="6" class="text-center py-6 text-rose-600">Gagal memuat log audit: ${err.message}</td></tr>`;
+      }
+      this.initLucide();
+    },
+
+    // --- TAB 4: Pusat Reset Database & Pemeliharaan Super Admin ---
+    async loadAdminResetConfig() {
+      try {
+        if (!this._adminUsersList || this._adminUsersList.length === 0) {
+          const users = await API.call('getAllUsers');
+          this._adminUsersList = users || [];
+        }
+        const superAdmins = (this._adminUsersList || []).filter(u => u.role === 'SUPER_ADMIN');
+        const countEl = document.getElementById('admin-reset-superadmin-count');
+        const listEl = document.getElementById('admin-reset-superadmin-list');
+        if (countEl) {
+          countEl.innerText = `${superAdmins.length} Akun Terdeteksi & Dilindungi`;
+        }
+        if (listEl) {
+          if (superAdmins.length > 0) {
+            listEl.innerHTML = superAdmins.map(u => `
+              <span class="px-2.5 py-1 rounded-lg text-xs font-semibold bg-canvas border border-divider text-coffee flex items-center gap-1.5 shadow-2xs">
+                <span class="w-2 h-2 rounded-full bg-emerald-500"></span>
+                <span class="font-bold">${this.escapeHtml(u.display_name || u.email)}</span>
+                <span class="text-[10px] text-muted">(${this.escapeHtml(u.email)})</span>
+              </span>
+            `).join('');
+          } else {
+            listEl.innerHTML = '<span class="text-xs text-muted">Belum ada akun Super Admin terdeteksi</span>';
+          }
+        }
+      } catch (e) {
+        console.warn('Gagal memuat status Super Admin di Admin Reset:', e);
+      }
+      this.loadAdminSystemConfig();
+      this.initLucide();
+    },
+
+    openResetDatabaseModal() {
+      const modal = document.getElementById('modal-admin-confirm-reset');
+      const input = document.getElementById('admin-reset-confirm-input');
+      const btn = document.getElementById('btn-confirm-reset-db');
+      if (modal) modal.classList.remove('hidden');
+      if (input) {
+        input.value = '';
+        setTimeout(() => input.focus(), 100);
+      }
+      if (btn) {
+        btn.disabled = true;
+        btn.className = 'px-4 py-2 text-xs font-bold rounded-xl bg-red-600 text-white shadow opacity-50 cursor-not-allowed inline-flex items-center gap-1.5 transition-all';
+      }
+      this.initLucide();
+    },
+
+    closeResetDatabaseModal() {
+      const modal = document.getElementById('modal-admin-confirm-reset');
+      if (modal) modal.classList.add('hidden');
+    },
+
+    onResetDbInput(val) {
+      const btn = document.getElementById('btn-confirm-reset-db');
+      if (!btn) return;
+      const isMatch = String(val || '').trim().toUpperCase() === 'RESET';
+      btn.disabled = !isMatch;
+      if (isMatch) {
+        btn.className = 'px-4 py-2 text-xs font-bold rounded-xl bg-red-600 hover:bg-red-700 text-white shadow inline-flex items-center gap-1.5 transition-all cursor-pointer';
+      } else {
+        btn.className = 'px-4 py-2 text-xs font-bold rounded-xl bg-red-600 text-white shadow opacity-50 cursor-not-allowed inline-flex items-center gap-1.5 transition-all';
+      }
+    },
+
+    async executeResetDatabaseSuperAdmin() {
+      const btn = document.getElementById('btn-confirm-reset-db');
+      this.setButtonLoading(btn, true, 'Membersihkan...');
+      this.showLoadingOverlay('Membersihkan database, mohon tunggu...');
+      try {
+        const res = await API.call('cleanDatabaseKeepSuperAdmin');
+        this.closeResetDatabaseModal();
+        API.showToast(res.message || 'Database berhasil dibersihkan total! Akun Super Admin dipertahankan.', 'success');
+        this._adminUsersList = [];
+        await this.loadAdminUsers();
+        await this.loadAdminResetConfig();
+        await this.populateAdminUserDatalist();
+        if (this._adminActiveView === 'entities') {
+          this.loadAdminEntityTable(this._adminEntityCurrentTable || 'USERS');
+        }
+      } catch (err) {
+        API.showToast(err.message || 'Gagal membersihkan database', 'error');
+      } finally {
+        this.setButtonLoading(btn, false);
+        this.hideLoadingOverlay();
+      }
+    },
+
+    handleResetDatabaseSuperAdmin() {
+      this.openResetDatabaseModal();
+    },
+
+    // --- Pengaturan Google OAuth Client ID ---
+    async loadAdminSystemConfig() {
+      try {
+        const authStatus = await API.call('getGoogleAuthStatus');
+        const input = document.getElementById('admin-google-client-id-input');
+        const badge = document.getElementById('admin-google-status-badge');
+        if (input && authStatus && authStatus.clientId) {
+          input.value = authStatus.clientId;
+        }
+        if (badge) {
+          if (authStatus && authStatus.clientId) {
+            badge.className = 'px-2 py-0.5 rounded-full text-[10px] font-bold bg-emerald-100 text-emerald-800 border border-emerald-300';
+            badge.innerText = 'Terkonfigurasi';
+          } else {
+            badge.className = 'px-2 py-0.5 rounded-full text-[10px] font-bold bg-amber-100 text-amber-800 border border-amber-300';
+            badge.innerText = 'Belum Dikonfigurasi';
+          }
+        }
+      } catch (e) {
+        console.warn('Gagal memuat status Google Auth di Admin:', e);
+      }
+      this.initLucide();
+    },
+
+    async saveGoogleClientIdFromAdmin() {
+      const input = document.getElementById('admin-google-client-id-input');
+      const val = input ? input.value.trim() : '';
+      if (!val) {
+        API.showToast('Masukkan Google OAuth Client ID yang valid.', 'error');
+        return;
+      }
+      try {
+        await API.call('saveGoogleClientId', { clientId: val });
+        this._googleClientId = val;
+        API.showToast('Google OAuth Client ID berhasil disimpan!', 'success');
+        this.loadAdminSystemConfig();
+      } catch (err) {
+        API.showToast(err.message || 'Gagal menyimpan Google Client ID', 'error');
+      }
+    }
+  });
+</script>

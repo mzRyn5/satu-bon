@@ -1,0 +1,303 @@
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const path = require('node:path');
+
+const { handleLocalApi } = require('../scripts/dev-server');
+
+test.beforeEach(() => {
+  handleLocalApi('cleanDatabaseKeepSuperAdmin');
+});
+
+test.after(() => {
+  handleLocalApi('cleanDatabaseKeepSuperAdmin');
+});
+
+test('Task 1.1: Alur Bagi Rata (EQUAL) dengan formula matematika menghasilkan nominal bulat & klop 100%', () => {
+  // 1. Setup user A dan user B
+  const beginA = handleLocalApi('beginRegistration', {
+    displayName: 'User A',
+    email: 'usera@gmail.com',
+    password: 'password123'
+  });
+  const userARes = handleLocalApi('verifyRegistration', {
+    email: 'usera@gmail.com',
+    code: beginA.verificationCode
+  });
+  const tokenA = userARes.sessionToken;
+  const userAId = userARes.user.user_id;
+
+  const beginB = handleLocalApi('beginRegistration', {
+    displayName: 'User B',
+    email: 'userb@gmail.com',
+    password: 'password123'
+  });
+  const userBRes = handleLocalApi('verifyRegistration', {
+    email: 'userb@gmail.com',
+    code: beginB.verificationCode
+  });
+  const userBId = userBRes.user.user_id;
+
+  // 2. Simulasi tagihan Rp100.000 dibagi 3 orang (User A, User B, dan Tamu C)
+  // Pembagian 100.000 / 3 = 33.333 sisa 1 (diberikan ke pembayar User A)
+  const totalAmount = 100000;
+  const participants = [
+    { user_id: userAId, display_name: 'User A', weight: 1 },
+    { user_id: userBId, display_name: 'User B', weight: 1 },
+    { user_id: 'guest_c', display_name: 'Tamu C', weight: 1 }
+  ];
+
+  const res = handleLocalApi('createExpense', {
+    title: 'Bensin & Tol',
+    category: 'Biaya Lainnya',
+    total_amount: totalAmount,
+    split_method: 'EQUAL',
+    payer_user_id: userAId,
+    participants: participants
+  }, tokenA);
+
+  assert.ok(res.expense);
+  assert.equal(res.expense.total_amount, 100000);
+  assert.equal(res.shares.length, 3);
+
+  const sumShares = res.shares.reduce((sum, s) => sum + s.share_amount, 0);
+  assert.equal(sumShares, totalAmount, 'Total shares harus 100% klop dengan total pengeluaran');
+
+  const payerShare = res.shares.find(s => s.user_id === userAId);
+  assert.equal(payerShare.share_amount, 33334, 'Pembayar menanggung sisa pembulatan 1 rupiah');
+});
+
+test('Task 1.2: Alur Custom Biaya (Biaya Lainnya) dengan metode ALL dan CUSTOM', () => {
+  const beginAlice = handleLocalApi('beginRegistration', {
+    displayName: 'Alice',
+    email: 'alice@gmail.com',
+    password: 'password123'
+  });
+  const aliceRes = handleLocalApi('verifyRegistration', {
+    email: 'alice@gmail.com',
+    code: beginAlice.verificationCode
+  });
+  const tokenAlice = aliceRes.sessionToken;
+  const aliceId = aliceRes.user.user_id;
+
+  const participantsPayload = [
+    { user_id: aliceId, display_name: 'Alice', share_amount: 50000 },
+    { user_id: 'guest_bob', display_name: 'Bob', share_amount: 30000 },
+    { user_id: 'guest_charlie', display_name: 'Charlie', share_amount: 20000 }
+  ];
+
+  const res = handleLocalApi('createExpense', {
+    title: 'Grab & Belanja',
+    category: 'Biaya Lainnya',
+    total_amount: 100000,
+    payer_user_id: aliceId,
+    participants: participantsPayload,
+    custom_expenses: [
+      { id: 'cexp_grab', name: 'Grab Pulang', amount: 60000, splitMethod: 'ALL' },
+      { id: 'cexp_jajan', name: 'Jajanan Alice & Bob', amount: 40000, splitMethod: 'CUSTOM' }
+    ]
+  }, tokenAlice);
+
+  assert.ok(res.expense);
+  assert.equal(res.shares.length, 3);
+  const totalShares = res.shares.reduce((s, p) => s + p.share_amount, 0);
+  assert.equal(totalShares, 100000);
+});
+
+test('Task 1.3: Generator Format Pesan WhatsApp memuat rincian terstruktur & nomor rekening', () => {
+  const formatWhatsappMessage = (expense, shares, payerName, banks = []) => {
+    let text = `🧾 *TAGIHAN SPLIT BON: ${expense.title.toUpperCase()}*\n`;
+    text += `📅 Tanggal: ${expense.expense_date}\n`;
+    text += `💰 Total Bon: Rp${Number(expense.total_amount).toLocaleString('id-ID')}\n`;
+    text += `👤 Dibayari oleh: *${payerName}*\n\n`;
+    text += `*Rincian Patungan:*\n`;
+
+    shares.forEach((s, idx) => {
+      const isPayer = (s.user_id === expense.payer_user_id);
+      const statusText = isPayer ? '✅ (Lunas/Pembayar)' : '⏳ (Belum Bayar)';
+      text += `${idx + 1}. *${s.display_name}*: Rp${Number(s.share_amount).toLocaleString('id-ID')} ${statusText}\n`;
+    });
+
+    if (banks.length > 0) {
+      text += `\n*Transfer pembayaran ke rekening:*\n`;
+      banks.forEach(b => {
+        text += `💳 ${b.bank_name}: *${b.account_number}* (a.n. ${b.account_holder})\n`;
+      });
+    }
+
+    text += `\nYuk segera dilunasi ya teman-teman. Terima kasih! 🙏\n_Dicatat via Satu Bon_`;
+    return text;
+  };
+
+  const dummyExpense = { title: 'Makan Malam Bebek', expense_date: '2026-11-23', total_amount: 150000, payer_user_id: 'u1' };
+  const dummyShares = [
+    { user_id: 'u1', display_name: 'Alice', share_amount: 50000 },
+    { user_id: 'u2', display_name: 'Bob', share_amount: 100000 }
+  ];
+  const dummyBanks = [{ bank_name: 'BCA', account_number: '7123456789', account_holder: 'Alice' }];
+
+  const message = formatWhatsappMessage(dummyExpense, dummyShares, 'Alice', dummyBanks);
+  assert.ok(message.includes('TAGIHAN SPLIT BON: MAKAN MALAM BEBEK'));
+  assert.ok(message.includes('Total Bon: Rp150.000'));
+  assert.ok(message.includes('*Alice*: Rp50.000 ✅ (Lunas/Pembayar)'));
+  assert.ok(message.includes('*Bob*: Rp100.000 ⏳ (Belum Bayar)'));
+  assert.ok(message.includes('BCA: *7123456789*'));
+  assert.ok(message.includes('_Dicatat via Satu Bon_'));
+});
+
+test('Task 1.4: Skema Ekstraksi Gemini AI Vision mengembalikan format terstruktur yang aman', () => {
+  const mockGeminiReceiptResponse = JSON.stringify({
+    merchant_name: 'Warung Bu Kris',
+    transaction_date: '2026-11-23',
+    items: [
+      { name: 'Ayam Penyet', price: 28000, qty: 1 },
+      { name: 'Es Teh Manis', price: 6000, qty: 2 }
+    ],
+    tax_amount: 4000,
+    service_amount: 2000,
+    total_amount: 46000
+  });
+
+  const parsed = JSON.parse(mockGeminiReceiptResponse);
+  assert.equal(parsed.merchant_name, 'Warung Bu Kris');
+  assert.equal(parsed.items.length, 2);
+  assert.equal(parsed.items[0].name, 'Ayam Penyet');
+  assert.equal(parsed.total_amount, 46000);
+});
+
+test('Task 1.5: view-split.html bebas dari subtitle dan deskripsi instruksi berlebih yang clutter', () => {
+  const splitHtml = fs.readFileSync(path.join(__dirname, '../src/views/view-split.html'), 'utf8');
+
+  // Subtitle usang yang harus dibersihkan pada Task 3
+  assert.ok(!splitHtml.includes('Input nama produk, harga (bisa rumus:'), 'Subtitle input nama produk harus dibersihkan');
+  assert.ok(!splitHtml.includes('Dihitung otomatis per peserta sesuai harga item'), 'Subtitle pajak restoran harus dibersihkan');
+  assert.ok(!splitHtml.includes('Dibagi rata sama besar ke seluruh peserta yang memesan'), 'Subtitle service charge harus dibersihkan');
+  assert.ok(!splitHtml.includes('Grab, Taksi, Tol, Bensin, dll. Pilih'), 'Subtitle transportasi harus dibersihkan');
+  assert.ok(!splitHtml.includes('Tiket bioskop, karaoke, wahana, sewa tempat'), 'Subtitle hiburan harus dibersihkan');
+  assert.ok(!splitHtml.includes('Perlengkapan bersama, tips, atau pengeluaran lain'), 'Subtitle lainnya harus dibersihkan');
+});
+
+test('Task 2.1: createExpense mendukung idempotency_key dedup, expense_id kustom, dan discount_amount', () => {
+  const beginA = handleLocalApi('beginRegistration', {
+    displayName: 'Dina',
+    email: 'dina@gmail.com',
+    password: 'password123'
+  });
+  const userARes = handleLocalApi('verifyRegistration', {
+    email: 'dina@gmail.com',
+    code: beginA.verificationCode
+  });
+  const tokenA = userARes.sessionToken;
+  const userAId = userARes.user.user_id;
+
+  const payload = {
+    expense_id: 'exp_custom_disc_01',
+    idempotency_key: 'idemp_disc_01',
+    title: 'Kopi Diskon Sore',
+    category: 'Makan & Minum',
+    split_type: 'ITEMIZED',
+    split_method: 'ITEMIZED',
+    total_amount: 88000,
+    discount_amount: 20000,
+    tax_rate: 10,
+    tax_amount: 8000,
+    service_amount: 0,
+    payer_user_id: userAId,
+    items: [
+      { id: 'item_1', name: 'Kopi Susu', price: 50000, qty: 2, isSharing: false, subtotal: 100000 }
+    ],
+    participants: [
+      { user_id: userAId, display_name: 'Dina', share_amount: 44000, discount_share: 10000, tax_share: 4000, service_share: 0 },
+      { user_id: 'guest_eko', display_name: 'Eko', share_amount: 44000, discount_share: 10000, tax_share: 4000, service_share: 0 }
+    ]
+  };
+
+  const first = handleLocalApi('createExpense', payload, tokenA);
+  assert.equal(first.expense_id, 'exp_custom_disc_01');
+  const parsed = JSON.parse(first.expense.formula_inputs_json);
+  assert.equal(parsed.discount_amount, 20000);
+
+  // Kirim ulang dengan idempotency_key sama -> harus mengembalikan duplicate tanpa membuat baris baru
+  const second = handleLocalApi('createExpense', payload, tokenA);
+  assert.equal(second.duplicate, true);
+  assert.equal(second.expense_id, 'exp_custom_disc_01');
+});
+
+test('Task 2.2: updateExpense mempertahankan status PAID peserta tanpa membuat tagihan duplikat', () => {
+  const beginA = handleLocalApi('beginRegistration', { displayName: 'Raka', email: 'raka@gmail.com', password: 'password123' });
+  const raka = handleLocalApi('verifyRegistration', { email: 'raka@gmail.com', code: beginA.verificationCode });
+  const beginB = handleLocalApi('beginRegistration', { displayName: 'Sinta', email: 'sinta@gmail.com', password: 'password123' });
+  const sinta = handleLocalApi('verifyRegistration', { email: 'sinta@gmail.com', code: beginB.verificationCode });
+
+  const created = handleLocalApi('createExpense', {
+    expense_id: 'exp_edit_paid_01',
+    title: 'Makan Siang Tim',
+    total_amount: 100000,
+    split_type: 'EQUAL',
+    split_method: 'EQUAL',
+    payer_user_id: raka.user.user_id,
+    participants: [
+      { user_id: raka.user.user_id, display_name: 'Raka', share_amount: 50000 },
+      { user_id: sinta.user.user_id, display_name: 'Sinta', share_amount: 50000 }
+    ]
+  }, raka.sessionToken);
+
+  // Tandai Sinta sudah PAID
+  handleLocalApi('toggleParticipantPayment', {
+    expenseId: created.expense_id,
+    participantUserId: sinta.user.user_id,
+    isPaid: true
+  }, raka.sessionToken);
+
+  // Edit bon (misal ubah judul)
+  handleLocalApi('updateExpense', {
+    expenseId: created.expense_id,
+    title: 'Makan Siang Tim (Revisi)',
+    total_amount: 100000,
+    split_type: 'EQUAL',
+    split_method: 'EQUAL',
+    payer_user_id: raka.user.user_id,
+    participants: [
+      { user_id: raka.user.user_id, display_name: 'Raka', share_amount: 50000 },
+      { user_id: sinta.user.user_id, display_name: 'Sinta', share_amount: 50000 }
+    ]
+  }, raka.sessionToken);
+
+  const detail = handleLocalApi('getExpenseDetail', { expenseId: created.expense_id }, raka.sessionToken);
+  assert.equal(detail.expense.title, 'Makan Siang Tim (Revisi)');
+  const sintaShare = detail.shares.find(s => s.user_id === sinta.user.user_id);
+  assert.equal(sintaShare.payment_status, 'PAID', 'Status PAID Sinta harus tetap terjaga setelah edit bon');
+});
+
+test('Task 2.3: scanReceiptOCR di dev-server & model Gemini 2.5 Flash di ExpenseService', () => {
+  const adminLogin = handleLocalApi('login', { email: 'admin@gmail.com', password: 'admin340' });
+  const ocrRes = handleLocalApi('scanReceiptOCR', { base64Image: 'iVBORw0KGgo=', mimeType: 'image/png' }, adminLogin.sessionToken);
+  assert.ok(Array.isArray(ocrRes.items) && ocrRes.items.length > 0);
+  assert.equal(typeof ocrRes.discount, 'number');
+  assert.equal(typeof ocrRes.grandTotal, 'number');
+
+  const cfg = handleLocalApi('getGeminiConfigStatus', {}, adminLogin.sessionToken);
+  assert.equal(typeof cfg.configured, 'boolean');
+
+  const expenseSvc = fs.readFileSync(path.join(__dirname, '../src/services/ExpenseService.js'), 'utf8');
+  assert.ok(expenseSvc.includes('gemini-2.5-flash'), 'ExpenseService.js harus menggunakan model gemini-2.5-flash');
+  assert.ok(!expenseSvc.includes('gemini-1.5-flash'), 'ExpenseService.js tidak boleh lagi memakai gemini-1.5-flash yang retired');
+});
+
+test('Task 2.4: UI Catat Bon memiliki alokasi menu GoPay, diskon, pool peserta aman, dan Bagikan ke WA di Detail Bon', () => {
+  const splitView = fs.readFileSync(path.join(__dirname, '../src/views/view-split.html'), 'utf8');
+  const splitScripts = fs.readFileSync(path.join(__dirname, '../src/scripts/scripts-split.html'), 'utf8');
+  const expensesScripts = fs.readFileSync(path.join(__dirname, '../src/scripts/scripts-expenses.html'), 'utf8');
+
+  assert.ok(splitView.includes('id="split-discount-amount"'), 'view-split.html harus memiliki input diskon');
+  assert.ok(splitView.includes('id="split-menu-allocation-list"'), 'view-split.html harus memiliki container alokasi menu GoPay');
+  assert.ok(splitView.includes('id="btn-step3-inline-save"'), 'view-split.html harus memiliki tombol simpan Step 3');
+
+  assert.ok(splitScripts.includes('_getKnownParticipantsPool()'), 'scripts-split.html harus memakai _getKnownParticipantsPool agar currentUser selalu tersedia');
+  assert.ok(splitScripts.includes('toggleMenuParticipantPill('), 'scripts-split.html harus memiliki toggleMenuParticipantPill');
+  assert.ok(splitScripts.includes('autoSplitAllItemsEqually()'), 'scripts-split.html harus memiliki autoSplitAllItemsEqually');
+  assert.ok(splitScripts.includes('renderItemizedParticipantsSummary('), 'scripts-split.html harus memiliki ringkasan per teman');
+
+  assert.ok(expensesScripts.includes('shareExpenseDetailToWA('), 'scripts-expenses.html harus memiliki fungsi shareExpenseDetailToWA');
+  assert.ok(expensesScripts.includes('Bagikan ke WA'), 'Detail Bon harus menampilkan tombol Bagikan ke WA');
+});

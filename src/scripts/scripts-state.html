@@ -1,0 +1,180 @@
+<script>
+  /**
+   * State Management Klien Satu Bon (V2)
+   * Mengelola state reaktif lokal tanpa dependensi eksternal berat.
+   */
+  window.State = window.State || {};
+  const State = window.State;
+  Object.assign(State, {
+    _data: {
+      currentUser: (function() {
+        try {
+          const cached = sessionStorage.getItem('sb_current_user') || localStorage.getItem('sb_persistent_user');
+          return cached ? JSON.parse(cached) : null;
+        } catch (e) { return null; }
+      })(),
+      sessionToken: (function() {
+        try {
+          localStorage.removeItem('sb_session_token');
+          localStorage.removeItem('sb_current_user');
+        } catch (e) {}
+        try {
+          return sessionStorage.getItem('sb_session_token') || localStorage.getItem('sb_persistent_token') || '';
+        } catch (e) { return ''; }
+      })(),
+      currentView: 'auth', // 'auth', 'home', 'split', 'settings', 'admin'
+      expensesList: [],
+      selectedExpenseId: null,
+      unpaidRecommendations: [],
+      overallBalances: { totalReceivable: 0, totalPayable: 0, netBalance: 0 },
+      allUsersForPicker: [],
+      customGuests: [],
+      myBankAccounts: []
+    },
+    _listeners: [],
+
+    subscribe(callback) {
+      this._listeners.push(callback);
+    },
+
+    notify() {
+      this._listeners.forEach(cb => cb(this._data));
+    },
+
+    get() {
+      return this._data;
+    },
+
+    setSession(user, token, isRemember = false) {
+      this._data.currentUser = user || null;
+      this._data.sessionToken = token || '';
+      try {
+        localStorage.removeItem('sb_session_token');
+        localStorage.removeItem('sb_current_user');
+      } catch (e) {}
+      if (token && user) {
+        try {
+          sessionStorage.setItem('sb_session_token', token);
+          sessionStorage.setItem('sb_current_user', JSON.stringify(user));
+          if (isRemember) {
+            localStorage.setItem('sb_persistent_token', token);
+            localStorage.setItem('sb_persistent_user', JSON.stringify(user));
+          } else {
+            localStorage.removeItem('sb_persistent_token');
+            localStorage.removeItem('sb_persistent_user');
+          }
+        } catch (e) {}
+      } else {
+        try {
+          sessionStorage.removeItem('sb_session_token');
+          sessionStorage.removeItem('sb_current_user');
+          localStorage.removeItem('sb_persistent_token');
+          localStorage.removeItem('sb_persistent_user');
+        } catch (e) {}
+      }
+      this.notify();
+    },
+
+    clearSession() {
+      this._data.currentUser = null;
+      this._data.sessionToken = '';
+      this._data.expensesList = [];
+      this._data.selectedExpenseId = null;
+      this._data.unpaidRecommendations = [];
+      this._data.customGuests = [];
+      this._data.myBankAccounts = [];
+      this._data.allUsersForPicker = [];
+      try {
+        sessionStorage.removeItem('sb_session_token');
+        sessionStorage.removeItem('sb_current_user');
+        sessionStorage.clear(); // Wipes all session cache in current tab
+        localStorage.removeItem('sb_session_token');
+        localStorage.removeItem('sb_current_user');
+        localStorage.removeItem('sb_persistent_token');
+        localStorage.removeItem('sb_persistent_user');
+      } catch (e) {}
+      this.setView('auth');
+    },
+
+    setView(viewName) {
+      this._data.currentView = viewName;
+      this.notify();
+    },
+
+    setExpensesList(list) {
+      this._data.expensesList = list;
+      // Pertahankan selectedExpenseId hanya jika masih ada di daftar bon yang diperbarui
+      if (this._data.selectedExpenseId && !list.some(e => e.expense_id === this._data.selectedExpenseId)) {
+        this._data.selectedExpenseId = null;
+      }
+      this.notify();
+    },
+
+    setSelectedExpenseId(id) {
+      this._data.selectedExpenseId = id;
+      this.notify();
+    },
+
+    setUnpaidRecommendations(list) {
+      this._data.unpaidRecommendations = list;
+      this.notify();
+    },
+
+    setOverallBalances(bal) {
+      this._data.overallBalances = bal;
+      this.notify();
+    },
+
+    setAllUsersForPicker(users) {
+      this._data.allUsersForPicker = users;
+      this.notify();
+    },
+
+    setMyBankAccounts(banks) {
+      this._data.myBankAccounts = banks;
+      this.notify();
+    },
+
+    addCustomGuest(name) {
+      const clean = String(name || '').trim();
+      if (!clean) return null;
+      const guestId = 'guest_' + Date.now() + Math.random().toString(36).substring(2, 6);
+      const newGuest = {
+        user_id: guestId,
+        display_name: clean,
+        weight: 1
+      };
+      this._data.customGuests.push(newGuest);
+      this.notify();
+      return newGuest;
+    },
+
+    removeCustomGuest(guestId) {
+      this._data.customGuests = (this._data.customGuests || []).filter(g => g.user_id !== guestId);
+      this.notify();
+    },
+
+    formatCurrency(amount) {
+      if (isNaN(amount) || amount === null) return 'Rp0';
+      return 'Rp' + Math.round(Number(amount)).toString().replace(/\B(?=(\d{3})+(?!\d))/g, '.');
+    },
+
+    formatDisplayDate(dateStr) {
+      if (!dateStr) return '-';
+      const str = String(dateStr).trim();
+      const isoMatch = str.match(/^(\d{4})-(\d{2})-(\d{2})/);
+      if (isoMatch) {
+        return `${isoMatch[3]}-${isoMatch[2]}-${isoMatch[1]}`;
+      }
+      const d = new Date(str);
+      if (!isNaN(d.getTime())) {
+        const day = String(d.getDate()).padStart(2, '0');
+        const month = String(d.getMonth() + 1).padStart(2, '0');
+        const year = d.getFullYear();
+        return `${day}-${month}-${year}`;
+      }
+      return str;
+    }
+  });
+  window.State = State;
+</script>

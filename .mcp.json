@@ -1,0 +1,8 @@
+{
+  "mcpServers": {
+    "figcraft-live": {
+      "command": "C:\\Users\\User\\.figcraft\\bin\\figcraft-cli.exe",
+      "args": ["mcp", "--attach", "7979"]
+    }
+  }
+}

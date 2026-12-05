@@ -1,0 +1,142 @@
+<script>
+  /**
+   * API Client Wrapper Satu Bon
+   * Mengintegrasikan google.script.run dengan Promise, auto-loading bar, dan sistem Toast notifikasi.
+   */
+  window.API = window.API || {};
+  const API = window.API;
+  Object.assign(API, {
+    _activeRequests: 0,
+    _inFlightKeys: new Set(),
+
+    async call(action, payload = {}) {
+      // In-flight request deduplication
+      const idempKey = payload && (payload.idempotency_key || payload.idempotencyKey);
+      const reqSignature = idempKey ? `${action}:${idempKey}` : null;
+      if (reqSignature) {
+        if (this._inFlightKeys.has(reqSignature)) {
+          console.warn(`[API] In-flight deduplication: ${reqSignature} sedang berjalan. Menghindari duplikasi.`);
+          return Promise.resolve({ success: true, duplicate_in_flight: true });
+        }
+        this._inFlightKeys.add(reqSignature);
+      }
+
+      this._showLoading();
+      const token = State.get().sessionToken;
+
+      return new Promise((resolve, reject) => {
+        const cleanup = () => {
+          this._hideLoading();
+          if (reqSignature) {
+            this._inFlightKeys.delete(reqSignature);
+          }
+        };
+
+        if (typeof google === 'undefined' || !google.script || !google.script.run) {
+          cleanup();
+          const envErr = new Error('Lingkungan Google Apps Script tidak terdeteksi. Jalankan "npm run dev" untuk server lokal atau akses melalui deployment Apps Script.');
+          this.showToast(envErr.message, 'error');
+          return reject(envErr);
+        }
+
+        google.script.run
+          .withSuccessHandler(response => {
+            cleanup();
+            if (response && response.success) {
+              resolve(response.data);
+            } else {
+              const errMsg = (response && response.error) 
+                ? response.error 
+                : (!response ? 'Respon server tidak valid atau sesi berakhir. Silakan muat ulang.' : 'Terjadi kesalahan sistem');
+              console.warn(`[API] ${action} gagal:`, response);
+
+              // Deteksi sesi berakhir / token tidak valid untuk auto-redirect ke auth
+              if (errMsg && (errMsg.includes('Sesi') || errMsg.includes('token') || errMsg.includes('belum login') || errMsg.includes('ditangguhkan'))) {
+                if (action !== 'login' && action !== 'beginRegistration' && action !== 'verifyRegistration') {
+                  State.clearSession();
+                  if (typeof UI !== 'undefined' && typeof UI.navigate === 'function') {
+                    UI.navigate('auth');
+                  }
+                }
+              }
+
+              this.showToast(errMsg, 'error');
+              reject(new Error(errMsg));
+            }
+          })
+          .withFailureHandler(err => {
+            cleanup();
+            const msg = (err && err.message) ? err.message : 'Koneksi ke server gagal';
+            console.error(`[API] ${action} error koneksi:`, err);
+
+            if (msg && (msg.includes('Sesi') || msg.includes('token') || msg.includes('belum login'))) {
+              if (action !== 'login' && action !== 'beginRegistration' && action !== 'verifyRegistration') {
+                State.clearSession();
+                if (typeof UI !== 'undefined' && typeof UI.navigate === 'function') {
+                  UI.navigate('auth');
+                }
+              }
+            }
+
+            this.showToast(msg, 'error');
+            reject(err);
+          })
+          .apiHandler(action, payload, token);
+      });
+    },
+
+    _showLoading() {
+      this._activeRequests++;
+      const bar = document.getElementById('global-loading-bar');
+      if (bar) bar.style.display = 'block';
+    },
+
+    _hideLoading() {
+      this._activeRequests = Math.max(0, this._activeRequests - 1);
+      if (this._activeRequests === 0) {
+        const bar = document.getElementById('global-loading-bar');
+        if (bar) bar.style.display = 'none';
+      }
+    },
+
+    /**
+     * Menampilkan pesan Toast notifikasi (Success / Error / Info)
+     * @param {string} message
+     * @param {'success'|'error'|'info'} type
+     */
+    showToast(message, type = 'info') {
+      const container = document.getElementById('toast-container');
+      if (!container) return;
+
+      const iconName = type === 'success' ? 'check-circle-2' : (type === 'error' ? 'alert-circle' : (type === 'warning' ? 'alert-triangle' : 'info'));
+      const accentClass = type === 'success'
+        ? 'text-emerald-400'
+        : (type === 'error' ? 'text-rose-400' : (type === 'warning' ? 'text-amber-400' : 'text-[#FF7A18]'));
+
+      const toast = document.createElement('div');
+      toast.className = 'px-4 py-3 mb-2 rounded-xl text-xs sm:text-sm font-medium shadow-xl border border-white/10 bg-[#0F141E] text-white transition-all duration-200 flex items-center justify-between gap-3 max-w-sm';
+
+      toast.innerHTML = `
+        <div class="flex items-center gap-2.5 min-w-0">
+          <i data-lucide="${iconName}" class="w-4 h-4 ${accentClass} shrink-0"></i>
+          <span class="leading-snug">${message}</span>
+        </div>
+        <button type="button" class="text-slate-400 hover:text-white flex items-center p-1 rounded-lg hover:bg-white/10 shrink-0 cursor-pointer" onclick="this.parentElement.remove()" title="Tutup">
+          <i data-lucide="x" class="w-3.5 h-3.5"></i>
+        </button>
+      `;
+
+      container.appendChild(toast);
+      if (window.lucide && typeof window.lucide.createIcons === 'function') {
+        window.lucide.createIcons();
+      }
+
+      setTimeout(() => {
+        toast.style.opacity = '0';
+        toast.style.transform = 'translateY(6px)';
+        setTimeout(() => toast.remove(), 220);
+      }, 3600);
+    }
+  });
+  window.API = API;
+</script>

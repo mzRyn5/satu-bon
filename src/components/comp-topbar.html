@@ -1,0 +1,66 @@
+<!-- Topbar Komponen Satu Bon (Solar Ember on Carbon — Light & Dark Mode) -->
+<header id="app-topbar" class="w-full bg-canvas/90 backdrop-blur-md border-b border-divider sticky top-0 z-30 transition-all-fast">
+  <div class="max-w-6xl mx-auto px-3 sm:px-6 h-14 flex items-center justify-between gap-3">
+    <!-- Brand Mark -->
+    <div class="flex items-center gap-2.5 cursor-pointer select-none" onclick="UI.navigate('home')" role="button" tabindex="0" aria-label="Beranda Satu Bon">
+      <div class="w-8 h-8 rounded-lg flex items-center justify-center shrink-0" style="background: var(--brand-gradient);">
+        <svg class="w-4 h-4" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+          <path d="M5 3v18l2.2-1.1L9.5 21 12 19.9 14.5 21l2.3-1.1L19 21V3l-2.2 1.1L14.5 3 12 4.1 9.5 3 7.2 4.1Z" fill="#FFFFFF"/>
+          <line x1="8.5" y1="9.5" x2="15.5" y2="9.5" stroke="#0F141E" stroke-width="1.8" stroke-linecap="round"/>
+          <line x1="8.5" y1="13.5" x2="13.5" y2="13.5" stroke="#F24E1E" stroke-width="1.8" stroke-linecap="round"/>
+        </svg>
+      </div>
+      <div class="flex items-center gap-1.5">
+        <h1 class="text-base font-extrabold text-ink tracking-tight leading-none">Satu Bon</h1>
+        <span class="w-1.5 h-1.5 rounded-full bg-papaya inline-block"></span>
+      </div>
+    </div>
+
+    <!-- Desktop Primary Navigation -->
+    <nav id="topbar-main-nav" class="hidden sm:flex items-center gap-1.5">
+      <button id="nav-item-home" type="button" onclick="UI.navigate('home')" class="px-3 py-1.5 rounded-lg text-xs font-semibold text-ink bg-surface border border-divider transition-all-fast flex items-center gap-1.5 cursor-pointer">
+        <i data-lucide="layout-dashboard" class="w-3.5 h-3.5 text-papaya"></i>
+        <span>Beranda</span>
+      </button>
+      <button id="nav-item-split" type="button" onclick="UI.navigate('split')" class="px-3 py-1.5 rounded-lg text-xs font-semibold text-muted hover:text-ink hover:bg-surface border border-transparent transition-all-fast flex items-center gap-1.5 cursor-pointer">
+        <i data-lucide="plus-circle" class="w-3.5 h-3.5"></i>
+        <span>Catat Bon</span>
+        <span class="kbd-hint ml-0.5">N</span>
+      </button>
+    </nav>
+
+    <!-- Right Controls: Quick Theme Toggle + User Profile + Settings -->
+    <div class="flex items-center gap-2">
+      <!-- Quick Light/Dark Toggle (Selalu tersedia di Auth, Home, Split, Settings, Admin) -->
+      <button
+        id="topbar-btn-theme"
+        type="button"
+        onclick="UI.toggleTheme()"
+        class="w-9 h-9 rounded-lg border border-divider bg-canvas hover:bg-surface text-ink transition-all-fast flex items-center justify-center cursor-pointer"
+        title="Ganti Tema Terang / Gelap"
+        aria-label="Ganti Tema Terang atau Gelap"
+      >
+        <i id="topbar-theme-icon-sun" data-lucide="sun" class="w-4 h-4 text-papaya hidden"></i>
+        <i id="topbar-theme-icon-moon" data-lucide="moon" class="w-4 h-4 text-ink"></i>
+      </button>
+
+      <!-- User Nav / Action Controls (Tampil saat Login) -->
+      <div id="topbar-user-section" class="flex items-center gap-2 hidden">
+        <button
+          type="button"
+          onclick="UI.navigate('settings')"
+          class="flex items-center gap-2 pl-1.5 pr-3 py-1 text-xs font-semibold rounded-lg bg-surface border border-divider hover:border-papaya text-ink transition-all-fast cursor-pointer"
+          title="Profil & Pengaturan"
+        >
+          <span id="topbar-user-avatar" class="w-6 h-6 rounded-md text-[11px] font-bold text-white flex items-center justify-center shrink-0" style="background: var(--brand-gradient);">U</span>
+          <span id="topbar-user-name-display" class="font-semibold max-w-[85px] sm:max-w-[130px] truncate block">User</span>
+        </button>
+
+        <!-- Desktop Settings Button -->
+        <button id="topbar-btn-settings" type="button" onclick="UI.navigate('settings')" class="hidden sm:flex w-9 h-9 rounded-lg border border-divider bg-canvas hover:bg-surface hover:border-papaya text-ink transition-all-fast items-center justify-center cursor-pointer" title="Pengaturan & Profil" aria-label="Pengaturan">
+          <i data-lucide="settings" class="w-4 h-4"></i>
+        </button>
+      </div>
+    </div>
+  </div>
+</header>

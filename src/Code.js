@@ -1,0 +1,409 @@
+/**
+ * Code.js — Entrypoint & Router Web App Satu Bon
+ * Bertindak sebagai thin facade/controller. Tidak ada logika bisnis langsung di sini.
+ */
+
+/**
+ * HTTP GET Entrypoint
+ * @param {GoogleAppsScript.Events.DoGet} e
+ * @returns {GoogleAppsScript.HTML.HtmlOutput}
+ */
+function doGet(e) {
+  return HtmlService.createTemplateFromFile('index')
+    .evaluate()
+    .setTitle('Satu Bon — Split Bon DP3')
+    .addMetaTag('viewport', 'width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover')
+    .setXFrameOptionsMode(HtmlService.XFrameOptionsMode.ALLOWALL);
+}
+
+/**
+ * HTTP POST Entrypoint — Melayani panggilan API eksternal (termasuk proxy dev localhost)
+ * @param {GoogleAppsScript.Events.DoPost} e
+ * @returns {GoogleAppsScript.Content.TextOutput}
+ */
+function doPost(e) {
+  try {
+    const raw = e && e.postData && e.postData.contents ? e.postData.contents : '{}';
+    const body = JSON.parse(raw);
+    const action = body.action;
+    const payload = body.payload || {};
+    const token = body.token || '';
+
+    // Set context environment jika dikirim secara eksplisit (misal dari localhost proxy)
+    if (body.env) {
+      Database.setRequestEnvironment(body.env);
+    } else if (payload && payload._env) {
+      Database.setRequestEnvironment(payload._env);
+    }
+
+    const response = apiHandler(action, payload, token);
+    return ContentService.createTextOutput(JSON.stringify(response))
+      .setMimeType(ContentService.MimeType.JSON);
+  } catch (err) {
+    Logger.log('doPost Error: ' + err.message);
+    return ContentService.createTextOutput(JSON.stringify({ success: false, error: err.message }))
+      .setMimeType(ContentService.MimeType.JSON);
+  }
+}
+
+/**
+ * Helper untuk menyisipkan modul partial HTML/CSS/JS
+ * @param {string} filename
+ * @returns {string}
+ */
+function include(filename) {
+  try {
+    return HtmlService.createTemplateFromFile(filename).evaluate().getContent();
+  } catch (e) {
+    return HtmlService.createHtmlOutputFromFile(filename).getContent();
+  }
+}
+
+/**
+ * Router API Terpusat yang dipanggil dari frontend via `google.script.run`
+ * @param {string} action
+ * @param {Object} payload
+ * @param {string} sessionToken
+ * @returns {Object} { success: boolean, data?: any, error?: string }
+ */
+function apiHandler(action, payload, sessionToken) {
+  try {
+    payload = payload || {};
+    let result = null;
+
+    // Aksi Publik (tanpa token sesi)
+    if (action === 'beginRegistration') {
+      result = AuthService.beginRegistration(payload.email, payload.password, payload.displayName);
+      return { success: true, data: result };
+    }
+    if (action === 'verifyRegistration') {
+      result = AuthService.verifyRegistration(payload.email, payload.code);
+      return { success: true, data: result };
+    }
+    if (action === 'login') {
+      result = AuthService.login(payload.email, payload.password);
+      return { success: true, data: result };
+    }
+    if (action === 'beginPasswordReset') {
+      result = AuthService.beginPasswordReset(payload.email);
+      return { success: true, data: result };
+    }
+    if (action === 'verifyAndResetPassword') {
+      result = AuthService.verifyAndResetPassword(payload.email, payload.code, payload.newPassword);
+      return { success: true, data: result };
+    }
+    if (action === 'logout') {
+      result = AuthService.logout(sessionToken);
+      return { success: true, data: result };
+    }
+    if (action === 'loginWithGoogle' || action === 'signupWithGoogle' || action === 'loginWithActiveGoogleUser') {
+      return { success: false, error: 'Login dan pendaftaran dengan Google sementara dinonaktifkan. Gunakan email dan password.' };
+    }
+    if (action === 'getGoogleClientId') {
+      result = AuthService.getGoogleClientId();
+      return { success: true, data: result };
+    }
+    if (action === 'getGoogleAuthStatus') {
+      result = AuthService.getGoogleAuthStatus();
+      return { success: true, data: result };
+    }
+
+    // Aksi Terproteksi (wajib verifikasi session token)
+    const currentUser = AuthService.verifySession(sessionToken);
+    const userId = currentUser.user_id;
+
+    switch (action) {
+      // --- Auth & Profile ---
+      case 'verifySession':
+        result = currentUser;
+        break;
+      case 'getAllUsersForPicker':
+        result = Database.getTableRows(CONFIG.TABLES.USERS.name)
+          .filter(u => u.role !== CONFIG.ROLES.SUPER_ADMIN && u.status !== CONFIG.USER_STATUS.SUSPENDED)
+          .map(u => ({
+            user_id: u.user_id,
+            display_name: u.display_name,
+            email: u.email
+          }));
+        break;
+      case 'getBankAccounts':
+        result = AuthService.getBankAccounts(payload.targetUserId || userId, userId);
+        break;
+      case 'addBankAccount':
+        result = AuthService.addBankAccount(userId, payload);
+        break;
+      case 'deleteBankAccount':
+        result = AuthService.deleteBankAccount(userId, payload.bankAccountId);
+        break;
+
+      // --- V2 Direct Split & User Hub ---
+      case 'getHomeDashboardData':
+        result = ExpenseService.getHomeDashboardData(userId);
+        break;
+      case 'getUserExpenses':
+        result = ExpenseService.getUserExpenses(userId);
+        break;
+      case 'getUnpaidRecommendations':
+        result = ExpenseService.getUnpaidRecommendations(userId);
+        break;
+      case 'getUserOverallBalances':
+        result = BalanceService.getUserOverallBalances(userId);
+        break;
+
+      // --- Expenses & Splits (Direct P2P Workspace) ---
+      case 'getExpenseDetail':
+        result = ExpenseService.getExpenseDetail(payload.expenseId, userId);
+        break;
+      case 'createExpense':
+        result = ExpenseService.createExpense(userId, payload);
+        break;
+      case 'updateExpense':
+        result = ExpenseService.updateExpense(userId, payload.expenseId, payload);
+        break;
+      case 'cancelExpense':
+        result = ExpenseService.cancelExpense(userId, payload.expenseId);
+        break;
+      case 'toggleParticipantPayment':
+        result = ExpenseService.toggleParticipantPayment(userId, payload.expenseId, payload.participantUserId, payload.isPaid);
+        break;
+      case 'scanReceiptOCR':
+        result = ExpenseService.scanReceiptOCR(userId, payload);
+        break;
+      case 'getGeminiConfigStatus':
+        result = {
+          configured: Boolean(PropertiesService.getScriptProperties().getProperty(CONFIG.PROPERTIES.GEMINI_API_KEY))
+        };
+        break;
+
+      // --- Reimbursements ---
+      case 'confirmPayment':
+        result = ReimbursementService.confirmPayment(userId, payload.reimbursementId, payload.fileData);
+        break;
+      case 'getPaymentProof':
+        result = ReimbursementService.getPaymentProof(userId, payload.reimbursementId);
+        break;
+
+      // --- Export ---
+      case 'generatePdfReport':
+        result = ExportService.generatePdfReport(userId, payload);
+        break;
+      case 'generateCsvReport':
+        result = ExportService.generateCsvReport(payload.groupId, userId);
+        break;
+
+      // --- Super Admin ---
+      case 'getAllUsers':
+        result = AdminService.getAllUsers(userId);
+        break;
+      case 'createUser':
+        result = AdminService.createUser(userId, payload);
+        break;
+      case 'updateUser':
+        result = AdminService.updateUser(userId, payload.targetUserId, payload.data);
+        break;
+      case 'updateUserRole':
+        result = AdminService.updateUserRole(userId, payload.targetUserId, payload.newRole);
+        break;
+      case 'updateUserStatus':
+        result = AdminService.updateUserStatus(userId, payload.targetUserId, payload.newStatus);
+        break;
+      case 'deleteUser':
+        result = AdminService.deleteUser(userId, payload.targetUserId);
+        break;
+      case 'resetUserTemporaryPassword':
+        AdminService.validateSuperAdmin(userId);
+        result = AdminService.resetUserTemporaryPassword(userId, payload.targetUserId);
+        break;
+      case 'getAdminTableData':
+        result = AdminService.getTableData(userId, payload.tableName);
+        break;
+      case 'insertAdminTableRow':
+        result = AdminService.insertTableRow(userId, payload.tableName, payload.rowData);
+        break;
+      case 'updateAdminTableRow':
+        result = AdminService.updateTableRow(userId, payload.tableName, payload.idColumn, payload.idValue, payload.rowData);
+        break;
+      case 'deleteAdminTableRow':
+        result = AdminService.deleteTableRow(userId, payload.tableName, payload.idColumn, payload.idValue);
+        break;
+      case 'getAuditLogs':
+        result = AdminService.getAuditLogs(userId, payload.limit);
+        break;
+      case 'cleanDatabaseKeepSuperAdmin':
+        AdminService.validateSuperAdmin(userId);
+        result = Database.cleanDatabaseKeepSuperAdmin();
+        break;
+      case 'saveGoogleClientId':
+        result = AuthService.saveGoogleClientId(userId, payload.clientId);
+        break;
+      case 'setGeminiApiKey':
+        AdminService.validateSuperAdmin(userId);
+        PropertiesService.getScriptProperties().setProperty(CONFIG.PROPERTIES.GEMINI_API_KEY, String(payload.apiKey || '').trim());
+        result = { success: true };
+        break;
+
+      default:
+        throw new Error(`Aksi API tidak dikenal: '${action}'`);
+    }
+
+    return { success: true, data: JSON.parse(JSON.stringify(result !== undefined ? result : null)) };
+  } catch (error) {
+    Logger.log(`API Error [${action}]: ${error.message}\n${error.stack}`);
+    return { success: false, error: error.message || 'Terjadi kesalahan sistem' };
+  }
+}
+
+/**
+ * Utilitas Setup Pemisahan Penuh Lingkungan Dev & Prod di Google Drive
+ * 1. Menamai spreadsheet dev: 'Satu Bon — Database Dev' & folder 'Bukti Transaksi (Dev)'
+ * 2. Menyiapkan spreadsheet prod: 'Satu Bon — Database Prod' & folder 'Bukti Transaksi (Prod)'
+ * 3. Menyatukan semuanya di dalam folder root Google Drive 'Satu Bon'
+ */
+function runSetupCompleteDevAndProdEnvironments() {
+  Logger.log('=== MEMULAI SETUP LENGKAP ENVIRONMENT DEV & PROD ===');
+  const res = Database.ensureCompleteDevAndProdSetup();
+  Logger.log('✅ Dev DB: ' + res.devSpreadsheetUrl);
+  if (res.devProofsFolderUrl) {
+    Logger.log('✅ Dev Bukti: ' + res.devProofsFolderUrl);
+  } else {
+    Logger.log('⚠️ Dev Bukti: Tertunda (Google Drive API belum aktif di GCP)');
+  }
+  Logger.log('✅ Prod DB: ' + res.prodSpreadsheetUrl);
+  if (res.prodProofsFolderUrl) {
+    Logger.log('✅ Prod Bukti: ' + res.prodProofsFolderUrl);
+  } else {
+    Logger.log('⚠️ Prod Bukti: Tertunda (Google Drive API belum aktif di GCP)');
+  }
+  if (res.rootFolderUrl) {
+    Logger.log('📁 Root Folder: ' + res.rootFolderUrl);
+  } else {
+    Logger.log('⚠️ PERHATIAN GOOGLE DRIVE API:');
+    Logger.log(res.driveNotice);
+  }
+  Logger.log('🎉 Setup Lingkungan Selesai!');
+  return res;
+}
+function runSetupCompleteDevAndProdEnvironments_() {
+  return runSetupCompleteDevAndProdEnvironments();
+}
+
+/**
+ * Utilitas Konsolidasi Drive ke Satu Folder 'Satu Bon'
+ * Jalankan fungsi ini dari menu editor script.google.com untuk memindahkan script,
+ * spreadsheet database, dan subfolder bukti transaksi ke dalam satu folder 'Satu Bon'.
+ */
+function runConsolidateDriveFiles_() {
+  Logger.log('=== MEMULAI KONSOLIDASI FOLDER GOOGLE DRIVE ===');
+  const res = Database.consolidateDriveFiles();
+  Logger.log('✅ Folder Root: ' + res.rootFolderName + ' (' + res.rootFolderUrl + ')');
+  Logger.log('✅ Spreadsheet ID: ' + res.spreadsheetId);
+  Logger.log('✅ Subfolder Bukti Transaksi ID: ' + res.proofsFolderId);
+  Logger.log('✅ Script Dipindahkan: ' + res.scriptMoved);
+  Logger.log('🎉 Seluruh resource berhasil disatukan di dalam folder Satu Bon!');
+  return res;
+}
+
+/** Provisioning database production satu kali. Jalankan manual dari Apps Script editor. */
+function runInitializeProductionDatabase_() {
+  Logger.log('=== MEMULAI SETUP DATABASE PRODUCTION ===');
+  const result = Database.initializeProductionDatabase();
+  Logger.log('Setup production selesai. Spreadsheet: ' + result.spreadsheetUrl);
+  Logger.log('Spreadsheet ID: ' + result.spreadsheetId);
+  return result;
+}
+
+/**
+ * Utilitas Inisialisasi & Perampingan Database Google Sheets untuk database yang sudah dikonfigurasi.
+ * Menyiapkan 6 tabel inti dan menghapus tab-tab lama yang tidak terpakai lagi.
+ */
+function runSetupDatabase_() {
+  Logger.log('=== MEMULAI SETUP DATABASE (6 TABEL INTI) ===');
+  const res = Database.setupDatabase();
+  Logger.log('Setup selesai. Spreadsheet ID: ' + res.spreadsheetId);
+  return res;
+}
+
+/**
+ * Utilitas Pembersihan Database Google Sheets
+ * Aksi web hanya dapat dijalankan setelah sesi Super Admin diverifikasi.
+ */
+function runCleanDatabaseKeepSuperAdmin_() {
+  Logger.log('=== MEMULAI PEMBERSIHAN DATABASE (HANYA SUPER ADMIN) ===');
+  const res = Database.cleanDatabaseKeepSuperAdmin();
+  Logger.log(res.message);
+  Logger.log('Tab yang dibersihkan: ' + res.cleanedTabs.join(', '));
+}
+
+/**
+ * Test Runner Diagnostik Backend
+ * Dapat dipilih dan dijalankan langsung di editor script.google.com
+ */
+function runBackendDiagnostics_() {
+  Logger.log('=== MEMULAI DIAGNOSTIK BACKEND SATU BON ===');
+  
+  // 1. Uji Database & Spreadsheet
+  try {
+    const dbStatus = Database.setupDatabase();
+    Logger.log('✅ [DATABASE] Spreadsheet terhubung: ' + dbStatus.spreadsheetUrl);
+  } catch (e) {
+    Logger.log('❌ [DATABASE] Gagal akses Spreadsheet: ' + e.message);
+  }
+
+  // 2. Uji Google Drive
+  try {
+    const folder = Database.getDriveFolder();
+    Logger.log('✅ [STORAGE] Folder Drive terhubung: ' + folder.getName() + ' (ID: ' + folder.getId() + ')');
+  } catch (e) {
+    Logger.log('❌ [STORAGE] Gagal akses Drive: ' + e.message);
+  }
+
+  // 3. Uji Autentikasi Pengguna
+  try {
+    const users = Database.getTableRows(CONFIG.TABLES.USERS.name);
+    Logger.log('✅ [AUTH] Tabel USERS berisi ' + users.length + ' akun terdaftar.');
+  } catch (e) {
+    Logger.log('❌ [AUTH] Gagal membaca USERS: ' + e.message);
+  }
+
+  // 4. Uji MathParser
+  try {
+    const split = MathParser.calculateRatioSplit(180000, [
+      { user_id: 'rani', weight: 2 },
+      { user_id: 'citra', weight: 1 },
+      { user_id: 'dimas', weight: 1 }
+    ], 'rani');
+    const valid = split[0].share_amount === 90000 && split[1].share_amount === 45000;
+    Logger.log(valid ? '✅ [MATH] MathParser split rasio 2:1:1 presisi.' : '❌ [MATH] MathParser hasil tidak cocok.');
+  } catch (e) {
+    Logger.log('❌ [MATH] Gagal evaluasi MathParser: ' + e.message);
+  }
+
+  Logger.log('=== DIAGNOSTIK SELESAI ===');
+}
+
+/**
+ * Utilitas Pengujian Pengiriman Email Keamanan (Langsung dari Editor GAS)
+ * Menguji apakah GmailApp berhasil mengirim email langsung ke Inbox.
+ */
+function testSendSecurityEmail_(targetEmail) {
+  const email = targetEmail || Session.getActiveUser().getEmail();
+  Logger.log('=== MEMULAI TEST PENGIRIMAN EMAIL KEAMANAN ===');
+  Logger.log('Tujuan: ' + email);
+  
+  const testCode = '882194';
+  const subject = `[Satu Bon] Tes Kode Keamanan Akun: ${testCode}`;
+  
+  try {
+    const res = AuthService.sendSecurityEmail(
+      email,
+      subject,
+      'Verifikasi Akun Baru (Uji Coba)',
+      testCode,
+      'Ini adalah uji coba pengiriman email keamanan dari sistem Satu Bon untuk memastikan email masuk langsung ke Kotak Masuk (Inbox).'
+    );
+    Logger.log('Hasil pengiriman: ' + JSON.stringify(res));
+    Logger.log('🎉 Uji coba pengiriman email SELESAI!');
+  } catch (err) {
+    Logger.log('❌ Gagal dalam uji coba email: ' + err.message);
+  }
+}

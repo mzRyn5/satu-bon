@@ -1,0 +1,99 @@
+<!-- Modal Sukses Catat Bon & Kirim WhatsApp (Solar Ember on Carbon) -->
+<div id="modal-split-success-wa" class="fixed inset-0 z-50 flex items-center justify-center p-4 modal-backdrop hidden">
+  <div class="bg-canvas border border-divider rounded-2xl w-full max-w-lg shadow-2xl overflow-hidden max-h-[90vh] flex flex-col">
+
+    <!-- Header Sukses -->
+    <div class="p-5 sm:p-6 bg-emerald-50 border-b border-emerald-200 text-center relative shrink-0">
+      <div class="w-12 h-12 rounded-2xl bg-emerald-600 text-white flex items-center justify-center mx-auto mb-3">
+        <i data-lucide="check-check" class="w-6 h-6"></i>
+      </div>
+      <h3 id="modal-wa-heading" class="text-lg font-extrabold text-ink">Bon Berhasil Dicatat</h3>
+      <p id="modal-wa-subheading" class="text-xs text-muted mt-1 max-w-xs mx-auto">Semua pembagian tersimpan presisi. Langsung kirim rincian tagihan ke grup WhatsApp teman Anda.</p>
+
+      <button
+        type="button"
+        onclick="UI.closeSplitSuccessWAModal()"
+        class="absolute right-4 top-4 p-1.5 rounded-lg text-muted hover:text-ink hover:bg-canvas border border-divider transition-all-fast cursor-pointer"
+        title="Tutup"
+      >
+        <i data-lucide="x" class="w-4 h-4"></i>
+      </button>
+    </div>
+
+    <!-- Body Scrollable -->
+    <div class="p-5 space-y-4 overflow-y-auto flex-1">
+
+      <!-- Ringkasan Singkat Bon -->
+      <div class="p-4 rounded-xl bg-surface border border-divider space-y-3">
+        <div class="flex items-center justify-between border-b border-divider pb-2.5">
+          <div class="min-w-0 pr-2">
+            <h4 id="modal-wa-bon-title" class="text-sm font-bold text-ink truncate">Makan Siang</h4>
+            <span id="modal-wa-bon-date" class="text-[11px] font-mono-num text-muted">24 Nov 2026</span>
+          </div>
+          <div class="text-right shrink-0">
+            <span class="text-[10px] text-muted block uppercase tracking-wider font-semibold">Total Bon</span>
+            <span id="modal-wa-bon-total" class="text-base font-bold font-mono-num text-ink">Rp0</span>
+          </div>
+        </div>
+
+        <div class="flex items-center justify-between text-xs">
+          <span class="text-muted">Dibayar oleh</span>
+          <span id="modal-wa-bon-payer" class="font-bold text-papaya px-2 py-0.5 rounded-md bg-papaya-light border border-papaya">Saya</span>
+        </div>
+
+        <div>
+          <span class="text-[11px] font-bold text-ink block mb-1.5">Bagian Peserta</span>
+          <div id="modal-wa-participants-list" class="space-y-1.5 max-h-36 overflow-y-auto pr-1 text-xs">
+            <!-- Diisi dinamis -->
+          </div>
+        </div>
+      </div>
+
+      <!-- Preview Teks Pesan WhatsApp -->
+      <div class="space-y-1.5">
+        <div class="flex items-center justify-between">
+          <label for="modal-wa-text-preview" class="text-xs font-bold text-ink flex items-center gap-1.5">
+            <i data-lucide="message-square" class="w-3.5 h-3.5 text-emerald-500"></i>
+            <span>Preview Pesan WhatsApp</span>
+          </label>
+          <button
+            type="button"
+            onclick="UI.copyWhatsAppShareText()"
+            class="text-xs font-bold text-papaya hover:underline inline-flex items-center gap-1 cursor-pointer"
+          >
+            <i data-lucide="copy" class="w-3.5 h-3.5"></i>
+            <span>Salin Teks</span>
+          </button>
+        </div>
+        <textarea
+          id="modal-wa-text-preview"
+          rows="6"
+          readonly
+          class="w-full p-3 text-xs font-mono-num rounded-xl border border-divider bg-surface focus:outline-none focus:border-papaya resize-none text-ink select-all"
+        ></textarea>
+      </div>
+
+    </div>
+
+    <!-- Footer Action Buttons -->
+    <div class="p-4 sm:p-5 border-t border-divider bg-surface flex flex-col sm:flex-row gap-2.5 shrink-0">
+      <button
+        type="button"
+        onclick="UI.sendToWhatsApp()"
+        class="w-full sm:flex-1 py-3 px-4 rounded-xl text-white font-bold text-xs sm:text-sm bg-[#16A34A] hover:bg-[#15803D] inline-flex items-center justify-center gap-2 transition-all-fast cursor-pointer touch-target"
+      >
+        <i data-lucide="send" class="w-4 h-4 text-white"></i>
+        <span>Kirim ke WhatsApp</span>
+      </button>
+
+      <button
+        type="button"
+        onclick="UI.closeSplitSuccessWAModal()"
+        class="w-full sm:w-auto px-5 py-3 rounded-xl btn-secondary-carbon text-xs font-bold text-center cursor-pointer touch-target"
+      >
+        Ke Beranda
+      </button>
+    </div>
+
+  </div>
+</div>

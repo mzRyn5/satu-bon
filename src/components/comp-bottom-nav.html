@@ -1,0 +1,48 @@
+<!-- Komponen Mobile Bottom Navigation Bar (Solar Ember on Carbon — Safe-Area Ready) -->
+<nav id="mobile-bottom-nav" class="fixed bottom-0 left-0 right-0 z-30 bg-canvas/95 backdrop-blur-md border-t border-divider pt-1.5 px-4 nav-safe-bottom sm:hidden hidden items-center justify-around transition-all select-none">
+
+  <!-- Tab 1: Beranda -->
+  <button
+    id="mobile-nav-home"
+    type="button"
+    onclick="UI.navigate('home')"
+    class="flex-1 flex flex-col items-center justify-center py-1 text-ink transition-all group cursor-pointer"
+    title="Beranda & Riwayat Bon"
+  >
+    <div class="relative">
+      <i data-lucide="layout-dashboard" class="w-5 h-5 text-current transition-transform group-hover:scale-105"></i>
+      <span id="mobile-nav-home-dot" class="w-1.5 h-1.5 rounded-full bg-papaya absolute -bottom-1.5 left-1/2 -translate-x-1/2"></span>
+    </div>
+    <span class="text-[11px] font-bold mt-1.5 text-current">Beranda</span>
+  </button>
+
+  <!-- Tab 2: Catat Bon (Solar Ember Gradient Center FAB) -->
+  <button
+    id="mobile-nav-split"
+    type="button"
+    onclick="UI.navigate('split')"
+    class="flex-1 flex flex-col items-center justify-center -mt-6 transition-transform active:scale-95 group focus:outline-none cursor-pointer"
+    title="Catat Bon Baru"
+  >
+    <div class="w-12 h-12 rounded-2xl btn-primary-ember flex items-center justify-center border-2 border-canvas">
+      <i data-lucide="plus" class="w-6 h-6 text-white stroke-[2.5]"></i>
+    </div>
+    <span class="text-[11px] font-bold text-ink mt-1 tracking-tight">Catat Bon</span>
+  </button>
+
+  <!-- Tab 3: Akun & Pengaturan -->
+  <button
+    id="mobile-nav-settings"
+    type="button"
+    onclick="UI.navigate('settings')"
+    class="flex-1 flex flex-col items-center justify-center py-1 text-muted hover:text-ink transition-all group cursor-pointer"
+    title="Pengaturan Profil & Rekening"
+  >
+    <div class="relative">
+      <i data-lucide="sliders-horizontal" class="w-5 h-5 text-current transition-transform group-hover:scale-105"></i>
+      <span id="mobile-nav-settings-dot" class="w-1.5 h-1.5 rounded-full bg-papaya absolute -bottom-1.5 left-1/2 -translate-x-1/2 hidden"></span>
+    </div>
+    <span class="text-[11px] font-semibold mt-1.5 text-current">Akun</span>
+  </button>
+
+</nav>

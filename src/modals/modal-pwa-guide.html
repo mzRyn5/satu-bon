@@ -1,0 +1,173 @@
+<!-- Modal Panduan Interaktif PWA / Tambah ke Layar Utama (Homescreen) -->
+<div id="modal-pwa-guide" class="fixed inset-0 z-50 modal-backdrop flex items-center justify-center p-4 hidden transition-all duration-200">
+  <div class="bg-canvas border border-divider rounded-2xl max-w-md w-full shadow-2xl overflow-hidden">
+    
+    <!-- Modal Header -->
+    <div class="flex items-center justify-between p-4 sm:p-5 border-b border-divider bg-surface">
+      <div class="flex items-center gap-3">
+        <div class="w-9 h-9 rounded-xl flex items-center justify-center shrink-0" style="background: var(--brand-gradient);">
+          <svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+            <path d="M5 3v18l2.2-1.1L9.5 21 12 19.9 14.5 21l2.3-1.1L19 21V3l-2.2 1.1L14.5 3 12 4.1 9.5 3 7.2 4.1Z" fill="#FFFFFF"/>
+            <line x1="8.5" y1="9.5" x2="15.5" y2="9.5" stroke="#0F141E" stroke-width="1.8" stroke-linecap="round"/>
+            <line x1="8.5" y1="13.5" x2="13.5" y2="13.5" stroke="#F24E1E" stroke-width="1.8" stroke-linecap="round"/>
+          </svg>
+        </div>
+        <div>
+          <h3 class="text-sm sm:text-base font-extrabold text-ink leading-tight flex items-center gap-1.5">
+            <span>Pasang di Layar Utama</span>
+            <span class="px-2 py-0.5 rounded-md bg-papaya-light text-papaya text-[10px] font-bold border border-papaya">PWA</span>
+          </h3>
+        </div>
+      </div>
+      <button 
+        type="button" 
+        onclick="UI.closePWAGuideModal()" 
+        class="p-1.5 rounded-xl border border-divider hover:bg-surface text-muted hover:text-coffee transition-all"
+        title="Tutup Panduan"
+      >
+        <i data-lucide="x" class="w-4 h-4"></i>
+      </button>
+    </div>
+
+    <!-- Tab Selector Platform (Android / iPhone / Desktop) -->
+    <div class="flex items-center border-b border-divider bg-surface/60 p-1.5 gap-1 text-xs font-bold">
+      <button 
+        id="pwa-tab-btn-android" 
+        type="button" 
+        onclick="UI.switchPWAGuideTab('android')" 
+        class="flex-1 py-1.5 rounded-xl bg-canvas text-coffee shadow-xs border border-divider transition-all flex items-center justify-center gap-1.5"
+      >
+        <i data-lucide="smartphone" class="w-3.5 h-3.5 text-emerald-600"></i>
+        <span>Android</span>
+      </button>
+      <button 
+        id="pwa-tab-btn-ios" 
+        type="button" 
+        onclick="UI.switchPWAGuideTab('ios')" 
+        class="flex-1 py-1.5 rounded-xl text-muted hover:text-coffee hover:bg-canvas/50 transition-all flex items-center justify-center gap-1.5"
+      >
+        <i data-lucide="apple" class="w-3.5 h-3.5 text-slate-700"></i>
+        <span>iPhone / iPad</span>
+      </button>
+      <button 
+        id="pwa-tab-btn-desktop" 
+        type="button" 
+        onclick="UI.switchPWAGuideTab('desktop')" 
+        class="flex-1 py-1.5 rounded-xl text-muted hover:text-coffee hover:bg-canvas/50 transition-all flex items-center justify-center gap-1.5"
+      >
+        <i data-lucide="monitor" class="w-3.5 h-3.5 text-blue-600"></i>
+        <span>Laptop / PC</span>
+      </button>
+    </div>
+
+    <!-- Modal Body Content -->
+    <div class="p-4 sm:p-5 space-y-4 max-h-[68vh] overflow-y-auto">
+
+      <!-- TAB 1: Android (Chrome / Samsung Internet / Edge) -->
+      <div id="pwa-tab-content-android" class="space-y-3">
+        <div class="p-3.5 rounded-xl bg-emerald-50/60 border border-emerald-200/70 flex items-center justify-between gap-3">
+          <div class="text-xs">
+            <span class="font-bold text-emerald-900 block">Dukungan Pasang Otomatis</span>
+            <span class="text-[11px] text-emerald-700">Chrome Android mendukung instalasi langsung 1-klik.</span>
+          </div>
+          <button 
+            type="button" 
+            onclick="UI.promptInstallPWA(); UI.closePWAGuideModal();" 
+            class="px-3 py-1.5 rounded-xl btn-primary-ember text-xs font-bold shrink-0 flex items-center gap-1 cursor-pointer"
+          >
+            <i data-lucide="download" class="w-3.5 h-3.5 text-white"></i>
+            <span>Pasang Sekarang</span>
+          </button>
+        </div>
+
+        <div class="text-xs font-bold text-coffee uppercase tracking-wider text-[10px]">Atau Cara Manual via Menu Chrome:</div>
+        <div class="space-y-2 text-xs text-coffee">
+          <div class="flex items-start gap-2.5 p-2 rounded-xl bg-surface border border-divider">
+            <div class="w-5 h-5 rounded-full bg-papaya-light text-coffee font-black text-[11px] flex items-center justify-center shrink-0 mt-0.5">1</div>
+            <div>
+              <span>Ketuk ikon <strong>titik tiga (⋮)</strong> di pojok kanan atas peramban Google Chrome.</span>
+            </div>
+          </div>
+          <div class="flex items-start gap-2.5 p-2 rounded-xl bg-surface border border-divider">
+            <div class="w-5 h-5 rounded-full bg-papaya-light text-coffee font-black text-[11px] flex items-center justify-center shrink-0 mt-0.5">2</div>
+            <div>
+              <span>Pilih menu <strong>"Tambahkan ke Layar Utama"</strong> atau <strong>"Instal Aplikasi"</strong>.</span>
+            </div>
+          </div>
+          <div class="flex items-start gap-2.5 p-2 rounded-xl bg-surface border border-divider">
+            <div class="w-5 h-5 rounded-full bg-papaya-light text-coffee font-black text-[11px] flex items-center justify-center shrink-0 mt-0.5">3</div>
+            <div>
+              <span>Ketuk <strong>"Instal"</strong>. Ikon Satu Bon resmi akan muncul di homescreen Anda!</span>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- TAB 2: iPhone / iPad (iOS Safari) -->
+      <div id="pwa-tab-content-ios" class="space-y-3 hidden">
+        <div class="p-3 rounded-xl bg-amber-50/70 border border-amber-200/80 text-xs text-amber-900 flex items-center gap-2">
+          <i data-lucide="alert-circle" class="w-4 h-4 text-amber-600 shrink-0"></i>
+          <span>Wajib dibuka menggunakan peramban <strong>Apple Safari</strong>.</span>
+        </div>
+
+        <div class="space-y-2 text-xs text-coffee">
+          <div class="flex items-start gap-2.5 p-2.5 rounded-xl bg-surface border border-divider">
+            <div class="w-5 h-5 rounded-full bg-papaya-light text-coffee font-black text-[11px] flex items-center justify-center shrink-0 mt-0.5">1</div>
+            <div>
+              <span>Buka Satu Bon di <strong>Safari</strong>, lalu ketuk ikon <strong>Bagikan (Share / 📤)</strong> di bilah bawah iPhone.</span>
+            </div>
+          </div>
+          <div class="flex items-start gap-2.5 p-2.5 rounded-xl bg-surface border border-divider">
+            <div class="w-5 h-5 rounded-full bg-papaya-light text-coffee font-black text-[11px] flex items-center justify-center shrink-0 mt-0.5">2</div>
+            <div>
+              <span>Gulir menu ke bawah, lalu pilih opsi <strong>"Tambah ke Layar Utama" (➕ / Add to Home Screen)</strong>.</span>
+            </div>
+          </div>
+          <div class="flex items-start gap-2.5 p-2.5 rounded-xl bg-surface border border-divider">
+            <div class="w-5 h-5 rounded-full bg-papaya-light text-coffee font-black text-[11px] flex items-center justify-center shrink-0 mt-0.5">3</div>
+            <div>
+              <span>Ketuk tombol <strong>"Tambah" (Add)</strong> di pojok kanan atas. Ikon Satu Bon siap digunakan!</span>
+            </div>
+          </div>
+        </div>
+      </div>
+
+      <!-- TAB 3: Desktop (Laptop / PC) -->
+      <div id="pwa-tab-content-desktop" class="space-y-3 hidden">
+        <div class="space-y-2 text-xs text-coffee">
+          <div class="flex items-start gap-2.5 p-2.5 rounded-xl bg-surface border border-divider">
+            <div class="w-5 h-5 rounded-full bg-papaya-light text-coffee font-black text-[11px] flex items-center justify-center shrink-0 mt-0.5">1</div>
+            <div>
+              <span>Buka Satu Bon di browser <strong>Google Chrome</strong> atau <strong>Microsoft Edge</strong> di laptop Anda.</span>
+            </div>
+          </div>
+          <div class="flex items-start gap-2.5 p-2.5 rounded-xl bg-surface border border-divider">
+            <div class="w-5 h-5 rounded-full bg-papaya-light text-coffee font-black text-[11px] flex items-center justify-center shrink-0 mt-0.5">2</div>
+            <div>
+              <span>Lihat di sebelah kanan kolom URL (address bar), klik ikon <strong>Monitor dengan panah bawah (🖥️ / ➕)</strong>.</span>
+            </div>
+          </div>
+          <div class="flex items-start gap-2.5 p-2.5 rounded-xl bg-surface border border-divider">
+            <div class="w-5 h-5 rounded-full bg-papaya-light text-coffee font-black text-[11px] flex items-center justify-center shrink-0 mt-0.5">3</div>
+            <div>
+              <span>Klik <strong>"Instal"</strong>. Satu Bon akan berjalan sebagai aplikasi mandiri di desktop Anda!</span>
+            </div>
+          </div>
+        </div>
+      </div>
+
+    </div>
+
+    <!-- Modal Footer -->
+    <div class="p-4 border-t border-divider bg-surface/30 flex items-center justify-end">
+      <button 
+        type="button" 
+        onclick="UI.closePWAGuideModal()" 
+        class="w-full sm:w-auto px-5 py-2 text-xs font-bold rounded-xl bg-coffee text-white hover:bg-coffee-hover transition-all shadow-sm"
+      >
+        Mengerti
+      </button>
+    </div>
+
+  </div>
+</div>

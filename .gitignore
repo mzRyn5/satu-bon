@@ -1,0 +1,6 @@
+node_modules/
+scripts/local-db.json
+.playwright-mcp/
+*.log
+.DS_Store
+Thumbs.db

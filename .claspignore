@@ -1,0 +1,9 @@
+# Ignore everything by default
+**/*
+
+# Include all .js, .html, and appsscript.json in rootDir
+!*.js
+!*.html
+!appsscript.json
+!**/*.js
+!**/*.html

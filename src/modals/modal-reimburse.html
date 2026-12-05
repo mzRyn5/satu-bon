@@ -1,0 +1,57 @@
+<!-- Modal: Konfirmasi Pembayaran Reimburse & Upload Bukti (Solar Ember on Carbon) -->
+<div id="modal-reimburse" class="fixed inset-0 modal-backdrop z-50 flex items-center justify-center p-4 hidden">
+  <div class="bg-canvas rounded-2xl border border-divider w-full max-w-md p-5 sm:p-6 shadow-2xl">
+    <div class="flex items-center justify-between pb-3 border-b border-divider mb-4">
+      <div class="flex items-center gap-2">
+        <i data-lucide="credit-card" class="w-5 h-5 text-papaya"></i>
+        <h3 class="text-base font-bold text-ink">Konfirmasi Pembayaran</h3>
+      </div>
+      <button type="button" onclick="UI.closeModal('modal-reimburse')" class="text-muted hover:text-ink p-1.5 rounded-lg hover:bg-surface transition-all-fast cursor-pointer" aria-label="Tutup">
+        <i data-lucide="x" class="w-4 h-4"></i>
+      </button>
+    </div>
+
+    <form onsubmit="UI.handleConfirmPayment(event)" class="space-y-4">
+      <input type="hidden" id="reimb-id">
+
+      <!-- Box Nominal Tagihan -->
+      <div class="p-4 rounded-xl bg-surface border border-divider text-center">
+        <span class="text-xs text-muted block mb-1">Nominal yang Harus Dibayar</span>
+        <span id="reimb-amount-display" class="text-2xl font-bold font-mono-num text-ink">Rp0</span>
+        <span id="reimb-recipient-display" class="text-xs text-muted block mt-1">ke Penerima</span>
+      </div>
+
+      <!-- Rekening Bank Penerima -->
+      <div>
+        <label class="block text-xs font-bold text-ink mb-1.5">Rekening Tujuan Transfer</label>
+        <div id="reimb-bank-list" class="space-y-2">
+          <!-- Diisi dinamis -->
+        </div>
+      </div>
+
+      <!-- Upload Bukti Transfer Opsional -->
+      <div>
+        <label for="reimb-file-input" class="block text-xs font-semibold text-ink mb-1.5">Lampirkan Bukti Transfer (Opsional)</label>
+        <input type="file" id="reimb-file-input" accept="image/jpeg,image/png,image/webp,application/pdf" class="w-full text-xs text-muted file:mr-3 file:py-2 file:px-3 file:rounded-lg file:border file:border-divider file:text-xs file:font-semibold file:bg-surface file:text-ink hover:file:bg-papaya-light cursor-pointer">
+        <p class="text-[11px] text-muted mt-1">Format JPG, PNG, WebP, atau PDF (Maksimal 5 MB). Disimpan privat di Google Drive.</p>
+      </div>
+
+      <!-- Konfirmasi Checkbox -->
+      <label class="flex items-start gap-2 pt-1 cursor-pointer">
+        <input type="checkbox" id="reimb-check-confirm" required class="mt-0.5 rounded accent-[#F25C19]">
+        <span class="text-xs text-ink leading-snug">Saya menyatakan telah mengirimkan uang sejumlah di atas ke rekening penerima.</span>
+      </label>
+
+      <!-- Action Buttons -->
+      <div class="flex justify-end gap-2 pt-3 border-t border-divider">
+        <button type="button" onclick="UI.closeModal('modal-reimburse')" class="px-4 py-2 text-xs font-semibold rounded-xl btn-secondary-carbon text-muted cursor-pointer">
+          Batal
+        </button>
+        <button type="submit" id="btn-submit-reimburse" class="px-5 py-2 text-xs font-bold rounded-xl btn-primary-ember touch-target inline-flex items-center gap-1.5 cursor-pointer">
+          <i data-lucide="check-circle-2" class="w-4 h-4 text-white"></i>
+          <span>Tandai Sudah Lunas</span>
+        </button>
+      </div>
+    </form>
+  </div>
+</div>

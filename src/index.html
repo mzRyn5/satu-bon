@@ -1,0 +1,144 @@
+<!DOCTYPE html>
+<html lang="id" data-theme="light">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+  <title>Satu Bon — Split Bon DP3</title>
+
+  <!-- Zero-Flash Theme Boot (Auto-detect OS + localStorage Persistence) -->
+  <script>
+    (function() {
+      try {
+        var pref = localStorage.getItem('sb_theme') || 'system';
+        var prefersDark = window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches;
+        var resolved = (pref === 'dark' || pref === 'light') ? pref : (prefersDark ? 'dark' : 'light');
+        document.documentElement.dataset.theme = resolved;
+        if (resolved === 'dark') {
+          document.documentElement.classList.add('dark');
+        } else {
+          document.documentElement.classList.remove('dark');
+        }
+        window.__SB_INITIAL_THEME__ = resolved;
+        window.__SB_THEME_PREF__ = pref;
+      } catch (e) {}
+    })();
+  </script>
+
+  <!-- Tailwind CSS CDN (Class Dark Mode Enabled) -->
+  <script>
+    window.tailwind = window.tailwind || {};
+    window.tailwind.config = {
+      darkMode: 'class'
+    };
+  </script>
+  <script src="https://cdn.tailwindcss.com"></script>
+
+  <!-- Swiper.js CSS & JS CDN (Untuk Modal Panduan Interaktif) -->
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/swiper@11/swiper-bundle.min.css" />
+  <script src="https://cdn.jsdelivr.net/npm/swiper@11/swiper-bundle.min.js"></script>
+
+  <!-- Lucide Icons CDN -->
+  <script src="https://unpkg.com/lucide@latest"></script>
+
+  <!-- Typography: Plus Jakarta Sans (UI) + JetBrains Mono (Financial Figures) -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=JetBrains+Mono:wght@500;600;700&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap" rel="stylesheet">
+
+  <!-- Progressive Web App (PWA) & Standalone Mobile Tags -->
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <meta name="apple-mobile-web-app-title" content="Satu Bon">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta id="meta-theme-color" name="theme-color" content="#F7F8FA">
+  <meta name="application-name" content="Satu Bon">
+
+  <!-- App Icons (Solar Ember Inline SVG Data URI) -->
+  <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Cdefs%3E%3ClinearGradient id='g' x1='0%25' y1='0%25' x2='100%25' y2='100%25'%3E%3Cstop offset='0%25' stop-color='%23FF7A18'/%3E%3Cstop offset='100%25' stop-color='%23F24E1E'/%3E%3C/linearGradient%3E%3C/defs%3E%3Crect width='32' height='32' rx='8' fill='url(%23g)'/%3E%3Cpath d='M9 7v18l2.2-1.2L13.5 25l2.5-1.2L18.5 25l2.3-1.2L23 25V7l-2.2 1.2L18.5 7 16 8.2 13.5 7l-2.3 1.2Z' fill='%23FFFFFF'/%3E%3Cline x1='12' y1='13' x2='20' y2='13' stroke='%230F141E' stroke-width='1.8' stroke-linecap='round'/%3E%3Cline x1='12' y1='17' x2='17.5' y2='17' stroke='%23F24E1E' stroke-width='1.8' stroke-linecap='round'/%3E%3C/svg%3E">
+  <link rel="apple-touch-icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Cdefs%3E%3ClinearGradient id='g' x1='0%25' y1='0%25' x2='100%25' y2='100%25'%3E%3Cstop offset='0%25' stop-color='%23FF7A18'/%3E%3Cstop offset='100%25' stop-color='%23F24E1E'/%3E%3C/linearGradient%3E%3C/defs%3E%3Crect width='32' height='32' rx='8' fill='url(%23g)'/%3E%3Cpath d='M9 7v18l2.2-1.2L13.5 25l2.5-1.2L18.5 25l2.3-1.2L23 25V7l-2.2 1.2L18.5 7 16 8.2 13.5 7l-2.3 1.2Z' fill='%23FFFFFF'/%3E%3Cline x1='12' y1='13' x2='20' y2='13' stroke='%230F141E' stroke-width='1.8' stroke-linecap='round'/%3E%3Cline x1='12' y1='17' x2='17.5' y2='17' stroke='%23F24E1E' stroke-width='1.8' stroke-linecap='round'/%3E%3C/svg%3E">
+
+  <!-- Embedded Web App Manifest (Data URI) -->
+  <link rel="manifest" href="data:application/manifest+json;charset=utf-8,%7B%22name%22%3A%22Satu%20Bon%20%E2%80%94%20Split%20Bon%20DP3%22%2C%22short_name%22%3A%22Satu%20Bon%22%2C%22start_url%22%3A%22.%22%2C%22display%22%3A%22standalone%22%2C%22background_color%22%3A%22%230B0D11%22%2C%22theme_color%22%3A%22%23FF7A18%22%2C%22description%22%3A%22Aplikasi%20pencatatan%20dan%20pembagian%20bon%20patungan%20DP3%22%7D">
+
+  <!-- Modul Desain & Tokens CSS (Solar Ember on Carbon) -->
+  <?!= include('styles/styles') ?>
+</head>
+<body class="bg-app-canvas min-h-screen flex flex-col text-ink antialiased">
+
+  <!-- Slim Top Loading Progress Bar (Solar Ember Gradient) -->
+  <div id="global-loading-bar" class="fixed top-0 left-0 right-0 h-0.5 bg-papaya z-50 animate-pulse hidden"></div>
+
+  <!-- Global Loading Blocking Overlay (Anti-Idempotency untuk Aksi Kritis) -->
+  <div id="global-loading-overlay" class="fixed inset-0 z-50 modal-backdrop flex flex-col items-center justify-center p-4 transition-all duration-200 hidden">
+    <div class="bg-canvas rounded-2xl p-6 border border-divider shadow-xl flex flex-col items-center gap-3 max-w-xs w-full text-center">
+      <div class="w-11 h-11 rounded-xl bg-papaya-light border border-papaya flex items-center justify-center">
+        <i data-lucide="loader-2" class="w-5 h-5 animate-spin text-papaya"></i>
+      </div>
+      <div>
+        <p id="global-loading-text" class="text-sm font-bold text-ink">Memproses data...</p>
+        <p class="text-xs text-muted mt-0.5">Mohon tunggu sebentar, jangan tutup halaman</p>
+      </div>
+    </div>
+  </div>
+
+  <!-- Toast Notification Container -->
+  <div id="toast-container" class="fixed bottom-20 sm:bottom-5 right-4 sm:right-5 z-[60] flex flex-col items-end max-w-sm pointer-events-auto"></div>
+
+  <!-- Komponen Topbar Navigasi (Brand, Home, Quick Theme Toggle, Profil & Pengaturan) -->
+  <?!= include('components/comp-topbar') ?>
+
+  <!-- Main View Container -->
+  <main class="flex-1 w-full max-w-6xl mx-auto px-3 sm:px-6">
+    <!-- View 1: Autentikasi (Split Showcase & 6-Box OTP) -->
+    <?!= include('views/view-auth') ?>
+
+    <!-- View 2: Home Dashboard Terpadu (Carbon Cashflow Hero, SVG Chart, Master-Detail Receipt Inspector) -->
+    <?!= include('views/view-home') ?>
+
+    <!-- View 3: Split Bill Studio (3-Step Wizard, OCR Laser Scan, Live Allocation Meter) -->
+    <?!= include('views/view-split') ?>
+
+    <!-- View 4: Pengaturan, Tema & Rekening -->
+    <?!= include('views/view-settings') ?>
+
+    <!-- View 5: Dashboard Super Admin -->
+    <?!= include('views/view-admin') ?>
+  </main>
+
+  <!-- Modul Modals -->
+  <?!= include('modals/modal-guide') ?>
+  <?!= include('modals/modal-unpaid-recommendations') ?>
+  <?!= include('modals/modal-reimburse') ?>
+  <?!= include('modals/modal-bank') ?>
+  <?!= include('modals/modal-add-participant') ?>
+  <?!= include('modals/modal-proof-preview') ?>
+  <?!= include('modals/modal-pwa-guide') ?>
+  <?!= include('modals/modal-split-success-wa') ?>
+
+  <!-- Komponen Mobile Bottom Navigation Bar -->
+  <?!= include('components/comp-bottom-nav') ?>
+
+  <!-- Footer Minimalis -->
+  <footer class="w-full border-t border-divider py-4 mt-10 bg-canvas text-center text-xs text-muted">
+    <div class="max-w-6xl mx-auto px-4 sm:px-6 flex flex-col sm:flex-row items-center justify-center gap-2">
+      <span class="font-medium"><strong class="text-ink">Satu Bon</strong> &copy; 2026 &middot; created by MzRyn</span>
+      <span class="px-2 py-0.5 rounded-full bg-papaya-light text-papaya font-mono-num font-bold text-[11px] border border-papaya">v2.0</span>
+    </div>
+  </footer>
+
+  <!-- Modul JavaScript Klien -->
+  <?!= include('scripts/scripts-state') ?>
+  <?!= include('scripts/scripts-api') ?>
+  <?!= include('scripts/scripts-main') ?>
+  <?!= include('scripts/scripts-split') ?>
+  <?!= include('scripts/scripts-expenses') ?>
+  <?!= include('scripts/scripts-admin') ?>
+  <script src="https://accounts.google.com/gsi/client" async defer onload="UI.refreshGoogleButton()"></script>
+
+  <script>
+    if (window.lucide) {
+      lucide.createIcons();
+    }
+  </script>
+</body>
+</html>

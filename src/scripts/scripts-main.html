@@ -1,0 +1,1654 @@
+<script>
+  /**
+   * scripts/scripts-main.html — Master UI Controller & Interaction Logic Satu Bon (V5)
+   * Mengatur navigasi 2 menu (Home & Settings), Swiper Slider motion,
+   * Grafik Batang Bulanan, Filter Riwayat Bon, dan Formula Solver Cerdas.
+   */
+
+  const ClientMathParser = {
+    tokenize(expr) {
+      const tokens = [];
+      let i = 0;
+      const cleanExpr = String(expr).trim();
+      while (i < cleanExpr.length) {
+        const ch = cleanExpr[i];
+        if (/\s/.test(ch)) { i++; continue; }
+        const prevToken = tokens.length > 0 ? tokens[tokens.length - 1] : null;
+        const isUnaryMinus = (ch === '-') && (!prevToken || (prevToken.type === 'OPERATOR' && prevToken.value !== ')'));
+        if (isUnaryMinus && (i + 1 < cleanExpr.length) && (/[0-9]/.test(cleanExpr[i + 1]) || cleanExpr[i + 1] === '.')) {
+          let numStr = '-';
+          i++;
+          while (i < cleanExpr.length && (/[0-9]/.test(cleanExpr[i]) || cleanExpr[i] === '.')) {
+            numStr += cleanExpr[i];
+            i++;
+          }
+          tokens.push({ type: 'NUMBER', value: parseFloat(numStr) });
+          continue;
+        }
+        if (/[0-9]/.test(ch) || (ch === '.' && /[0-9]/.test(cleanExpr[i + 1]))) {
+          let numStr = '';
+          while (i < cleanExpr.length && (/[0-9]/.test(cleanExpr[i]) || cleanExpr[i] === '.')) {
+            numStr += cleanExpr[i];
+            i++;
+          }
+          tokens.push({ type: 'NUMBER', value: parseFloat(numStr) });
+          continue;
+        }
+        if ('+-*/()'.indexOf(ch) !== -1) {
+          tokens.push({ type: 'OPERATOR', value: ch });
+          i++;
+          continue;
+        }
+        i++;
+      }
+      return tokens;
+    },
+
+    evaluate(expr) {
+      if (!expr) return 0;
+      const clean = String(expr).trim();
+      if (/^-?[0-9]+(\.[0-9]+)?$/.test(clean)) return parseFloat(clean);
+      const tokens = this.tokenize(clean);
+      if (tokens.length === 0) return 0;
+      const outputQueue = [];
+      const opStack = [];
+      const precedence = { '+': 1, '-': 1, '*': 2, '/': 2 };
+
+      for (let k = 0; k < tokens.length; k++) {
+        const token = tokens[k];
+        if (token.type === 'NUMBER') {
+          outputQueue.push(token.value);
+        } else if (token.type === 'OPERATOR') {
+          if (token.value === '(') {
+            opStack.push(token.value);
+          } else if (token.value === ')') {
+            while (opStack.length > 0 && opStack[opStack.length - 1] !== '(') {
+              outputQueue.push(opStack.pop());
+            }
+            if (opStack.length > 0) opStack.pop();
+          } else {
+            while (
+              opStack.length > 0 &&
+              opStack[opStack.length - 1] !== '(' &&
+              precedence[opStack[opStack.length - 1]] >= precedence[token.value]
+            ) {
+              outputQueue.push(opStack.pop());
+            }
+            opStack.push(token.value);
+          }
+        }
+      }
+
+      while (opStack.length > 0) {
+        const op = opStack.pop();
+        if (op !== '(' && op !== ')') outputQueue.push(op);
+      }
+
+      const evalStack = [];
+      for (let m = 0; m < outputQueue.length; m++) {
+        const item = outputQueue[m];
+        if (typeof item === 'number') {
+          evalStack.push(item);
+        } else {
+          const b = evalStack.pop();
+          const a = evalStack.pop();
+          if (a === undefined || b === undefined) return 0;
+          switch (item) {
+            case '+': evalStack.push(a + b); break;
+            case '-': evalStack.push(a - b); break;
+            case '*': evalStack.push(a * b); break;
+            case '/': evalStack.push(b === 0 ? 0 : a / b); break;
+          }
+        }
+      }
+      return evalStack.length === 1 ? evalStack[0] : 0;
+    },
+
+    evalFormula(expr, fallbackVal = 0) {
+      if (expr === undefined || expr === null || expr === '') return fallbackVal;
+      const str = String(expr).trim();
+      if (!str) return fallbackVal;
+      if (/^[0-9]+$/.test(str)) return parseInt(str, 10);
+      try {
+        const val = this.evaluate(str);
+        if (typeof val === 'number' && !isNaN(val) && isFinite(val)) {
+          return Math.max(0, Math.round(val));
+        }
+      } catch (e) {}
+      return fallbackVal;
+    }
+  };
+
+  window.ClientMathParser = ClientMathParser;
+
+  window.UI = window.UI || {};
+  const UI = window.UI;
+  Object.assign(UI, {
+    _swiperInstance: null,
+    _activeStatusFilter: 'ALL', // 'ALL', 'PENDING', 'PAID', 'PAYER'
+    _activeUnpaidFilter: 'ALL', // 'ALL', 'URGENT'
+    _selectedChartYear: null,
+    _unpaidAccordionCollapsed: false,
+    _currentSearchTerm: '',
+    _adminActiveTab: 'users',
+    _adminUsersList: [],
+    _adminEntityCurrentTable: 'USERS',
+    _adminEntityTableData: null,
+    _adminEntityFilterQuery: '',
+    _adminUserFilterQuery: '',
+    _googleClientId: '',
+    _googleIntent: 'login',
+    _pendingRegistrationEmail: '',
+    formatDisplayDate(dateStr) {
+      return State.formatDisplayDate(dateStr);
+    },
+
+    evaluateMathInput(expr, fallbackVal = 0) {
+      if (expr === undefined || expr === null || expr === '') return 0;
+      const str = String(expr).trim();
+      if (!str) return 0;
+      if (/^[0-9]+$/.test(str)) return parseInt(str, 10);
+      try {
+        const val = ClientMathParser.evaluate(str);
+        if (typeof val === 'number' && !isNaN(val) && isFinite(val)) {
+          return Math.max(0, Math.round(val));
+        }
+      } catch (e) {}
+      return fallbackVal;
+    },
+
+    initLucide() {
+      if (window.lucide && typeof window.lucide.createIcons === 'function') {
+        window.lucide.createIcons();
+      }
+    },
+
+    // --- Theme Engine: Solar Ember on Carbon (System / Light / Dark) ---
+    getThemePreference() {
+      try {
+        const pref = localStorage.getItem('sb_theme');
+        if (pref === 'light' || pref === 'dark' || pref === 'system') return pref;
+      } catch (e) {}
+      return 'system';
+    },
+
+    resolveTheme(pref) {
+      const mode = pref || this.getThemePreference();
+      if (mode === 'light' || mode === 'dark') return mode;
+      try {
+        if (window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches) {
+          return 'dark';
+        }
+      } catch (e) {}
+      return 'light';
+    },
+
+    setTheme(pref = 'system') {
+      const normalized = (pref === 'light' || pref === 'dark' || pref === 'system') ? pref : 'system';
+      try {
+        localStorage.setItem('sb_theme', normalized);
+      } catch (e) {}
+
+      const resolved = this.resolveTheme(normalized);
+      if (typeof document !== 'undefined' && document.documentElement) {
+        document.documentElement.dataset.theme = resolved;
+        if (resolved === 'dark') {
+          document.documentElement.classList.add('dark');
+        } else {
+          document.documentElement.classList.remove('dark');
+        }
+        const metaTheme = document.getElementById('meta-theme-color');
+        if (metaTheme) {
+          metaTheme.setAttribute('content', resolved === 'dark' ? '#0B0D11' : '#F7F8FA');
+        }
+      }
+
+      // Sinkronkan tema ke pwa-wrapper iframe host jika berjalan di dalam PWA wrapper
+      try {
+        if (window.parent && window.parent !== window && typeof window.parent.postMessage === 'function') {
+          window.parent.postMessage({ type: 'SATUBON_THEME', theme: resolved }, '*');
+        }
+      } catch (e) {}
+
+      this.syncThemeUI(normalized, resolved);
+    },
+
+    toggleTheme() {
+      const currentResolved = this.resolveTheme(this.getThemePreference());
+      this.setTheme(currentResolved === 'dark' ? 'light' : 'dark');
+    },
+
+    syncThemeUI(pref, resolved) {
+      const sunIcon = document.getElementById('topbar-theme-icon-sun');
+      const moonIcon = document.getElementById('topbar-theme-icon-moon');
+      if (sunIcon && moonIcon) {
+        if (resolved === 'dark') {
+          sunIcon.classList.remove('hidden');
+          moonIcon.classList.add('hidden');
+        } else {
+          sunIcon.classList.add('hidden');
+          moonIcon.classList.remove('hidden');
+        }
+      }
+
+      ['system', 'light', 'dark'].forEach(mode => {
+        const btn = document.getElementById(`settings-theme-${mode}`);
+        if (!btn) return;
+        if (mode === pref) {
+          btn.className = 'flex-1 py-2 px-3 rounded-lg text-xs font-bold text-ink bg-canvas border border-divider transition-all-fast flex items-center justify-center gap-1.5 cursor-pointer';
+        } else {
+          btn.className = 'flex-1 py-2 px-3 rounded-lg text-xs font-semibold text-muted hover:text-ink border border-transparent transition-all-fast flex items-center justify-center gap-1.5 cursor-pointer';
+        }
+      });
+
+      this.initLucide();
+    },
+
+    initTheme() {
+      const pref = this.getThemePreference();
+      this.setTheme(pref);
+
+      if (window.matchMedia && !this._themeMediaBound) {
+        this._themeMediaBound = true;
+        try {
+          const mq = window.matchMedia('(prefers-color-scheme: dark)');
+          const onChange = () => {
+            if (this.getThemePreference() === 'system') {
+              this.setTheme('system');
+            }
+          };
+          if (typeof mq.addEventListener === 'function') {
+            mq.addEventListener('change', onChange);
+          }
+        } catch (e) {}
+      }
+    },
+
+    togglePasswordVisibility(inputId, btnEl) {
+      const input = document.getElementById(inputId);
+      if (!input) return;
+      const isPassword = input.type === 'password';
+      input.type = isPassword ? 'text' : 'password';
+      if (btnEl) {
+        btnEl.innerHTML = `<i data-lucide="${isPassword ? 'eye-off' : 'eye'}" class="w-4 h-4"></i>`;
+        btnEl.setAttribute('aria-label', isPassword ? 'Sembunyikan kata sandi' : 'Tampilkan kata sandi');
+        this.initLucide();
+      }
+    },
+
+    initOtpBoxes(containerId, hiddenInputId) {
+      const container = document.getElementById(containerId);
+      const hiddenInput = document.getElementById(hiddenInputId);
+      if (!container || !hiddenInput || container.dataset.otpBound === '1') return;
+      container.dataset.otpBound = '1';
+
+      const boxes = Array.from(container.querySelectorAll('.otp-digit-box'));
+      const syncValue = () => {
+        hiddenInput.value = boxes.map(b => (b.value || '').replace(/\D/g, '')).join('').slice(0, 6);
+      };
+
+      boxes.forEach((box, idx) => {
+        box.addEventListener('input', (e) => {
+          const digit = String(e.target.value || '').replace(/\D/g, '').slice(-1);
+          e.target.value = digit;
+          syncValue();
+          if (digit && idx < boxes.length - 1) {
+            boxes[idx + 1].focus();
+          }
+        });
+
+        box.addEventListener('keydown', (e) => {
+          if (e.key === 'Backspace' && !box.value && idx > 0) {
+            boxes[idx - 1].focus();
+            boxes[idx - 1].value = '';
+            syncValue();
+          }
+        });
+
+        box.addEventListener('paste', (e) => {
+          e.preventDefault();
+          const pasted = (e.clipboardData || window.clipboardData).getData('text').replace(/\D/g, '').slice(0, 6);
+          if (!pasted) return;
+          pasted.split('').forEach((ch, i) => {
+            if (boxes[i]) boxes[i].value = ch;
+          });
+          syncValue();
+          const nextIdx = Math.min(pasted.length, boxes.length - 1);
+          if (boxes[nextIdx]) boxes[nextIdx].focus();
+        });
+      });
+    },
+
+    initKeyboardShortcuts() {
+      if (this._shortcutsBound || typeof document === 'undefined') return;
+      this._shortcutsBound = true;
+
+      document.addEventListener('keydown', (e) => {
+        const tag = (e.target && e.target.tagName) ? e.target.tagName.toLowerCase() : '';
+        const isTyping = tag === 'input' || tag === 'textarea' || tag === 'select' || (e.target && e.target.isContentEditable);
+
+        if (e.key === 'Escape') {
+          ['modal-guide', 'modal-unpaid-recommendations', 'modal-reimburse', 'modal-bank', 'modal-add-participant', 'modal-proof-preview', 'modal-pwa-guide', 'modal-split-success-wa'].forEach(id => {
+            const modal = document.getElementById(id);
+            if (modal && !modal.classList.contains('hidden')) {
+              if (id === 'modal-guide' && typeof this.closeGuideModal === 'function') this.closeGuideModal();
+              else if (id === 'modal-unpaid-recommendations' && typeof this.closeUnpaidModal === 'function') this.closeUnpaidModal();
+              else modal.classList.add('hidden');
+            }
+          });
+          if (State.get().currentView === 'home' && State.get().selectedExpenseId && typeof this.closeExpenseDetail === 'function') {
+            this.closeExpenseDetail();
+          }
+          return;
+        }
+
+        if (isTyping || e.metaKey || e.ctrlKey || e.altKey) return;
+        const state = State.get();
+        if (!state.currentUser) return;
+
+        if ((e.key === 'n' || e.key === 'N') && state.currentView === 'home') {
+          e.preventDefault();
+          this.navigate('split');
+        } else if (e.key === '/' && state.currentView === 'home') {
+          const searchEl = document.getElementById('split-search-input');
+          if (searchEl) {
+            e.preventDefault();
+            searchEl.focus();
+          }
+        }
+      });
+    },
+
+    async init() {
+      // Subscribe state changes ke DOM lebih awal agar update sesi langsung sinkron
+      State.subscribe(state => this.onStateChange(state));
+
+      this.initTheme();
+      this.initOtpBoxes('reg-otp-boxes', 'reg-verification-code');
+      this.initOtpBoxes('reset-otp-boxes', 'reset-otp-code');
+      this.initKeyboardShortcuts();
+      this.initLucide();
+
+      // Cek sesi login (sessionStorage atau persistent token dari Ingat Saya)
+      const token = State.get().sessionToken;
+      const hasPersistent = Boolean((function() {
+        try { return localStorage.getItem('sb_persistent_token'); } catch (e) { return null; }
+      })());
+
+      if (token) {
+        try {
+          const user = await API.call('verifySession');
+          if (user && user.user_id) {
+            State.setSession(user, token, hasPersistent);
+            this.navigate('home');
+          } else {
+            State.clearSession();
+            this.navigate('auth');
+            this.populateRememberedEmail();
+          }
+        } catch (err) {
+          State.clearSession();
+          this.navigate('auth');
+          this.populateRememberedEmail();
+        }
+      } else {
+        State.clearSession();
+        this.navigate('auth');
+        this.populateRememberedEmail();
+      }
+
+      this.refreshGoogleButton();
+
+      // Inisialisasi PWA (Progressive Web App)
+      this.initPWA();
+
+      // Sinkronkan state terkini ke UI DOM
+      this.onStateChange(State.get());
+      this.initLucide();
+    },
+
+    populateRememberedEmail() {
+      try {
+        const email = localStorage.getItem('sb_remember_email');
+        const emailInput = document.getElementById('login-email');
+        const rememberCheckbox = document.getElementById('login-remember-me');
+        if (email && emailInput) {
+          emailInput.value = email;
+          if (rememberCheckbox) rememberCheckbox.checked = true;
+        }
+      } catch (e) {}
+    },
+
+    onStateChange(state) {
+      const topbarUserSection = document.getElementById('topbar-user-section');
+      const topbarMainNav = document.getElementById('topbar-main-nav');
+      const topbarUsername = document.getElementById('topbar-user-name-display');
+      const topbarAvatar = document.getElementById('topbar-user-avatar');
+
+      if (state.currentUser) {
+        if (topbarUserSection) topbarUserSection.classList.remove('hidden');
+        if (topbarMainNav) {
+          topbarMainNav.classList.remove('hidden');
+          topbarMainNav.classList.add('hidden', 'sm:flex');
+        }
+        const u = state.currentUser;
+        const userDisplayName = (u.display_name || u.displayName || u.name || (u.email ? u.email.split('@')[0] : '') || 'Teman').trim();
+        if (topbarUsername) topbarUsername.innerText = userDisplayName;
+        if (topbarAvatar) topbarAvatar.innerText = userDisplayName.charAt(0).toUpperCase();
+        const greeting = document.getElementById('home-greeting-name');
+        if (greeting) greeting.innerText = userDisplayName;
+      } else {
+        if (topbarUserSection) topbarUserSection.classList.add('hidden');
+        if (topbarMainNav) topbarMainNav.classList.add('hidden');
+        if (topbarUsername) topbarUsername.innerText = '';
+        if (topbarAvatar) topbarAvatar.innerText = 'U';
+
+        // Bersihkan seluruh data profil pada DOM agar tidak bocor ke tampilan login
+        const greeting = document.getElementById('home-greeting-name');
+        if (greeting) greeting.innerText = '';
+        const sName = document.getElementById('settings-name');
+        if (sName) sName.innerText = '';
+        const sEmail = document.getElementById('settings-email');
+        if (sEmail) sEmail.innerText = '';
+        const sAvatar = document.getElementById('settings-avatar');
+        if (sAvatar) sAvatar.innerText = '?';
+        const sRoleBadge = document.getElementById('settings-role-badge');
+        if (sRoleBadge) sRoleBadge.innerText = '';
+        const adminCard = document.getElementById('settings-admin-card');
+        if (adminCard) adminCard.classList.add('hidden');
+      }
+
+      // Update Desktop Nav Active State
+      const homeBtn = document.getElementById('nav-item-home');
+      if (homeBtn) {
+        if (state.currentView === 'home') {
+          homeBtn.className = 'px-3 py-1.5 rounded-lg text-xs font-bold text-ink bg-surface border border-divider transition-all-fast flex items-center gap-1.5 cursor-pointer';
+        } else {
+          homeBtn.className = 'px-3 py-1.5 rounded-lg text-xs font-semibold text-muted hover:text-ink hover:bg-surface border border-transparent transition-all-fast flex items-center gap-1.5 cursor-pointer';
+        }
+      }
+
+      const splitBtn = document.getElementById('nav-item-split');
+      if (splitBtn) {
+        if (state.currentView === 'split') {
+          splitBtn.className = 'px-3 py-1.5 rounded-lg text-xs font-bold text-papaya bg-papaya-light border border-papaya transition-all-fast flex items-center gap-1.5 cursor-pointer';
+        } else {
+          splitBtn.className = 'px-3 py-1.5 rounded-lg text-xs font-semibold text-muted hover:text-ink hover:bg-surface border border-transparent transition-all-fast flex items-center gap-1.5 cursor-pointer';
+        }
+      }
+
+      // Update Settings Icon Button Active State
+      const settingsBtn = document.getElementById('topbar-btn-settings');
+      if (settingsBtn) {
+        if (state.currentView === 'settings') {
+          settingsBtn.className = 'hidden sm:flex w-9 h-9 rounded-lg border border-papaya bg-papaya-light text-papaya transition-all-fast items-center justify-center cursor-pointer';
+        } else {
+          settingsBtn.className = 'hidden sm:flex w-9 h-9 rounded-lg border border-divider bg-canvas hover:bg-surface hover:border-papaya text-ink transition-all-fast items-center justify-center cursor-pointer';
+        }
+      }
+
+      // View switching (pastikan kelas flex pada view-auth dicabut saat disembunyikan)
+      ['auth', 'home', 'split', 'settings', 'admin'].forEach(v => {
+        const el = document.getElementById(`view-${v}`);
+        if (el) {
+          if (state.currentView === v) {
+            el.classList.remove('hidden');
+            if (v === 'auth') el.classList.add('flex');
+          } else {
+            el.classList.add('hidden');
+            if (v === 'auth') el.classList.remove('flex');
+          }
+        }
+      });
+
+      // Update Mobile Bottom Navigation Bar (< 640px)
+      const mobileBottomNav = document.getElementById('mobile-bottom-nav');
+      if (mobileBottomNav) {
+        // Hanya tampil saat user sudah login, dan BUKAN di view 'auth' atau 'split' (karena split punya sticky save bar)
+        // Pastikan SELALU memakai 'sm:hidden' agar tidak pernah bocor ke tampilan desktop/laptop
+        if (state.currentUser && state.currentView !== 'auth' && state.currentView !== 'split') {
+          mobileBottomNav.classList.remove('hidden');
+          mobileBottomNav.classList.add('flex', 'sm:hidden');
+        } else {
+          mobileBottomNav.classList.add('hidden');
+          mobileBottomNav.classList.remove('flex');
+        }
+
+        // Update active tab styles on mobile bottom nav
+        const navHome = document.getElementById('mobile-nav-home');
+        const navHomeDot = document.getElementById('mobile-nav-home-dot');
+        const navSettings = document.getElementById('mobile-nav-settings');
+        const navSettingsDot = document.getElementById('mobile-nav-settings-dot');
+
+        if (navHome && navSettings) {
+          if (state.currentView === 'home') {
+            navHome.className = 'flex-1 flex flex-col items-center justify-center py-1 text-coffee font-extrabold transition-all group';
+            if (navHomeDot) navHomeDot.classList.remove('hidden');
+            navSettings.className = 'flex-1 flex flex-col items-center justify-center py-1 text-muted hover:text-coffee font-medium transition-all group';
+            if (navSettingsDot) navSettingsDot.classList.add('hidden');
+          } else if (state.currentView === 'settings') {
+            navHome.className = 'flex-1 flex flex-col items-center justify-center py-1 text-muted hover:text-coffee font-medium transition-all group';
+            if (navHomeDot) navHomeDot.classList.add('hidden');
+            navSettings.className = 'flex-1 flex flex-col items-center justify-center py-1 text-coffee font-extrabold transition-all group';
+            if (navSettingsDot) navSettingsDot.classList.remove('hidden');
+          } else {
+            navHome.className = 'flex-1 flex flex-col items-center justify-center py-1 text-muted hover:text-coffee font-medium transition-all group';
+            if (navHomeDot) navHomeDot.classList.add('hidden');
+            navSettings.className = 'flex-1 flex flex-col items-center justify-center py-1 text-muted hover:text-coffee font-medium transition-all group';
+            if (navSettingsDot) navSettingsDot.classList.add('hidden');
+          }
+        }
+      }
+
+      this.initLucide();
+    },
+
+    // --- Loading State Helpers (Anti-Idempotency & Perceived Performance) ---
+    setButtonLoading(btn, isLoading, loadingText = 'Memproses...') {
+      if (!btn) return;
+      if (isLoading) {
+        if (!btn.dataset.origHtml) {
+          btn.dataset.origHtml = btn.innerHTML;
+        }
+        btn.disabled = true;
+        btn.classList.add('opacity-75', 'cursor-not-allowed', 'pointer-events-none');
+        btn.innerHTML = `<i data-lucide="loader-2" class="w-4 h-4 animate-spin inline-block mr-1.5 text-current"></i><span>${loadingText}</span>`;
+      } else {
+        btn.disabled = false;
+        btn.classList.remove('opacity-75', 'cursor-not-allowed', 'pointer-events-none');
+        if (btn.dataset.origHtml) {
+          btn.innerHTML = btn.dataset.origHtml;
+          delete btn.dataset.origHtml;
+        }
+      }
+      this.initLucide();
+    },
+
+    showLoadingOverlay(text = 'Memproses data...') {
+      const overlay = document.getElementById('global-loading-overlay');
+      const textEl = document.getElementById('global-loading-text');
+      if (textEl && text) textEl.innerText = text;
+      if (overlay) overlay.classList.remove('hidden');
+      this.initLucide();
+    },
+
+    hideLoadingOverlay() {
+      const overlay = document.getElementById('global-loading-overlay');
+      if (overlay) overlay.classList.add('hidden');
+    },
+
+    // --- OTP Resend Cooldown Countdown Timer (60s) ---
+    _otpCooldownTimers: {},
+
+    startOtpCooldown(btnId, seconds = 60) {
+      const btn = document.getElementById(btnId);
+      if (!btn) return;
+
+      if (this._otpCooldownTimers[btnId]) {
+        clearInterval(this._otpCooldownTimers[btnId]);
+      }
+
+      let remaining = seconds;
+      btn.disabled = true;
+      btn.classList.add('opacity-60', 'cursor-not-allowed', 'pointer-events-none');
+      btn.innerText = `Kirim ulang (${remaining}s)`;
+
+      this._otpCooldownTimers[btnId] = setInterval(() => {
+        remaining--;
+        const curBtn = document.getElementById(btnId);
+        if (remaining > 0) {
+          if (curBtn) curBtn.innerText = `Kirim ulang (${remaining}s)`;
+        } else {
+          clearInterval(this._otpCooldownTimers[btnId]);
+          delete this._otpCooldownTimers[btnId];
+          if (curBtn) {
+            curBtn.disabled = false;
+            curBtn.classList.remove('opacity-60', 'cursor-not-allowed', 'pointer-events-none');
+            curBtn.innerText = 'Kirim ulang kode';
+          }
+        }
+      }, 1000);
+    },
+
+    navigate(viewName) {
+      const isAuth = Boolean(State.get().currentUser && State.get().sessionToken);
+      if (!isAuth && viewName !== 'auth') {
+        State.clearSession();
+        State.setView('auth');
+        this.refreshGoogleButton();
+        this.initLucide();
+        return;
+      }
+      if (isAuth && viewName === 'auth') {
+        State.setView('home');
+        try {
+          if (typeof this.checkGuideSliderVisibility === 'function') this.checkGuideSliderVisibility();
+          if (typeof this.refreshHomeData === 'function') this.refreshHomeData();
+        } catch (e) {
+          console.warn('[Navigate] Home init notice:', e);
+        }
+        this.initLucide();
+        return;
+      }
+
+      State.setView(viewName);
+
+      try {
+        if (viewName === 'home') {
+          if (typeof this.checkGuideSliderVisibility === 'function') this.checkGuideSliderVisibility();
+          if (typeof this.refreshHomeData === 'function') this.refreshHomeData();
+        } else if (viewName === 'split') {
+          if (!this._itemizedState || !this._itemizedState.editingExpenseId) {
+            if (typeof this.initCreateExpenseView === 'function') this.initCreateExpenseView();
+          }
+        } else if (viewName === 'settings') {
+          if (typeof this.loadSettingsData === 'function') this.loadSettingsData();
+          if (typeof this.updatePWAStatusUI === 'function') this.updatePWAStatusUI();
+        } else if (viewName === 'admin') {
+          if (!State.get().currentUser || State.get().currentUser.role !== 'SUPER_ADMIN') {
+            API.showToast('Hanya Super Admin yang diizinkan mengakses Admin Console', 'error');
+            this.navigate('home');
+            return;
+          }
+          if (typeof this.populateAdminUserDatalist === 'function') this.populateAdminUserDatalist();
+          if (typeof this.switchAdminView === 'function') this.switchAdminView(this._adminActiveView || 'users');
+        }
+      } catch (e) {
+        console.warn(`[Navigate] View init notice (${viewName}):`, e);
+      }
+      this.initLucide();
+    },
+
+    // --- Progressive Web App (PWA / Add to Home Screen) Support ---
+    _deferredInstallPrompt: null,
+
+    initPWA() {
+      window.addEventListener('beforeinstallprompt', (e) => {
+        e.preventDefault();
+        this._deferredInstallPrompt = e;
+        const installBtn = document.getElementById('btn-pwa-install');
+        if (installBtn) installBtn.classList.remove('hidden');
+      });
+
+      window.addEventListener('appinstalled', () => {
+        this._deferredInstallPrompt = null;
+        API.showToast('Satu Bon berhasil dipasang di layar utama!', 'success');
+        this.updatePWAStatusUI();
+      });
+
+      this.updatePWAStatusUI();
+    },
+
+    async promptInstallPWA() {
+      if (this._deferredInstallPrompt) {
+        this._deferredInstallPrompt.prompt();
+        const choice = await this._deferredInstallPrompt.userChoice;
+        if (choice && choice.outcome === 'accepted') {
+          API.showToast('Memasang Satu Bon...', 'info');
+        }
+        this._deferredInstallPrompt = null;
+      } else {
+        const isIOS = /iPad|iPhone|iPod/.test(navigator.userAgent) && !window.MSStream;
+        if (isIOS) {
+          API.showToast('Di Safari iPhone: Ketuk tombol Bagikan 📤 lalu pilih "Tambah ke Layar Utama ➕"', 'info');
+          const iosBox = document.getElementById('pwa-instructions-ios');
+          if (iosBox) iosBox.classList.remove('hidden');
+        } else {
+          API.showToast('Buka menu peramban (titik tiga) lalu pilih "Tambahkan ke Layar Utama"', 'info');
+        }
+      }
+    },
+
+    updatePWAStatusUI() {
+      const isStandalone = window.matchMedia('(display-mode: standalone)').matches || window.navigator.standalone;
+      const statusBadge = document.getElementById('pwa-status-badge');
+      const installBtn = document.getElementById('btn-pwa-install');
+      const instructions = document.getElementById('pwa-instructions-ios');
+
+      if (isStandalone) {
+        if (statusBadge) {
+          statusBadge.className = 'px-2.5 py-0.5 rounded-full text-[11px] font-extrabold bg-emerald-100 text-emerald-800 border border-emerald-300 inline-flex items-center gap-1';
+          statusBadge.innerHTML = '<i data-lucide="check-circle" class="w-3.5 h-3.5 text-emerald-600"></i> <span>Aplikasi Terpasang (Standalone)</span>';
+        }
+        if (installBtn) installBtn.classList.add('hidden');
+        if (instructions) instructions.classList.add('hidden');
+      } else {
+        if (statusBadge) {
+          statusBadge.className = 'px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-surface text-muted border border-divider';
+          statusBadge.innerText = 'Mode Peramban Web';
+        }
+        const isIOS = /iPad|iPhone|iPod/.test(navigator.userAgent) && !window.MSStream;
+        if (isIOS && instructions) {
+          instructions.classList.remove('hidden');
+        }
+      }
+      this.initLucide();
+    },
+
+    openPWAGuideModal() {
+      const modal = document.getElementById('modal-pwa-guide');
+      if (modal) {
+        modal.classList.remove('hidden');
+        // Deteksi platform awal
+        const isIOS = /iPad|iPhone|iPod/.test(navigator.userAgent) && !window.MSStream;
+        const isMobile = /Android|webOS|iPhone|iPad|iPod|BlackBerry|IEMobile|Opera Mini/i.test(navigator.userAgent);
+        if (isIOS) {
+          this.switchPWAGuideTab('ios');
+        } else if (isMobile) {
+          this.switchPWAGuideTab('android');
+        } else {
+          this.switchPWAGuideTab('desktop');
+        }
+        this.initLucide();
+      }
+    },
+
+    closePWAGuideModal() {
+      const modal = document.getElementById('modal-pwa-guide');
+      if (modal) modal.classList.add('hidden');
+    },
+
+    switchPWAGuideTab(tab) {
+      ['android', 'ios', 'desktop'].forEach(t => {
+        const btn = document.getElementById('pwa-tab-btn-' + t);
+        const content = document.getElementById('pwa-tab-content-' + t);
+        if (t === tab) {
+          if (btn) btn.className = 'flex-1 py-1.5 rounded-xl bg-canvas text-coffee shadow-xs border border-divider transition-all flex items-center justify-center gap-1.5 font-bold';
+          if (content) content.classList.remove('hidden');
+        } else {
+          if (btn) btn.className = 'flex-1 py-1.5 rounded-xl text-muted hover:text-coffee hover:bg-canvas/50 transition-all flex items-center justify-center gap-1.5 font-medium';
+          if (content) content.classList.add('hidden');
+        }
+      });
+      this.initLucide();
+    },
+
+    // --- Swiper Slider Panduan (Motion Animasi) ---
+    initSwiperSlider() {
+      setTimeout(() => {
+        const sliderEl = document.querySelector('.guide-swiper');
+        if (!sliderEl) return;
+
+        if (typeof Swiper !== 'undefined') {
+          if (this._swiperInstance) {
+            try { this._swiperInstance.destroy(true, true); } catch (e) {}
+            this._swiperInstance = null;
+          }
+          this._swiperInstance = new Swiper(sliderEl, {
+            loop: false,
+            rewind: true,
+            observer: true,
+            observeParents: true,
+            observeSlideChildren: true,
+            resizeObserver: true,
+            watchOverflow: true,
+            autoplay: {
+              delay: 5000,
+              disableOnInteraction: false,
+            },
+            pagination: {
+              el: '.guide-swiper .swiper-pagination',
+              clickable: true,
+            },
+            navigation: {
+              nextEl: '.guide-swiper .swiper-button-next',
+              prevEl: '.guide-swiper .swiper-button-prev',
+            },
+            speed: 500,
+            effect: 'slide'
+          });
+
+          // Panggil update lanjutan untuk memastikan ukuran container dihitung presisi
+          setTimeout(() => {
+            if (this._swiperInstance && typeof this._swiperInstance.update === 'function') {
+              this._swiperInstance.update();
+            }
+          }, 60);
+        } else {
+          // Fallback Slider Native jika CDN Swiper belum termuat atau diblokir
+          this.initNativeGuideSlider();
+        }
+        this.initLucide();
+      }, 100);
+    },
+
+    // --- Fallback Slider Native jika CDN Swiper Offline ---
+    initNativeGuideSlider() {
+      const sliderEl = document.querySelector('.guide-swiper');
+      if (!sliderEl) return;
+      const slides = sliderEl.querySelectorAll('.swiper-slide');
+      const prevBtn = sliderEl.querySelector('.swiper-button-prev');
+      const nextBtn = sliderEl.querySelector('.swiper-button-next');
+      const pagination = sliderEl.querySelector('.swiper-pagination');
+      if (!slides || slides.length === 0) return;
+
+      let currentIdx = 0;
+      const showSlide = (idx) => {
+        currentIdx = (idx + slides.length) % slides.length;
+        slides.forEach((s, i) => {
+          s.style.display = i === currentIdx ? 'block' : 'none';
+        });
+        if (pagination) {
+          pagination.innerHTML = '';
+          slides.forEach((_, i) => {
+            const dot = document.createElement('span');
+            dot.className = `swiper-pagination-bullet ${i === currentIdx ? 'swiper-pagination-bullet-active' : ''}`;
+            dot.style.cursor = 'pointer';
+            dot.onclick = (e) => { e.stopPropagation(); showSlide(i); };
+            pagination.appendChild(dot);
+          });
+        }
+      };
+
+      if (prevBtn) {
+        prevBtn.onclick = (e) => { e.stopPropagation(); showSlide(currentIdx - 1); };
+        prevBtn.classList.remove('!hidden');
+      }
+      if (nextBtn) {
+        nextBtn.onclick = (e) => { e.stopPropagation(); showSlide(currentIdx + 1); };
+        nextBtn.classList.remove('!hidden');
+      }
+
+      showSlide(0);
+    },
+
+// --- Modal Konfirmasi Pembayaran Tagihan ---
+    openConfirmPaymentModalFromUnpaid(reimbId, toName, amount, encodedBanks) {
+      let receiverBanks = [];
+      try {
+        receiverBanks = JSON.parse(decodeURIComponent(encodedBanks));
+      } catch (e) {}
+
+      document.getElementById('reimb-id').value = reimbId;
+      document.getElementById('reimb-amount-display').innerText = State.formatCurrency(amount);
+      document.getElementById('reimb-recipient-display').innerText = `ke ${toName}`;
+      document.getElementById('reimb-check-confirm').checked = false;
+      document.getElementById('reimb-file-input').value = '';
+
+      const bankList = document.getElementById('reimb-bank-list');
+      if (receiverBanks && receiverBanks.length > 0) {
+        bankList.innerHTML = receiverBanks.map(b => `
+          <div class="p-3 rounded-xl border border-divider bg-surface flex items-center justify-between">
+            <div>
+              <div class="font-bold text-coffee text-xs flex items-center gap-1.5">
+                <i data-lucide="credit-card" class="w-3.5 h-3.5 text-papaya"></i>
+                <span>${b.bank_name}</span>
+              </div>
+              <div class="font-mono text-ink text-xs mt-0.5">${b.account_number}</div>
+              <div class="text-[11px] text-muted">a.n. ${b.account_holder}</div>
+            </div>
+            <button type="button" onclick="UI.copyBankInfo('${b.bank_name}', '${b.account_number}', '${b.account_holder}')" class="px-3 py-1.5 text-xs font-semibold rounded-lg bg-coffee text-white shadow inline-flex items-center gap-1">
+              <i data-lucide="copy" class="w-3 h-3 text-papaya"></i>
+              <span>Salin</span>
+            </button>
+          </div>
+        `).join('');
+      } else {
+        bankList.innerHTML = '<p class="text-xs text-muted">Penerima belum mendaftarkan rekening publik.</p>';
+      }
+
+      document.getElementById('modal-reimburse').classList.remove('hidden');
+      this.initLucide();
+    },
+
+    async handleConfirmPayment(e) {
+      e.preventDefault();
+      const reimbId = document.getElementById('reimb-id').value;
+      const fileInput = document.getElementById('reimb-file-input');
+      let fileData = null;
+
+      if (fileInput.files.length > 0) {
+        const file = fileInput.files[0];
+        const base64 = await this.readFileAsBase64(file);
+        fileData = {
+          fileName: file.name,
+          mimeType: file.type,
+          base64: base64
+        };
+      }
+
+      const btn = document.getElementById('btn-submit-reimburse');
+      this.setButtonLoading(btn, true, 'Memproses Pelunasan...');
+
+      try {
+        await API.call('confirmPayment', {
+          reimbursementId: reimbId,
+          fileData: fileData,
+          idempotency_key: 'idemp_pay_' + reimbId
+        });
+        this.closeModal('modal-reimburse');
+        API.showToast('Pembayaran berhasil dikonfirmasi lunas!', 'success');
+        await this.refreshHomeData();
+      } catch (err) {
+      } finally {
+        this.setButtonLoading(btn, false);
+      }
+    },
+
+    readFileAsBase64(file) {
+      return new Promise((resolve, reject) => {
+        const reader = new FileReader();
+        reader.onload = () => {
+          const res = reader.result;
+          resolve(res.split(',')[1]);
+        };
+        reader.onerror = err => reject(err);
+        reader.readAsDataURL(file);
+      });
+    },
+
+    // --- Pengaturan & Rekening ---
+    async loadSettingsData() {
+      const u = State.get().currentUser;
+      if (!u) return;
+
+      document.getElementById('settings-name').innerText = u.display_name;
+      document.getElementById('settings-email').innerText = u.email;
+      document.getElementById('settings-avatar').innerText = (u.display_name || 'U').charAt(0).toUpperCase();
+      document.getElementById('settings-role-badge').innerText = u.role === 'SUPER_ADMIN' ? 'Super Admin' : 'Pengguna';
+
+      const bankCard = document.getElementById('settings-bank-card');
+      if (bankCard) {
+        bankCard.classList.toggle('hidden', u.role === 'SUPER_ADMIN');
+      }
+
+      const addBankButton = document.getElementById('settings-add-bank-button');
+      if (addBankButton) {
+        addBankButton.classList.toggle('hidden', u.role === 'SUPER_ADMIN');
+      }
+
+      const adminCard = document.getElementById('settings-admin-card');
+      if (u.role === 'SUPER_ADMIN') {
+        adminCard.classList.remove('hidden');
+      } else {
+        adminCard.classList.add('hidden');
+      }
+
+      if (u.role !== 'SUPER_ADMIN') {
+        await this.loadSettingsBankList();
+      }
+      this.initLucide();
+    },
+
+    async loadSettingsBankList() {
+      const container = document.getElementById('settings-banks-list');
+      if (!container) return;
+      try {
+        const banks = await API.call('getBankAccounts');
+        State.setMyBankAccounts(banks);
+
+        if (banks.length === 0) {
+          container.innerHTML = '<p class="text-xs text-muted">Belum ada rekening bank yang didaftarkan.</p>';
+          return;
+        }
+
+        container.innerHTML = banks.map(b => `
+          <div class="p-3 rounded-xl border border-divider bg-surface flex items-center justify-between text-xs">
+            <div>
+              <div class="font-bold text-coffee flex items-center gap-1.5">
+                <i data-lucide="credit-card" class="w-3.5 h-3.5 text-papaya"></i>
+                <span>${b.bank_name}</span>
+                <span class="text-[10px] px-1.5 py-0.5 rounded ${b.visibility === 'PUBLIC' ? 'bg-emerald-100 text-emerald-800 font-semibold' : 'bg-gray-200 text-muted'}">${b.visibility}</span>
+              </div>
+              <div class="font-mono text-ink mt-0.5">${b.account_number}</div>
+              <div class="text-[11px] text-muted">a.n. ${b.account_holder}</div>
+            </div>
+            <button onclick="UI.handleDeleteBankAccount('${b.bank_account_id}')" class="text-error hover:underline text-xs p-1 font-semibold inline-flex items-center gap-1">
+              <i data-lucide="trash-2" class="w-3.5 h-3.5"></i>
+              <span>Hapus</span>
+            </button>
+          </div>
+        `).join('');
+      } catch (err) {}
+      this.initLucide();
+    },
+
+    openBankModal() {
+      document.getElementById('modal-bank').classList.remove('hidden');
+      this.loadMyBankAccountsModal();
+      this.initLucide();
+    },
+
+    async loadMyBankAccountsModal() {
+      const container = document.getElementById('my-bank-accounts-list');
+      if (!container) return;
+      try {
+        const banks = await API.call('getBankAccounts');
+        if (banks.length === 0) {
+          container.innerHTML = '<p class="text-xs text-muted">Belum ada rekening yang disimpan.</p>';
+          return;
+        }
+        container.innerHTML = banks.map(b => `
+          <div class="p-3 rounded-xl border border-divider bg-surface flex items-center justify-between text-xs">
+            <div>
+              <div class="font-bold text-coffee flex items-center gap-1.5">
+                <i data-lucide="credit-card" class="w-3.5 h-3.5 text-papaya"></i>
+                <span>${b.bank_name}</span>
+                <span class="text-[10px] px-1.5 py-0.5 rounded ${b.visibility === 'PUBLIC' ? 'bg-emerald-100 text-emerald-800' : 'bg-gray-200 text-muted'}">${b.visibility}</span>
+              </div>
+              <div class="font-mono text-ink mt-0.5">${b.account_number}</div>
+              <div class="text-[11px] text-muted">a.n. ${b.account_holder}</div>
+            </div>
+            <button onclick="UI.handleDeleteBankAccount('${b.bank_account_id}')" class="text-error hover:underline text-xs inline-flex items-center gap-1">
+              <i data-lucide="trash-2" class="w-3.5 h-3.5"></i>
+              <span>Hapus</span>
+            </button>
+          </div>
+        `).join('');
+      } catch (err) {}
+      this.initLucide();
+    },
+
+    async handleAddBankAccount(e) {
+      e.preventDefault();
+      const submitBtn = (e.target && e.target.querySelector('button[type="submit"]')) || e.submitter;
+      const name = document.getElementById('bank-name-input').value;
+      const num = document.getElementById('bank-number-input').value;
+      const holder = document.getElementById('bank-holder-input').value;
+      const vis = document.querySelector('input[name="bank-visibility"]:checked').value;
+
+      this.setButtonLoading(submitBtn, true, 'Menyimpan Rekening...');
+      try {
+        await API.call('addBankAccount', {
+          bank_name: name,
+          account_number: num,
+          account_holder: holder,
+          visibility: vis,
+          label: 'Utama',
+          idempotency_key: 'idemp_bank_' + (num || '').trim()
+        });
+        API.showToast('Rekening berhasil ditambahkan!', 'success');
+        document.getElementById('bank-name-input').value = '';
+        document.getElementById('bank-number-input').value = '';
+        document.getElementById('bank-holder-input').value = '';
+        await this.loadSettingsBankList();
+        this.closeModal('modal-bank');
+      } catch (err) {}
+      finally {
+        this.setButtonLoading(submitBtn, false);
+      }
+    },
+
+    async handleDeleteBankAccount(id) {
+      if (!confirm('Hapus rekening ini?')) return;
+      this.showLoadingOverlay('Menghapus rekening...');
+      try {
+        await API.call('deleteBankAccount', { bankAccountId: id });
+        API.showToast('Rekening dihapus', 'info');
+        await this.loadSettingsBankList();
+        await this.loadMyBankAccountsModal();
+      } catch (err) {}
+      finally {
+        this.hideLoadingOverlay();
+      }
+    },
+
+    // --- Helper Salin Clipboard ---
+    copyText(text, label = 'Teks') {
+      if (!text) return;
+      const fallbackCopy = (str) => {
+        try {
+          const ta = document.createElement('textarea');
+          ta.value = str;
+          ta.style.position = 'fixed';
+          ta.style.left = '-9999px';
+          ta.style.top = '-9999px';
+          document.body.appendChild(ta);
+          ta.focus();
+          ta.select();
+          const successful = document.execCommand('copy');
+          document.body.removeChild(ta);
+          if (successful) {
+            API.showToast(`${label} berhasil disalin!`, 'success');
+          } else {
+            API.showToast(`Gagal menyalin ${label}`, 'error');
+          }
+        } catch (e) {
+          API.showToast(`Gagal menyalin ${label}`, 'error');
+        }
+      };
+
+      if (navigator.clipboard && window.isSecureContext) {
+        navigator.clipboard.writeText(text).then(() => {
+          API.showToast(`${label} berhasil disalin!`, 'success');
+        }).catch(() => {
+          fallbackCopy(text);
+        });
+      } else {
+        fallbackCopy(text);
+      }
+    },
+
+    copyBankInfo(bank, number, holder, triggerBtn) {
+      const text = `${bank}\nNo: ${number}\na.n: ${holder}`;
+      this.copyText(text, 'Nomor rekening');
+      if (triggerBtn && triggerBtn.innerHTML) {
+        if (!triggerBtn.dataset.origCopyHtml) {
+          triggerBtn.dataset.origCopyHtml = triggerBtn.innerHTML;
+        }
+        triggerBtn.innerHTML = `<i data-lucide="check" class="w-3.5 h-3.5 text-emerald-500 shrink-0"></i><span>Tersalin</span>`;
+        this.initLucide();
+        setTimeout(() => {
+          if (triggerBtn && triggerBtn.dataset.origCopyHtml) {
+            triggerBtn.innerHTML = triggerBtn.dataset.origCopyHtml;
+            delete triggerBtn.dataset.origCopyHtml;
+            this.initLucide();
+          }
+        }, 1500);
+      }
+    },
+
+    async handleExportPdf() {
+      this.showLoadingOverlay('Menyiapkan dokumen PDF...');
+      try {
+        const res = await API.call('generatePdfReport');
+        if (!res || !res.base64) {
+          throw new Error('Gagal menghasilkan file PDF');
+        }
+
+        const byteCharacters = atob(res.base64);
+        const byteNumbers = new Array(byteCharacters.length);
+        for (let i = 0; i < byteCharacters.length; i++) {
+          byteNumbers[i] = byteCharacters.charCodeAt(i);
+        }
+        const byteArray = new Uint8Array(byteNumbers);
+        const blob = new Blob([byteArray], { type: res.mimeType || 'application/pdf' });
+        
+        const blobUrl = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = blobUrl;
+        a.download = res.filename || `Laporan_SatuBon_${Date.now()}.pdf`;
+        document.body.appendChild(a);
+        a.click();
+        document.body.removeChild(a);
+        setTimeout(() => URL.revokeObjectURL(blobUrl), 1000);
+
+        API.showToast('Laporan PDF berhasil didownload!', 'success');
+      } catch (err) {
+        API.showToast(err.message || 'Gagal mengekspor PDF', 'error');
+      } finally {
+        this.hideLoadingOverlay();
+      }
+    },
+
+    closeModal(id) {
+      const el = document.getElementById(id);
+      if (el) el.classList.add('hidden');
+    },
+
+    // --- Autentikasi ---
+    switchAuthTab(tab) {
+      const formLogin = document.getElementById('form-login');
+      const formReg = document.getElementById('form-register');
+      const formVerify = document.getElementById('form-verify-registration');
+      const formForgot = document.getElementById('form-forgot-password');
+      const formResetVerify = document.getElementById('form-verify-reset-password');
+      const tabLogin = document.getElementById('auth-tab-login');
+      const tabReg = document.getElementById('auth-tab-register');
+      const gBtn = document.getElementById('google-signin-container');
+      const gHelp = document.getElementById('google-auth-help');
+
+      if (formForgot) formForgot.classList.add('hidden');
+      if (formResetVerify) formResetVerify.classList.add('hidden');
+      if (gBtn) gBtn.classList.remove('hidden');
+      if (gHelp) gHelp.classList.remove('hidden');
+
+      if (tab === 'login') {
+        formLogin.classList.remove('hidden');
+        formReg.classList.add('hidden');
+        formVerify.classList.add('hidden');
+        tabLogin.className = 'py-2 rounded-lg text-xs font-bold text-ink bg-canvas border border-divider transition-all-fast cursor-pointer';
+        tabReg.className = 'py-2 rounded-lg text-xs font-semibold text-muted hover:text-ink border border-transparent transition-all-fast cursor-pointer';
+      } else {
+        formLogin.classList.add('hidden');
+        formReg.classList.remove('hidden');
+        formVerify.classList.add('hidden');
+        tabReg.className = 'py-2 rounded-lg text-xs font-bold text-ink bg-canvas border border-divider transition-all-fast cursor-pointer';
+        tabLogin.className = 'py-2 rounded-lg text-xs font-semibold text-muted hover:text-ink border border-transparent transition-all-fast cursor-pointer';
+      }
+      this.refreshGoogleButton();
+      this.initLucide();
+    },
+
+    showForgotPassword() {
+      const formLogin = document.getElementById('form-login');
+      const formReg = document.getElementById('form-register');
+      const formVerify = document.getElementById('form-verify-registration');
+      const formForgot = document.getElementById('form-forgot-password');
+      const formResetVerify = document.getElementById('form-verify-reset-password');
+
+      if (formLogin) formLogin.classList.add('hidden');
+      if (formReg) formReg.classList.add('hidden');
+      if (formVerify) formVerify.classList.add('hidden');
+      if (formResetVerify) formResetVerify.classList.add('hidden');
+      if (formForgot) formForgot.classList.remove('hidden');
+
+      const loginEmail = document.getElementById('login-email');
+      const forgotEmail = document.getElementById('forgot-email');
+      if (loginEmail && forgotEmail && loginEmail.value) {
+        forgotEmail.value = loginEmail.value.trim();
+      }
+      this.initLucide();
+    },
+
+    hideForgotPassword() {
+      this.switchAuthTab('login');
+    },
+
+    async handleForgotPassword(e) {
+      e.preventDefault();
+      const submitBtn = (e.target && e.target.querySelector('button[type="submit"]')) || e.submitter;
+      const email = document.getElementById('forgot-email').value.trim();
+      if (!email) {
+        API.showToast('Alamat email wajib diisi.', 'error');
+        return;
+      }
+      this.setButtonLoading(submitBtn, true, 'Mengirim Kode...');
+      try {
+        const result = await API.call('beginPasswordReset', { email });
+        this._pendingResetEmail = result.email;
+        const label = document.getElementById('reset-email-label');
+        if (label) label.innerText = result.email;
+
+        document.getElementById('form-forgot-password').classList.add('hidden');
+        document.getElementById('form-verify-reset-password').classList.remove('hidden');
+        API.showToast('Kode verifikasi reset kata sandi telah dikirim ke email.', 'success');
+        this.startOtpCooldown('btn-resend-reset-otp', 60);
+        this.initLucide();
+      } catch (err) {}
+      finally {
+        this.setButtonLoading(submitBtn, false);
+      }
+    },
+
+    async handleVerifyResetPassword(e) {
+      e.preventDefault();
+      const submitBtn = (e.target && e.target.querySelector('button[type="submit"]')) || e.submitter;
+      const code = document.getElementById('reset-otp-code').value.trim();
+      const newPassword = document.getElementById('reset-new-password').value;
+      if (!code || code.length !== 6) {
+        API.showToast('Kode verifikasi harus 6 digit angka.', 'error');
+        return;
+      }
+      if (!newPassword || newPassword.length < 6) {
+        API.showToast('Kata sandi baru minimal 6 karakter.', 'error');
+        return;
+      }
+      this.setButtonLoading(submitBtn, true, 'Menyimpan Kata Sandi...');
+      let result;
+      try {
+        result = await API.call('verifyAndResetPassword', {
+          email: this._pendingResetEmail,
+          code,
+          newPassword
+        });
+        if (!result || !result.user || !result.sessionToken) {
+          throw new Error('Respon reset password tidak valid');
+        }
+      } catch (err) {
+        console.error('[ResetPassword] Gagal verifikasi reset:', err);
+        State.clearSession();
+        return;
+      } finally {
+        this.setButtonLoading(submitBtn, false);
+      }
+
+      State.setSession(result.user, result.sessionToken);
+      API.showToast('Kata sandi berhasil diperbarui. Selamat datang!', 'success');
+      try {
+        this.navigate('home');
+      } catch (navErr) {
+        console.error('[Navigate] Home render error:', navErr);
+        State.setView('home');
+      }
+    },
+
+    async resendResetCode() {
+      if (!this._pendingResetEmail) return;
+      const btn = document.getElementById('btn-resend-reset-otp');
+      this.setButtonLoading(btn, true, 'Mengirim...');
+      try {
+        await API.call('beginPasswordReset', { email: this._pendingResetEmail });
+        API.showToast('Kode reset kata sandi baru telah dikirim ke email.', 'success');
+        this.startOtpCooldown('btn-resend-reset-otp', 60);
+      } catch (err) {
+      } finally {
+        this.setButtonLoading(btn, false);
+      }
+    },
+
+    cancelRegistrationVerification() {
+      const formReg = document.getElementById('form-register');
+      const formVerify = document.getElementById('form-verify-registration');
+      const gBtn = document.getElementById('google-signin-container');
+      const gHelp = document.getElementById('google-auth-help');
+
+      if (formVerify) formVerify.classList.add('hidden');
+      if (formReg) formReg.classList.remove('hidden');
+      if (gBtn) gBtn.classList.remove('hidden');
+      if (gHelp) gHelp.classList.remove('hidden');
+
+      this.refreshGoogleButton();
+      this.initLucide();
+    },
+
+    async handleLogin(e) {
+      e.preventDefault();
+      const submitBtn = (e.target && e.target.querySelector('button[type="submit"]')) || e.submitter;
+      const isRemember = Boolean(document.getElementById('login-remember-me')?.checked);
+
+      // Selalu bersihkan sesi sebelum login baru
+      State.clearSession();
+
+      const emailInput = document.getElementById('login-email');
+      const passInput = document.getElementById('login-password');
+      const formLogin = document.getElementById('form-login');
+      const email = emailInput ? emailInput.value.trim() : '';
+      const pass = passInput ? passInput.value : '';
+
+      // Bersihkan password dan input sesegera mungkin agar tidak tersimpan di cache DOM
+      if (passInput) passInput.value = '';
+
+      if (!email || !pass) {
+        API.showToast('Email dan password wajib diisi', 'error');
+        return;
+      }
+
+      this.setButtonLoading(submitBtn, true, 'Masuk...');
+      let res = null;
+      let loginSuccess = false;
+      try {
+        res = await API.call('login', { email, password: pass });
+        if (!res || !res.user || !res.sessionToken) {
+          throw new Error('Data login tidak valid dari server.');
+        }
+        loginSuccess = true;
+      } catch (err) {
+        console.error('[Login] Gagal autentikasi:', err);
+        State.clearSession();
+        if (emailInput) emailInput.value = '';
+        if (passInput) passInput.value = '';
+        if (formLogin) formLogin.reset();
+        return;
+      } finally {
+        this.setButtonLoading(submitBtn, false);
+      }
+
+      if (!loginSuccess) return;
+
+      State.setSession(res.user, res.sessionToken, isRemember);
+      if (isRemember) {
+        try { localStorage.setItem('sb_remember_email', email); } catch (e) {}
+      } else {
+        try { localStorage.removeItem('sb_remember_email'); } catch (e) {}
+      }
+
+      const displayName = (res.user.display_name || res.user.displayName || res.user.name || (res.user.email ? res.user.email.split('@')[0] : '') || 'Teman').trim();
+      API.showToast(`Selamat datang, ${displayName}!`, 'success');
+
+      // Reset form login total agar tidak di-cache oleh browser/autofill
+      if (emailInput) emailInput.value = '';
+      if (passInput) passInput.value = '';
+      if (formLogin) formLogin.reset();
+
+      try {
+        this.navigate('home');
+      } catch (navErr) {
+        console.error('[Navigate] Home render error:', navErr);
+        State.setView('home');
+      }
+    },
+
+    async handleRegister(e) {
+      e.preventDefault();
+      const submitBtn = (e.target && e.target.querySelector('button[type="submit"]')) || e.submitter;
+      State.clearSession();
+      const name = document.getElementById('reg-name').value;
+      const email = document.getElementById('reg-email').value;
+      const pass = document.getElementById('reg-password').value;
+
+      const cleanEmail = String(email || '').trim().toLowerCase();
+      if (!cleanEmail.endsWith('@gmail.com')) {
+        API.showToast('Pendaftaran akun Satu Bon wajib menggunakan alamat email @gmail.com', 'error');
+        const emailInput = document.getElementById('reg-email');
+        if (emailInput) emailInput.focus();
+        return;
+      }
+
+      this.setButtonLoading(submitBtn, true, 'Mendaftarkan...');
+      try {
+        const result = await API.call('beginRegistration', { displayName: name, email: cleanEmail, password: pass });
+        this._pendingRegistrationEmail = result.email;
+        document.getElementById('verify-email-label').innerText = result.email;
+        document.getElementById('form-register').classList.add('hidden');
+        document.getElementById('form-verify-registration').classList.remove('hidden');
+        const gBtn = document.getElementById('google-signin-container');
+        if (gBtn) gBtn.classList.remove('hidden');
+        const gHelp = document.getElementById('google-auth-help');
+        if (gHelp) gHelp.classList.remove('hidden');
+        API.showToast('Kode verifikasi telah dikirim ke email Anda.', 'success');
+        this.startOtpCooldown('btn-resend-reg-otp', 60);
+      } catch (err) {}
+      finally {
+        this.setButtonLoading(submitBtn, false);
+      }
+    },
+
+    async handleVerifyRegistration(e) {
+      e.preventDefault();
+      const submitBtn = (e.target && e.target.querySelector('button[type="submit"]')) || e.submitter;
+      this.setButtonLoading(submitBtn, true, 'Memverifikasi...');
+      let result;
+      try {
+        result = await API.call('verifyRegistration', {
+          email: this._pendingRegistrationEmail,
+          code: document.getElementById('reg-verification-code').value.trim()
+        });
+        if (!result || !result.user || !result.sessionToken) {
+          throw new Error('Respon verifikasi tidak valid');
+        }
+      } catch (err) {
+        console.error('[Registration] Verifikasi gagal:', err);
+        State.clearSession();
+        return;
+      } finally {
+        this.setButtonLoading(submitBtn, false);
+      }
+
+      State.setSession(result.user, result.sessionToken);
+      API.showToast('Email terverifikasi dan akun berhasil dibuat.', 'success');
+      try {
+        this.navigate('home');
+      } catch (navErr) {
+        console.error('[Navigate] Home render error:', navErr);
+        State.setView('home');
+      }
+    },
+
+    async resendRegistrationCode() {
+      const btn = document.getElementById('btn-resend-reg-otp');
+      this.setButtonLoading(btn, true, 'Mengirim...');
+      try {
+        const result = await API.call('beginRegistration', {
+          displayName: document.getElementById('reg-name').value,
+          email: this._pendingRegistrationEmail,
+          password: document.getElementById('reg-password').value
+        });
+        this._pendingRegistrationEmail = result.email;
+        API.showToast('Kode verifikasi baru telah dikirim.', 'success');
+        this.startOtpCooldown('btn-resend-reg-otp', 60);
+      } catch (err) {
+      } finally {
+        this.setButtonLoading(btn, false);
+      }
+    },
+
+    async refreshGoogleButton() {
+      const container = document.getElementById('google-signin-button');
+      const fallbackBtn = document.getElementById('google-active-account-btn');
+      const fallbackLabel = document.getElementById('google-active-account-label');
+      const help = document.getElementById('google-auth-help');
+
+      this._googleIntent = document.getElementById('form-register') &&
+        !document.getElementById('form-register').classList.contains('hidden') ? 'signup' : 'login';
+
+      let authStatus = null;
+      try {
+        authStatus = await API.call('getGoogleAuthStatus');
+      } catch (e) {
+        console.warn('Gagal memuat status Google Auth:', e);
+      }
+
+      const clientId = (authStatus && authStatus.clientId) || this._googleClientId || '';
+      const activeEmail = (authStatus && authStatus.activeGoogleEmail) || '';
+      this._googleClientId = clientId;
+
+      // 1. Tampilkan Tombol Fallback Google (1-Klik Akun Google Aktif)
+      if (fallbackBtn) {
+        const prefix = this._googleIntent === 'signup' ? 'Daftar dengan' : 'Masuk sebagai';
+        if (activeEmail) {
+          fallbackBtn.classList.remove('hidden');
+          if (fallbackLabel) fallbackLabel.innerText = `${prefix} ${activeEmail} (Google)`;
+        } else if (!clientId) {
+          fallbackBtn.classList.remove('hidden');
+          if (fallbackLabel) fallbackLabel.innerText = `${prefix} Akun Google (1-Klik)`;
+        } else {
+          fallbackBtn.classList.add('hidden');
+        }
+      }
+
+      // 2. Render Google Identity Services Button jika Client ID tersedia dan bukan sesi native
+      const isAppsScript = (typeof google !== 'undefined' && google.script && typeof google.script.run !== 'undefined');
+      const shouldRenderGsi = Boolean(clientId && window.google && window.google.accounts && window.google.accounts.id && container && (!isAppsScript || !activeEmail));
+
+      if (shouldRenderGsi) {
+        container.classList.remove('hidden');
+        container.innerHTML = '';
+        const intent = this._googleIntent;
+        try {
+          google.accounts.id.initialize({
+            client_id: clientId,
+            callback: response => this.handleGoogleCredential(response.credential, intent),
+            auto_select: false,
+            cancel_on_tap_outside: true
+          });
+          google.accounts.id.renderButton(container, {
+            type: 'standard',
+            theme: 'outline',
+            size: 'large',
+            text: intent === 'signup' ? 'signup_with' : 'signin_with',
+            shape: 'rectangular',
+            width: 320
+          });
+          if (help) help.innerText = '';
+        } catch (err) {
+          console.warn('Inisialisasi Google GIS dilewati:', err);
+        }
+      } else {
+        if (container) {
+          container.classList.add('hidden');
+        }
+        if (help) {
+          if (!clientId && !activeEmail) {
+            help.innerText = 'Google OAuth Client ID belum dikonfigurasi di Pengaturan Admin.';
+          } else {
+            help.innerText = '';
+          }
+        }
+      }
+      this.initLucide();
+    },
+
+    async loginWithActiveGoogleUser() {
+      let res;
+      const intent = this._googleIntent || 'login';
+      try {
+        State.clearSession();
+        res = await API.call('loginWithActiveGoogleUser', { intent });
+        if (!res || !res.user || !res.sessionToken) {
+          throw new Error('Respon login Google tidak valid.');
+        }
+      } catch (err) {
+        console.error('[GoogleLogin] Error:', err);
+        State.clearSession();
+        API.showToast(err.message || 'Gagal masuk dengan akun Google', 'error');
+        return;
+      }
+
+      State.setSession(res.user, res.sessionToken);
+      API.showToast(intent === 'signup' ? 'Akun Google berhasil dibuat.' : `Selamat datang, ${res.user.display_name}!`, 'success');
+      try {
+        this.navigate('home');
+      } catch (navErr) {
+        console.error('[Navigate] Home render error:', navErr);
+        State.setView('home');
+      }
+    },
+
+    async handleGoogleCredential(credential, intent) {
+      let res;
+      try {
+        State.clearSession();
+        const action = intent === 'signup' ? 'signupWithGoogle' : 'loginWithGoogle';
+        res = await API.call(action, { credential });
+        if (!res || !res.user || !res.sessionToken) {
+          throw new Error('Respon autentikasi Google tidak valid.');
+        }
+      } catch (err) {
+        console.error('[GoogleCredential] Error:', err);
+        State.clearSession();
+        API.showToast(err.message || 'Autentikasi Google gagal', 'error');
+        return;
+      }
+
+      State.setSession(res.user, res.sessionToken);
+      API.showToast(intent === 'signup' ? 'Akun Google berhasil dibuat.' : 'Berhasil masuk dengan Google.', 'success');
+      try {
+        this.navigate('home');
+      } catch (navErr) {
+        console.error('[Navigate] Home render error:', navErr);
+        State.setView('home');
+      }
+    },
+
+    async logout() {
+      try {
+        await API.call('logout');
+      } catch (e) {
+        console.warn('Logout notice:', e);
+      }
+      State.clearSession();
+      const loginEmail = document.getElementById('login-email');
+      if (loginEmail) loginEmail.value = '';
+      const loginPass = document.getElementById('login-password');
+      if (loginPass) loginPass.value = '';
+      const formLogin = document.getElementById('form-login');
+      if (formLogin) formLogin.reset();
+      API.showToast('Anda telah logout', 'info');
+      this.navigate('auth');
+      this.populateRememberedEmail();
+    }
+  });
+  window.UI = UI;
+  window.ClientMathParser = ClientMathParser;
+
+  // Tutup modal PWA jika klik di area backdrop & tutup popover jika klik di luar
+  window.addEventListener('click', (e) => {
+    const pwaModal = document.getElementById('modal-pwa-guide');
+    if (pwaModal && e.target === pwaModal) {
+      pwaModal.classList.add('hidden');
+    }
+    const resetModal = document.getElementById('modal-admin-confirm-reset');
+    if (resetModal && e.target === resetModal) {
+      resetModal.classList.add('hidden');
+    }
+    if (!e.target.closest('[id^="popover-detail-"]') && !e.target.closest('button[onclick*="toggleParticipantPopover"]')) {
+      document.querySelectorAll('[id^="popover-detail-"]').forEach(el => el.classList.add('hidden'));
+    }
+  });
+
+  // Inisialisasi saat dokumen siap
+  window.addEventListener('DOMContentLoaded', () => {
+    UI.init();
+  });
+</script>

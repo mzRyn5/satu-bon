@@ -1,0 +1,283 @@
+<!-- View: Home Dashboard Terpadu — Solar Ember on Carbon (Light & Dark Mode) -->
+<section id="view-home" class="w-full py-4 sm:py-6 px-3 sm:px-4 pb-24 sm:pb-8 hidden space-y-4 sm:space-y-6">
+
+  <!-- Header Sapaan, Tanggal & Quick Actions -->
+  <div class="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3.5">
+    <div class="min-w-0">
+      <div class="flex items-center gap-2">
+        <span id="home-current-date" class="text-xs font-medium text-muted">Hari ini</span>
+        <span class="w-1 h-1 rounded-full bg-divider"></span>
+        <span class="text-xs font-semibold text-papaya">Precision Ledger</span>
+      </div>
+      <h2 class="text-xl sm:text-2xl font-extrabold text-ink leading-tight mt-0.5 truncate">
+        Halo, <span id="home-greeting-name">Teman</span>!
+      </h2>
+    </div>
+
+    <div class="flex items-center gap-2 w-full sm:w-auto">
+      <button
+        type="button"
+        onclick="UI.handleExportPdf()"
+        class="px-3.5 py-2.5 text-xs font-semibold rounded-xl btn-secondary-carbon flex items-center justify-center gap-2 touch-target cursor-pointer shrink-0"
+        title="Ekspor Rekap Laporan PDF"
+      >
+        <i data-lucide="file-down" class="w-4 h-4 text-muted"></i>
+        <span>Ekspor PDF</span>
+      </button>
+      <button
+        type="button"
+        onclick="UI.navigate('split')"
+        class="flex-1 sm:flex-initial px-4 sm:px-5 py-2.5 text-xs sm:text-sm font-bold rounded-xl btn-primary-ember flex items-center justify-center gap-2 touch-target cursor-pointer"
+      >
+        <i data-lucide="plus" class="w-4 h-4 text-white stroke-[2.5]"></i>
+        <span>Catat Bon</span>
+        <span class="kbd-hint hidden sm:inline-flex">N</span>
+      </button>
+    </div>
+  </div>
+
+  <!-- Mini Strip Panduan (Membuka Modal Panduan Interaktif tanpa menggeser layout) -->
+  <div id="home-guide-slider-collapsed-banner" class="sb-card px-3.5 py-2.5 flex items-center justify-between gap-3">
+    <div class="flex items-center gap-2.5 min-w-0 flex-1">
+      <div class="w-7 h-7 rounded-lg bg-papaya-light border border-papaya flex items-center justify-center shrink-0">
+        <i data-lucide="sparkles" class="w-3.5 h-3.5 text-papaya"></i>
+      </div>
+      <div class="min-w-0 text-xs">
+        <span class="font-bold text-ink">Panduan Cepat Satu Bon</span>
+        <span class="text-muted hidden sm:inline ml-2">3 langkah praktis catat struk, alokasi menu, dan pelunasan.</span>
+      </div>
+    </div>
+    <button
+      type="button"
+      onclick="UI.openGuideModal()"
+      class="shrink-0 px-3 py-1.5 rounded-lg btn-secondary-carbon text-xs font-semibold flex items-center gap-1.5 cursor-pointer touch-target"
+    >
+      <i data-lucide="book-open" class="w-3.5 h-3.5 text-papaya pointer-events-none"></i>
+      <span class="pointer-events-none">Buka Panduan</span>
+    </button>
+  </div>
+
+  <!-- Financial Command Grid: Carbon Cashflow Hero (Kiri) + Interactive SVG Chart (Kanan) -->
+  <div class="grid grid-cols-1 lg:grid-cols-12 gap-4 sm:gap-5 items-stretch">
+
+    <!-- Sisi Kiri (5 Kolom): Committed Carbon Hero Cashflow Card -->
+    <div class="lg:col-span-5 min-w-0 sb-hero-card p-5 flex flex-col justify-between gap-5">
+      <div class="flex items-start justify-between gap-3">
+        <div>
+          <span class="text-[11px] font-semibold text-slate-400 uppercase tracking-wider">Posisi Saldo Bersih</span>
+          <div id="home-stat-net-balance" class="text-2xl sm:text-3xl font-bold font-mono-num text-white mt-1">Rp0</div>
+          <p id="home-stat-net-caption" class="text-xs text-slate-400 mt-1">Selisih piutang masuk dan hutang keluar aktif</p>
+        </div>
+        <div class="w-9 h-9 rounded-xl bg-white/10 border border-white/10 flex items-center justify-center shrink-0">
+          <i data-lucide="wallet" class="w-4 h-4 text-[#FF7A18]"></i>
+        </div>
+      </div>
+
+      <!-- Visual Cashflow Ratio Bar -->
+      <div class="space-y-2">
+        <div class="flex items-center justify-between text-[11px] text-slate-400">
+          <span>Rasio Piutang vs Hutang</span>
+          <span id="home-balance-ratio-label" class="font-mono-num text-slate-300">Seimbang</span>
+        </div>
+        <div class="w-full h-1.5 rounded-full bg-white/10 overflow-hidden flex">
+          <div id="home-balance-ratio-receivable" class="h-full bg-emerald-400 transition-all duration-300" style="width: 50%;"></div>
+          <div id="home-balance-ratio-payable" class="h-full bg-rose-400 transition-all duration-300" style="width: 50%;"></div>
+        </div>
+      </div>
+
+      <!-- 2 Sub-Metrics: Piutang & Hutang -->
+      <div class="grid grid-cols-2 gap-2.5 pt-1">
+        <div class="rounded-xl bg-white/[0.06] border border-white/10 p-3">
+          <div class="flex items-center justify-between mb-1">
+            <span class="text-[11px] font-semibold text-slate-300">Piutang</span>
+            <i data-lucide="arrow-down-left" class="w-3.5 h-3.5 text-emerald-400"></i>
+          </div>
+          <div id="home-stat-receivable" class="text-base sm:text-lg font-bold font-mono-num text-emerald-400 truncate">Rp0</div>
+          <span class="text-[10px] text-slate-400 block mt-0.5 truncate">Akan diterima</span>
+        </div>
+
+        <div class="rounded-xl bg-white/[0.06] border border-white/10 p-3">
+          <div class="flex items-center justify-between mb-1">
+            <span class="text-[11px] font-semibold text-slate-300">Hutang</span>
+            <i data-lucide="arrow-up-right" class="w-3.5 h-3.5 text-rose-400"></i>
+          </div>
+          <div id="home-stat-payable" class="text-base sm:text-lg font-bold font-mono-num text-rose-400 truncate">Rp0</div>
+          <span class="text-[10px] text-slate-400 block mt-0.5 truncate">Belum dibayar</span>
+        </div>
+      </div>
+    </div>
+
+    <!-- Sisi Kanan (7 Kolom): Interactive SVG Monthly Trend Chart -->
+    <div class="lg:col-span-7 min-w-0 sb-card p-4 sm:p-5 flex flex-col justify-between relative">
+      <div class="flex flex-wrap items-center justify-between gap-2 pb-3 mb-2 border-b border-divider">
+        <div class="flex items-center gap-2 min-w-0">
+          <div class="w-7 h-7 rounded-lg bg-papaya-light border border-papaya flex items-center justify-center shrink-0">
+            <i data-lucide="bar-chart-3" class="w-3.5 h-3.5 text-papaya"></i>
+          </div>
+          <div class="min-w-0">
+            <h3 class="text-xs sm:text-sm font-bold text-ink leading-tight truncate">Tren Hutang & Piutang</h3>
+          </div>
+          <button
+            id="home-chart-month-clear"
+            type="button"
+            onclick="UI.clearChartMonthFilter()"
+            class="hidden px-2 py-0.5 rounded-full text-[10px] font-bold bg-papaya-light text-papaya border border-papaya items-center gap-1 cursor-pointer"
+            title="Hapus filter bulan"
+          >
+            <span id="home-chart-month-label">Bulan</span>
+            <i data-lucide="x" class="w-3 h-3"></i>
+          </button>
+        </div>
+
+        <div class="flex items-center gap-2.5">
+          <div class="hidden sm:flex items-center gap-3 text-[11px] font-semibold text-muted">
+            <span class="inline-flex items-center gap-1.5">
+              <span class="w-2 h-2 rounded-full bg-emerald-500 inline-block"></span>
+              <span>Piutang</span>
+            </span>
+            <span class="inline-flex items-center gap-1.5">
+              <span class="w-2 h-2 rounded-full bg-rose-500 inline-block"></span>
+              <span>Hutang</span>
+            </span>
+          </div>
+
+          <select
+            id="home-chart-year-select"
+            onchange="UI.changeChartYear(this.value)"
+            class="text-xs font-semibold font-mono-num text-ink bg-surface border border-divider rounded-lg px-2.5 py-1.5 focus:outline-none focus:border-papaya cursor-pointer"
+            aria-label="Filter Tahun Grafik"
+          >
+            <!-- Diisi dinamis via UI.renderMonthlyChart() -->
+          </select>
+        </div>
+      </div>
+
+      <!-- Floating Tooltip untuk SVG Chart -->
+      <div id="home-chart-tooltip" class="hidden pointer-events-none absolute top-14 right-5 z-20 px-3 py-2 rounded-xl bg-[#0F141E] text-white border border-white/10 shadow-lg text-[11px] space-y-0.5">
+        <div id="chart-tt-month" class="font-bold text-white"></div>
+        <div id="chart-tt-piutang" class="font-mono-num text-emerald-400"></div>
+        <div id="chart-tt-hutang" class="font-mono-num text-rose-400"></div>
+      </div>
+
+      <!-- Container SVG Chart Responsif -->
+      <div id="home-monthly-chart-container" class="w-full h-44 sm:h-48 overflow-x-auto touch-scroll-x min-w-0 max-w-full flex items-end">
+        <!-- Diisi dinamis via UI.renderMonthlyChart() -->
+      </div>
+      <p class="text-[11px] text-muted mt-1.5 flex items-center justify-between">
+        <span>Klik batang bulan untuk menyaring riwayat bon.</span>
+        <span class="font-mono-num" id="home-chart-year-summary"></span>
+      </p>
+    </div>
+
+  </div>
+
+  <!-- Master-Detail Pengelolaan & Riwayat Bon -->
+  <div class="space-y-3.5">
+    <!-- Header & Filter Toolbar -->
+    <div class="sb-card p-3.5 sm:p-4 flex flex-col md:flex-row items-stretch md:items-center justify-between gap-3">
+      <div class="flex items-center justify-between md:justify-start gap-2.5">
+        <div>
+          <h3 class="text-sm sm:text-base font-extrabold text-ink flex items-center gap-2">
+            <i data-lucide="receipt-text" class="w-4 h-4 text-papaya"></i>
+            <span>Riwayat & Buku Kas Bon</span>
+          </h3>
+          <p class="text-xs text-muted mt-0.5">Pilih baris transaksi untuk membuka struk rincian dan status pelunasan.</p>
+        </div>
+      </div>
+
+      <!-- Search + Status Filter -->
+      <div class="flex items-center gap-2 w-full md:w-auto">
+        <div class="relative flex-1 min-w-0 md:w-60">
+          <i data-lucide="search" class="w-3.5 h-3.5 text-muted absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none"></i>
+          <input
+            type="text"
+            id="split-search-input"
+            oninput="UI.filterExpensesList(this.value)"
+            placeholder="Cari bon atau teman..."
+            class="w-full pl-9 pr-8 py-2 text-xs rounded-xl border border-divider bg-surface focus:bg-canvas focus:outline-none focus:border-papaya transition-all-fast"
+          />
+          <span class="kbd-hint hidden sm:inline-flex absolute right-2.5 top-1/2 -translate-y-1/2 pointer-events-none">/</span>
+        </div>
+
+        <div class="relative shrink-0">
+          <select
+            id="split-status-filter-select"
+            onchange="UI.filterExpensesByStatus(this.value)"
+            class="px-3 py-2 text-xs font-semibold rounded-xl border border-divider bg-surface hover:bg-canvas text-ink focus:outline-none focus:border-papaya cursor-pointer transition-all-fast"
+            aria-label="Filter Status Bon"
+          >
+            <option value="ALL">Semua Bon</option>
+            <option value="PENDING">Belum Lunas</option>
+            <option value="PAID">Lunas</option>
+            <option value="PAYER">Saya yang Bayar</option>
+          </select>
+        </div>
+      </div>
+    </div>
+
+    <!-- Master-Detail Container -->
+    <div id="split-master-detail-container" class="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
+
+      <!-- Panel Kiri: Daftar Transaksi Bon -->
+      <div id="split-list-panel" class="lg:col-span-12 min-w-0 sb-card overflow-hidden transition-all duration-200">
+        <div class="px-4 py-3 border-b border-divider flex items-center justify-between bg-surface">
+          <span class="text-xs font-bold text-ink">Daftar Transaksi</span>
+          <span id="split-count-badge" class="px-2.5 py-0.5 rounded-full text-[11px] font-mono-num bg-canvas border border-divider text-muted font-semibold">0 Bon</span>
+        </div>
+
+        <!-- Container Baris Bon -->
+        <div id="split-expenses-list" class="divide-y divide-divider max-h-[600px] overflow-y-auto">
+          <!-- Diisi dinamis via UI.renderExpensesList() -->
+        </div>
+
+        <!-- Pagination Bar -->
+        <div id="split-expenses-pagination" class="hidden px-4 py-3 border-t border-divider bg-surface flex flex-col sm:flex-row items-center justify-between gap-2 text-xs">
+          <div id="split-pagination-info" class="text-muted text-xs font-medium"></div>
+          <div id="split-pagination-controls" class="flex items-center gap-1.5"></div>
+        </div>
+
+        <!-- Empty State -->
+        <div id="split-empty-state" class="hidden text-center py-14 px-4">
+          <div class="w-12 h-12 rounded-xl bg-papaya-light border border-papaya text-papaya flex items-center justify-center mx-auto mb-3">
+            <i data-lucide="receipt" class="w-6 h-6"></i>
+          </div>
+          <h4 class="text-sm font-bold text-ink">Belum ada transaksi bon</h4>
+          <p class="text-xs text-muted max-w-sm mx-auto mt-1 mb-4">Catat bon pertama Anda dengan scan struk AI atau input manual — pembagian otomatis klop 100%.</p>
+          <button type="button" onclick="UI.navigate('split')" class="px-4 py-2.5 text-xs font-bold rounded-xl btn-primary-ember inline-flex items-center gap-1.5 cursor-pointer">
+            <i data-lucide="plus" class="w-4 h-4 text-white"></i>
+            <span>Catat Bon Baru</span>
+          </button>
+        </div>
+      </div>
+
+      <!-- Panel Kanan: Tactile Digital Receipt Inspector -->
+      <div id="split-detail-panel" class="hidden lg:col-span-5 min-w-0 sb-card p-4 sm:p-5 sticky top-16 transition-all duration-200 receipt-edge-top">
+        <div id="split-detail-content">
+          <!-- Diisi dinamis via UI.renderExpenseDetail() -->
+        </div>
+      </div>
+
+    </div>
+  </div>
+
+  <!-- Floating Pill Widget: Rekomendasi Tagihan Belum Dibayar (Muncul saat Diminimize) -->
+  <button
+    type="button"
+    id="unpaid-floating-pill"
+    onclick="UI.openUnpaidModal()"
+    class="fixed bottom-20 right-4 sm:bottom-6 sm:right-6 z-30 bg-[#0F141E] text-white px-4 py-2.5 rounded-2xl shadow-xl border border-white/15 flex items-center gap-2.5 cursor-pointer hover:scale-[1.03] active:scale-95 transition-all hidden select-none"
+    title="Buka Rekomendasi Tagihan"
+  >
+    <div class="relative w-7 h-7 rounded-lg flex items-center justify-center shrink-0" style="background: var(--brand-gradient);">
+      <i data-lucide="bell" class="w-3.5 h-3.5 text-white"></i>
+      <span class="absolute -top-1 -right-1 w-2.5 h-2.5 bg-[#FF7A18] rounded-full animate-ping"></span>
+      <span class="absolute -top-1 -right-1 w-2.5 h-2.5 bg-[#FF7A18] rounded-full"></span>
+    </div>
+    <div class="text-left pr-1">
+      <div id="unpaid-floating-title" class="text-xs font-bold text-white leading-tight">Tagihan Tertunda</div>
+      <div id="unpaid-floating-subtitle" class="text-[11px] text-slate-300 leading-tight font-mono-num">0 Tagihan</div>
+    </div>
+    <i data-lucide="chevron-up" class="w-4 h-4 text-slate-400"></i>
+  </button>
+
+</section>

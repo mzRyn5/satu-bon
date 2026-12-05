@@ -1,0 +1,116 @@
+<!-- Modal: Panduan Alur Satu Bon (Solar Ember on Carbon) -->
+<div id="modal-guide" class="fixed inset-0 z-50 modal-backdrop flex items-center justify-center p-3 sm:p-4 hidden transition-opacity duration-200">
+  <div class="relative w-full max-w-2xl bg-canvas rounded-2xl shadow-2xl overflow-hidden border border-divider flex flex-col max-h-[90vh]">
+
+    <!-- Modal Header -->
+    <div class="flex items-center justify-between px-4 sm:px-6 py-3.5 border-b border-divider bg-surface shrink-0">
+      <div class="flex items-center gap-2.5">
+        <div class="w-8 h-8 rounded-lg bg-papaya-light border border-papaya flex items-center justify-center shrink-0">
+          <i data-lucide="sparkles" class="w-4 h-4 text-papaya"></i>
+        </div>
+        <div>
+          <h3 class="text-sm font-bold text-ink">Panduan Alur Satu Bon</h3>
+          <p class="text-[11px] text-muted">3 langkah praktis catat struk, alokasi menu, dan pelunasan</p>
+        </div>
+      </div>
+      <button
+        type="button"
+        onclick="UI.closeGuideModal()"
+        class="p-1.5 rounded-lg hover:bg-canvas text-muted hover:text-ink transition-all-fast cursor-pointer"
+        title="Tutup Panduan"
+        aria-label="Tutup Panduan"
+      >
+        <i data-lucide="x" class="w-5 h-5"></i>
+      </button>
+    </div>
+
+    <!-- Modal Body: Swiper Slider -->
+    <div class="p-4 sm:p-6 overflow-y-auto flex-1 bg-app-canvas">
+      <div class="swiper guide-swiper w-full min-h-[250px] rounded-xl overflow-hidden">
+        <div class="swiper-wrapper">
+
+          <!-- Slide 1: Rekening -->
+          <div class="swiper-slide p-5 sm:p-6 pb-10 bg-canvas rounded-xl border border-divider flex flex-col justify-between min-h-[220px]">
+            <div>
+              <div class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-bold bg-papaya-light text-papaya border border-papaya mb-3">
+                <i data-lucide="credit-card" class="w-3.5 h-3.5"></i>
+                <span>Langkah 1 &middot; Tambah Rekening</span>
+              </div>
+              <h4 class="text-base sm:text-lg font-extrabold text-ink leading-snug mb-2">Simpan Rekening Bank atau E-Wallet</h4>
+              <p class="text-xs sm:text-sm text-muted leading-relaxed mb-4">
+                Daftarkan rekening BCA, Mandiri, BRI, atau e-wallet (GoPay, OVO, Dana) di menu Akun. Rekening berstatus Publik otomatis tampil pada rincian tagihan teman agar mudah disalin.
+              </p>
+            </div>
+            <div class="p-3 rounded-xl bg-surface border border-divider flex items-center justify-between text-xs font-semibold text-ink">
+              <div class="flex items-center gap-2">
+                <i data-lucide="shield-check" class="w-4 h-4 text-emerald-500"></i>
+                <span>Otomatis Tampil di Instruksi Bayar</span>
+              </div>
+              <button type="button" onclick="UI.closeGuideModal(); UI.openBankModal();" class="text-papaya hover:underline font-bold cursor-pointer">Atur sekarang</button>
+            </div>
+          </div>
+
+          <!-- Slide 2: Catat Bon & OCR -->
+          <div class="swiper-slide p-5 sm:p-6 pb-10 bg-canvas rounded-xl border border-divider flex flex-col justify-between min-h-[220px]">
+            <div>
+              <div class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-bold bg-papaya-light text-papaya border border-papaya mb-3">
+                <i data-lucide="scan-line" class="w-3.5 h-3.5"></i>
+                <span>Langkah 2 &middot; Catat Bon & Alokasi</span>
+              </div>
+              <h4 class="text-base sm:text-lg font-extrabold text-ink leading-snug mb-2">Pindai Struk AI atau Input Manual</h4>
+              <p class="text-xs sm:text-sm text-muted leading-relaxed mb-4">
+                Foto struk restoran dengan Gemini AI atau input menu secara manual. Pilih peserta, atur menu sharing, dan biarkan sistem membagi pajak serta service charge secara proporsional.
+              </p>
+            </div>
+            <div class="p-3 rounded-xl bg-surface border border-divider flex items-center justify-between text-xs font-semibold text-ink">
+              <div class="flex items-center gap-2">
+                <i data-lucide="cpu" class="w-4 h-4 text-papaya"></i>
+                <span>Kalkulasi Proporsional 100% Klop</span>
+              </div>
+              <button type="button" onclick="UI.closeGuideModal(); UI.navigate('split');" class="text-papaya hover:underline font-bold cursor-pointer">Catat bon</button>
+            </div>
+          </div>
+
+          <!-- Slide 3: Verifikasi & Lunas -->
+          <div class="swiper-slide p-5 sm:p-6 pb-10 bg-canvas rounded-xl border border-divider flex flex-col justify-between min-h-[220px]">
+            <div>
+              <div class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full text-[11px] font-bold bg-emerald-50 text-emerald-700 border border-emerald-200 mb-3">
+                <i data-lucide="check-check" class="w-3.5 h-3.5"></i>
+                <span>Langkah 3 &middot; Verifikasi & Lunas</span>
+              </div>
+              <h4 class="text-base sm:text-lg font-extrabold text-ink leading-snug mb-2">Verifikasi Bukti Transfer & Selesai</h4>
+              <p class="text-xs sm:text-sm text-muted leading-relaxed mb-4">
+                Saat teman mentransfer dan mengunggah bukti pembayaran, periksa buktinya langsung di panel rincian struk lalu tandai lunas dengan 1 klik agar saldo langsung seimbang.
+              </p>
+            </div>
+            <div class="p-3 rounded-xl bg-emerald-50 border border-emerald-200 flex items-center justify-between text-xs font-semibold text-emerald-800">
+              <div class="flex items-center gap-2">
+                <i data-lucide="check-circle-2" class="w-4 h-4 text-emerald-600"></i>
+                <span>1-Klik Tandai Lunas & Unduh Bukti</span>
+              </div>
+              <span class="text-[11px] font-mono-num">Audit Ready</span>
+            </div>
+          </div>
+
+        </div>
+
+        <div class="swiper-pagination !bottom-1.5"></div>
+        <div class="swiper-button-prev !hidden md:!flex !left-1.5"></div>
+        <div class="swiper-button-next !hidden md:!flex !right-1.5"></div>
+      </div>
+    </div>
+
+    <!-- Modal Footer -->
+    <div class="px-4 sm:px-6 py-3 border-t border-divider bg-surface flex items-center justify-between shrink-0">
+      <span class="text-xs text-muted">Tekan <span class="kbd-hint">Esc</span> untuk menutup</span>
+      <button
+        type="button"
+        onclick="UI.closeGuideModal()"
+        class="px-4 py-2 rounded-xl btn-primary-ember text-xs font-bold cursor-pointer"
+      >
+        Mengerti, Tutup
+      </button>
+    </div>
+
+  </div>
+</div>

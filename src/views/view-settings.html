@@ -1,0 +1,192 @@
+<!-- View: Pengaturan, Tema & Profil — Solar Ember on Carbon (Light & Dark Mode) -->
+<section id="view-settings" class="w-full py-4 sm:py-6 px-3 sm:px-4 pb-24 sm:pb-8 hidden space-y-5">
+  <div>
+    <h2 class="text-xl sm:text-2xl font-extrabold text-ink leading-tight flex items-center gap-2">
+      <i data-lucide="sliders-horizontal" class="w-5 h-5 text-papaya"></i>
+      <span>Pengaturan & Profil</span>
+    </h2>
+    <p class="text-xs sm:text-sm text-muted mt-0.5">Kelola identitas akun, tema tampilan, rekening bank, dan instalasi PWA.</p>
+  </div>
+
+  <div class="grid grid-cols-1 lg:grid-cols-12 gap-5 items-start">
+
+    <!-- Kolom Kiri (5 Kolom): Profil, Tampilan Tema, Admin & Logout -->
+    <div class="lg:col-span-5 space-y-5">
+      <!-- Card 1: Profil Akun -->
+      <div class="sb-card p-5">
+        <div class="flex items-center gap-2 mb-4 pb-2.5 border-b border-divider">
+          <i data-lucide="user" class="w-4 h-4 text-papaya"></i>
+          <h3 class="text-xs font-bold text-ink uppercase tracking-wide">Profil Saya</h3>
+        </div>
+        <div class="flex items-center gap-4">
+          <div id="settings-avatar" class="w-14 h-14 rounded-2xl text-white font-extrabold text-xl flex items-center justify-center shrink-0" style="background: var(--brand-gradient);">
+            U
+          </div>
+          <div class="min-w-0">
+            <div id="settings-name" class="text-base sm:text-lg font-extrabold text-ink truncate">Nama Pengguna</div>
+            <div id="settings-email" class="text-xs text-muted truncate">email@satubon.local</div>
+            <span id="settings-role-badge" class="inline-block mt-1.5 px-2.5 py-0.5 rounded-md text-[10px] font-bold bg-surface text-muted border border-divider">
+              Pengguna
+            </span>
+          </div>
+        </div>
+      </div>
+
+      <!-- Card 2: Tampilan (Light / Dark / Sistem) -->
+      <div class="sb-card p-5 space-y-3.5">
+        <div class="flex items-center justify-between pb-2.5 border-b border-divider">
+          <div class="flex items-center gap-2">
+            <i data-lucide="sun-moon" class="w-4 h-4 text-papaya"></i>
+            <h3 class="text-xs font-bold text-ink uppercase tracking-wide">Tema Tampilan</h3>
+          </div>
+          <span class="text-[11px] font-mono-num text-muted">Solar Ember</span>
+        </div>
+        <p class="text-xs text-muted">Pilih mode terang, gelap, atau otomatis mengikuti pengaturan perangkat Anda.</p>
+        <div class="p-1 rounded-xl bg-surface border border-divider flex items-center gap-1" role="radiogroup" aria-label="Pilih Tema Tampilan">
+          <button id="settings-theme-system" type="button" onclick="UI.setTheme('system')" class="flex-1 py-2 px-3 rounded-lg text-xs font-bold text-ink bg-canvas border border-divider transition-all-fast flex items-center justify-center gap-1.5 cursor-pointer">
+            <i data-lucide="monitor" class="w-3.5 h-3.5 text-papaya"></i>
+            <span>Sistem</span>
+          </button>
+          <button id="settings-theme-light" type="button" onclick="UI.setTheme('light')" class="flex-1 py-2 px-3 rounded-lg text-xs font-semibold text-muted hover:text-ink border border-transparent transition-all-fast flex items-center justify-center gap-1.5 cursor-pointer">
+            <i data-lucide="sun" class="w-3.5 h-3.5"></i>
+            <span>Terang</span>
+          </button>
+          <button id="settings-theme-dark" type="button" onclick="UI.setTheme('dark')" class="flex-1 py-2 px-3 rounded-lg text-xs font-semibold text-muted hover:text-ink border border-transparent transition-all-fast flex items-center justify-center gap-1.5 cursor-pointer">
+            <i data-lucide="moon" class="w-3.5 h-3.5"></i>
+            <span>Gelap</span>
+          </button>
+        </div>
+      </div>
+
+      <!-- Card 3: Akses Super Admin -->
+      <div id="settings-admin-card" class="sb-card p-5 hidden">
+        <div class="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3">
+          <div class="flex items-center gap-2.5">
+            <div class="w-9 h-9 rounded-xl bg-papaya-light border border-papaya flex items-center justify-center shrink-0">
+              <i data-lucide="shield-check" class="w-4 h-4 text-papaya"></i>
+            </div>
+            <div>
+              <h3 class="text-xs font-bold text-ink uppercase tracking-wide">Panel Super Admin</h3>
+              <p class="text-[11px] text-muted">Kelola pengguna, tabel data, dan audit log</p>
+            </div>
+          </div>
+          <button type="button" onclick="UI.navigate('admin')" class="w-full sm:w-auto px-4 py-2 text-xs font-bold rounded-xl btn-primary-ember inline-flex items-center justify-center gap-1.5 cursor-pointer touch-target">
+            <span>Buka Admin</span>
+            <i data-lucide="arrow-right" class="w-3.5 h-3.5 text-white"></i>
+          </button>
+        </div>
+      </div>
+
+      <!-- Card 4: Logout -->
+      <div class="sb-card p-5 flex items-center justify-between gap-3">
+        <div class="flex items-center gap-3">
+          <div class="w-9 h-9 rounded-xl bg-rose-50 border border-rose-200 text-rose-600 flex items-center justify-center shrink-0">
+            <i data-lucide="log-out" class="w-4 h-4"></i>
+          </div>
+          <div>
+            <h4 class="text-sm font-bold text-ink">Keluar dari Akun</h4>
+            <p class="text-[11px] text-muted">Mengakhiri sesi login di perangkat ini</p>
+          </div>
+        </div>
+        <button type="button" onclick="UI.logout()" class="px-4 py-2 text-xs font-bold rounded-xl border border-rose-300 text-rose-600 hover:bg-rose-50 transition-all-fast cursor-pointer touch-target">
+          Logout
+        </button>
+      </div>
+    </div>
+
+    <!-- Kolom Kanan (7 Kolom): Rekening Bank & PWA -->
+    <div class="lg:col-span-7 space-y-5">
+      <!-- Card: Kelola Rekening Bank -->
+      <div id="settings-bank-card" class="sb-card p-5">
+        <div class="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 mb-4 pb-3 border-b border-divider">
+          <div class="flex items-center gap-2.5">
+            <div class="w-8 h-8 rounded-lg bg-papaya-light border border-papaya flex items-center justify-center shrink-0">
+              <i data-lucide="credit-card" class="w-4 h-4 text-papaya"></i>
+            </div>
+            <div>
+              <h3 class="text-xs font-bold text-ink uppercase tracking-wide">Rekening Bank & E-Wallet</h3>
+              <p class="text-xs text-muted mt-0.5">Rekening berstatus Publik otomatis tampil saat teman ingin melunasi tagihan.</p>
+            </div>
+          </div>
+          <button id="settings-add-bank-button" type="button" onclick="UI.openBankModal()" class="w-full sm:w-auto px-3.5 py-2 text-xs font-bold rounded-xl btn-primary-ember inline-flex items-center justify-center gap-1.5 hidden cursor-pointer touch-target shrink-0">
+            <i data-lucide="plus" class="w-3.5 h-3.5 text-white"></i>
+            <span>Tambah Rekening</span>
+          </button>
+        </div>
+
+        <div id="settings-banks-list" class="space-y-2.5">
+          <!-- Diisi dinamis -->
+        </div>
+      </div>
+
+      <!-- Card: Pasang Aplikasi PWA -->
+      <div class="sb-card p-5 space-y-4">
+        <div class="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 pb-3 border-b border-divider">
+          <div class="flex items-center gap-2.5">
+            <div class="w-9 h-9 rounded-xl flex items-center justify-center shrink-0" style="background: var(--brand-gradient);">
+              <svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+                <path d="M5 3v18l2.2-1.1L9.5 21 12 19.9 14.5 21l2.3-1.1L19 21V3l-2.2 1.1L14.5 3 12 4.1 9.5 3 7.2 4.1Z" fill="#FFFFFF"/>
+                <line x1="8.5" y1="9.5" x2="15.5" y2="9.5" stroke="#0F141E" stroke-width="1.8" stroke-linecap="round"/>
+                <line x1="8.5" y1="13.5" x2="13.5" y2="13.5" stroke="#F24E1E" stroke-width="1.8" stroke-linecap="round"/>
+              </svg>
+            </div>
+            <div>
+              <h3 class="text-xs font-bold text-ink uppercase tracking-wide">Aplikasi di Layar Utama</h3>
+              <p class="text-[11px] text-muted">Akses instan fullscreen seperti aplikasi native</p>
+            </div>
+          </div>
+          <span id="pwa-status-badge" class="px-2.5 py-0.5 rounded-md text-[11px] font-semibold bg-surface text-muted border border-divider">
+            Memeriksa Status...
+          </span>
+        </div>
+
+        <div class="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3">
+          <div class="text-xs text-muted space-y-1.5">
+            <div class="flex items-center gap-2 font-medium text-ink">
+              <i data-lucide="check-circle-2" class="w-3.5 h-3.5 text-emerald-500 shrink-0"></i>
+              <span>Buka fullscreen cepat tanpa bilah alamat browser</span>
+            </div>
+            <div class="flex items-center gap-2 font-medium text-ink">
+              <i data-lucide="check-circle-2" class="w-3.5 h-3.5 text-emerald-500 shrink-0"></i>
+              <span>Ikon Satu Bon langsung di homescreen perangkat</span>
+            </div>
+          </div>
+
+          <div class="flex items-center gap-2 w-full sm:w-auto">
+            <button
+              type="button"
+              onclick="UI.openPWAGuideModal()"
+              class="flex-1 sm:flex-initial px-3.5 py-2 text-xs font-bold rounded-xl btn-secondary-carbon inline-flex items-center justify-center gap-1.5 cursor-pointer touch-target"
+            >
+              <i data-lucide="help-circle" class="w-3.5 h-3.5 text-papaya"></i>
+              <span>Panduan</span>
+            </button>
+            <button
+              id="btn-pwa-install"
+              type="button"
+              onclick="UI.promptInstallPWA()"
+              class="flex-1 sm:flex-initial px-4 py-2 text-xs font-bold rounded-xl btn-primary-ember inline-flex items-center justify-center gap-1.5 shrink-0 cursor-pointer touch-target"
+            >
+              <i data-lucide="download" class="w-3.5 h-3.5 text-white"></i>
+              <span>Pasang</span>
+            </button>
+          </div>
+        </div>
+
+        <!-- Panduan iOS Safari -->
+        <div id="pwa-instructions-ios" class="hidden p-3.5 rounded-xl bg-papaya-light border border-papaya text-xs text-ink space-y-1.5">
+          <div class="font-bold flex items-center gap-1.5">
+            <i data-lucide="info" class="w-4 h-4 text-papaya"></i>
+            <span>Cara Pasang di iPhone (Safari):</span>
+          </div>
+          <ol class="list-decimal list-inside text-[11px] text-muted space-y-0.5 pl-1">
+            <li>Ketuk tombol <strong>Bagikan (Share)</strong> di bilah bawah Safari.</li>
+            <li>Pilih <strong>"Tambah ke Layar Utama" (Add to Home Screen)</strong>.</li>
+            <li>Ketuk <strong>"Tambah"</strong> di pojok kanan atas.</li>
+          </ol>
+        </div>
+      </div>
+    </div>
+
+  </div>
+</section>

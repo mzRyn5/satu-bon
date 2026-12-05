@@ -1,0 +1,324 @@
+<!DOCTYPE html>
+<html lang="id" data-theme="light">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+  <title>Satu Bon — Split Bon DP3</title>
+
+  <!-- PWA & Mobile Web App Meta Tags -->
+  <meta id="pwa-meta-theme" name="theme-color" content="#F7F8FA">
+  <meta name="application-name" content="Satu Bon">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <meta name="apple-mobile-web-app-title" content="Satu Bon">
+  <meta name="mobile-web-app-capable" content="yes">
+
+  <!-- Icons -->
+  <link rel="icon" type="image/png" href="favicon.png">
+  <link rel="apple-touch-icon" href="icons/icon-192.png">
+  <link rel="manifest" href="manifest.json">
+
+  <script>
+    (function() {
+      try {
+        var prefersDark = window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches;
+        var saved = localStorage.getItem('sb_pwa_theme');
+        var theme = (saved === 'dark' || saved === 'light') ? saved : (prefersDark ? 'dark' : 'light');
+        document.documentElement.dataset.theme = theme;
+        var meta = document.getElementById('pwa-meta-theme');
+        if (meta) meta.setAttribute('content', theme === 'dark' ? '#0B0D11' : '#F7F8FA');
+      } catch (e) {}
+    })();
+  </script>
+
+  <style>
+    :root {
+      --pwa-bg: #F7F8FA;
+      --pwa-surface: #FFFFFF;
+      --pwa-border: #E2E5EC;
+      --pwa-ink: #0F141E;
+      --pwa-muted: #556075;
+      --pwa-gradient: linear-gradient(135deg, #FF7A18 0%, #F24E1E 100%);
+    }
+
+    html[data-theme="dark"] {
+      --pwa-bg: #0B0D11;
+      --pwa-surface: #13161D;
+      --pwa-border: #242A36;
+      --pwa-ink: #F4F6FA;
+      --pwa-muted: #8E98AB;
+    }
+
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    html, body {
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      background-color: var(--pwa-bg);
+      font-family: 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+    }
+
+    /* Iframe Fullscreen Edge-to-Edge Anti Auto-Zoom */
+    #app-frame {
+      position: fixed;
+      top: 0;
+      left: 0;
+      width: 100%;
+      min-width: 100%;
+      max-width: 100%;
+      height: 100%;
+      height: 100dvh;
+      border: 0;
+      z-index: 10;
+      background-color: var(--pwa-bg);
+      -webkit-overflow-scrolling: touch;
+    }
+
+    /* Splash Screen — Solar Ember on Carbon */
+    #splash-screen {
+      position: fixed;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      height: 100dvh;
+      background-color: var(--pwa-bg);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      z-index: 20;
+      transition: opacity 0.35s ease, visibility 0.35s ease;
+    }
+
+    #splash-screen.hidden-splash {
+      opacity: 0;
+      visibility: hidden;
+      pointer-events: none;
+    }
+
+    .splash-logo-wrap {
+      width: 76px;
+      height: 76px;
+      border-radius: 20px;
+      background: var(--pwa-gradient);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      box-shadow: 0 12px 32px rgba(242, 78, 30, 0.28);
+    }
+
+    .splash-title {
+      font-size: 20px;
+      font-weight: 800;
+      color: var(--pwa-ink);
+      margin-top: 16px;
+      letter-spacing: -0.02em;
+    }
+
+    .splash-subtitle {
+      font-size: 12px;
+      font-weight: 500;
+      color: var(--pwa-muted);
+      margin-top: 4px;
+    }
+
+    .spinner {
+      margin-top: 22px;
+      width: 28px;
+      height: 28px;
+      border: 3px solid var(--pwa-border);
+      border-top-color: #FF7A18;
+      border-radius: 50%;
+      animation: spin 0.75s linear infinite;
+    }
+
+    @keyframes spin {
+      to { transform: rotate(360deg); }
+    }
+
+    /* Install Prompt Floating Banner */
+    #install-banner {
+      position: fixed;
+      bottom: max(20px, env(safe-area-inset-bottom));
+      left: 50%;
+      transform: translateX(-50%) translateY(140%);
+      width: calc(100% - 32px);
+      max-width: 420px;
+      background: var(--pwa-surface);
+      border: 1px solid var(--pwa-border);
+      border-radius: 14px;
+      padding: 12px 16px;
+      box-shadow: 0 12px 32px rgba(0, 0, 0, 0.18);
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      gap: 12px;
+      z-index: 30;
+      transition: transform 0.28s cubic-bezier(0.16, 1, 0.3, 1);
+    }
+
+    #install-banner.show-banner {
+      transform: translateX(-50%) translateY(0);
+    }
+
+    .install-info {
+      display: flex;
+      align-items: center;
+      gap: 10px;
+    }
+
+    .install-icon {
+      width: 38px;
+      height: 38px;
+      border-radius: 10px;
+      object-fit: cover;
+    }
+
+    .install-text h4 {
+      font-size: 13px;
+      font-weight: 700;
+      color: var(--pwa-ink);
+    }
+
+    .install-text p {
+      font-size: 11px;
+      color: var(--pwa-muted);
+    }
+
+    .install-actions {
+      display: flex;
+      align-items: center;
+      gap: 8px;
+    }
+
+    .btn-install {
+      background: var(--pwa-gradient);
+      color: #FFFFFF;
+      border: 0;
+      border-radius: 10px;
+      padding: 8px 14px;
+      font-size: 12px;
+      font-weight: 700;
+      cursor: pointer;
+      white-space: nowrap;
+    }
+
+    .btn-close {
+      background: transparent;
+      border: 0;
+      color: var(--pwa-muted);
+      font-size: 18px;
+      cursor: pointer;
+      padding: 4px;
+      line-height: 1;
+    }
+  </style>
+</head>
+<body>
+
+  <!-- Loading Splash Screen -->
+  <div id="splash-screen">
+    <div class="splash-logo-wrap">
+      <svg width="40" height="40" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+        <path d="M5 3v18l2.2-1.1L9.5 21 12 19.9 14.5 21l2.3-1.1L19 21V3l-2.2 1.1L14.5 3 12 4.1 9.5 3 7.2 4.1Z" fill="#FFFFFF"/>
+        <line x1="8.5" y1="9.5" x2="15.5" y2="9.5" stroke="#0F141E" stroke-width="1.8" stroke-linecap="round"/>
+        <line x1="8.5" y1="13.5" x2="13.5" y2="13.5" stroke="#F24E1E" stroke-width="1.8" stroke-linecap="round"/>
+      </svg>
+    </div>
+    <h1 class="splash-title">Satu Bon</h1>
+    <p class="splash-subtitle">Semua bon, beres bareng.</p>
+    <div class="spinner"></div>
+  </div>
+
+  <!-- Fullscreen Edge-to-Edge Application Iframe (Google Apps Script Backend) -->
+  <iframe
+    id="app-frame"
+    src="https://script.google.com/macros/s/AKfycbya7WbI8x_yDD3vNJEIbBqF_IdJa5c3BSZUpbLcHAf8-hVl0ih-BsGCa75XQtLiRASy/exec"
+    title="Satu Bon Application"
+    allow="geolocation; camera; clipboard-read; clipboard-write;"
+  ></iframe>
+
+  <!-- Install PWA Floating Banner -->
+  <div id="install-banner">
+    <div class="install-info">
+      <img src="icons/icon-192.png" alt="Satu Bon Logo" class="install-icon">
+      <div class="install-text">
+        <h4>Pasang Satu Bon</h4>
+        <p>Akses cepat fullscreen di layar utama</p>
+      </div>
+    </div>
+    <div class="install-actions">
+      <button id="btn-do-install" class="btn-install">Pasang</button>
+      <button id="btn-close-banner" class="btn-close" aria-label="Tutup">&times;</button>
+    </div>
+  </div>
+
+  <script>
+    const appFrame = document.getElementById('app-frame');
+    const splash = document.getElementById('splash-screen');
+
+    function hideSplash() {
+      if (splash) splash.classList.add('hidden-splash');
+    }
+
+    if (appFrame) {
+      appFrame.addEventListener('load', () => setTimeout(hideSplash, 260));
+      setTimeout(hideSplash, 6000);
+    }
+
+    // Sinkronisasi tema Light/Dark dari iframe Satu Bon
+    window.addEventListener('message', (event) => {
+      if (!event || !event.data || event.data.type !== 'SATUBON_THEME') return;
+      const theme = event.data.theme === 'dark' ? 'dark' : 'light';
+      document.documentElement.dataset.theme = theme;
+      try { localStorage.setItem('sb_pwa_theme', theme); } catch (e) {}
+      const meta = document.getElementById('pwa-meta-theme');
+      if (meta) meta.setAttribute('content', theme === 'dark' ? '#0B0D11' : '#F7F8FA');
+    });
+
+    if ('serviceWorker' in navigator) {
+      window.addEventListener('load', () => {
+        navigator.serviceWorker.register('./sw.js')
+          .then((reg) => console.log('PWA Service Worker terdaftar:', reg.scope))
+          .catch((err) => console.warn('PWA SW gagal:', err));
+      });
+    }
+
+    let deferredPrompt = null;
+    const banner = document.getElementById('install-banner');
+    const btnInstall = document.getElementById('btn-do-install');
+    const btnClose = document.getElementById('btn-close-banner');
+
+    window.addEventListener('beforeinstallprompt', (e) => {
+      e.preventDefault();
+      deferredPrompt = e;
+      if (banner) setTimeout(() => banner.classList.add('show-banner'), 1500);
+    });
+
+    if (btnInstall) {
+      btnInstall.addEventListener('click', async () => {
+        if (deferredPrompt) {
+          banner.classList.remove('show-banner');
+          deferredPrompt.prompt();
+          await deferredPrompt.userChoice;
+          deferredPrompt = null;
+        }
+      });
+    }
+
+    if (btnClose) {
+      btnClose.addEventListener('click', () => banner.classList.remove('show-banner'));
+    }
+
+    window.addEventListener('appinstalled', () => {
+      if (banner) banner.classList.remove('show-banner');
+      deferredPrompt = null;
+    });
+  </script>
+</body>
+</html>

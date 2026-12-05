@@ -1,0 +1,702 @@
+<style>
+  /* ==========================================================================
+   * Satu Bon — "Solar Ember on Carbon" Design System (Light & Dark Mode)
+   * Neo-Minimalist Fintech Tokens, Typography, Motion & Responsive Restraints
+   * ========================================================================== */
+
+  :root {
+    color-scheme: light;
+
+    /* Solar Ember Primary Orange Gradient & Accents */
+    --brand-start: #FF7A18;
+    --brand-end: #F24E1E;
+    --brand-gradient: linear-gradient(135deg, #FF7A18 0%, #F24E1E 100%);
+    --brand-gradient-hover: linear-gradient(135deg, #FF8B2E 0%, #FB5E2C 100%);
+    --brand-solid: #F25C19;
+    --brand-solid-hover: #DA4A0D;
+    --brand-tint: #FFF3EC;
+    --brand-tint-subtle: #FFF8F4;
+    --brand-border: #FFD5BC;
+    --brand-ring: rgba(242, 92, 25, 0.24);
+
+    /* Cool Carbon Light Neutrals */
+    --bg-canvas: #F7F8FA;
+    --bg-surface: #FFFFFF;
+    --bg-subtle: #EFF1F5;
+    --bg-hover: #E7EAF0;
+    --border-hairline: #E2E5EC;
+    --border-strong: #CBD2DE;
+
+    --ink-primary: #0F141E;
+    --ink-secondary: #333C4D;
+    --ink-muted: #556075;
+
+    /* Committed Carbon Hero Surface */
+    --hero-bg: #0F141E;
+    --hero-border: #1E2533;
+    --hero-ink: #F8FAFC;
+    --hero-muted: #94A3B8;
+
+    /* Semantic Financial States */
+    --state-success: #059669;
+    --state-success-bg: #ECFDF5;
+    --state-success-border: #A7F3D0;
+    --state-error: #E11D48;
+    --state-error-bg: #FFF1F2;
+    --state-error-border: #FECDD3;
+    --state-warning: #D97706;
+    --state-warning-bg: #FFFBEB;
+    --state-warning-border: #FDE68A;
+
+    /* Legacy Utility Token Mapping (Auto-adapts all views & dynamic JS) */
+    --color-canvas: var(--bg-surface);
+    --color-surface: var(--bg-subtle);
+    --color-surface-hover: var(--bg-hover);
+    --color-coffee: var(--ink-primary);
+    --color-coffee-hover: #1E2533;
+    --color-papaya: var(--brand-solid);
+    --color-papaya-hover: var(--brand-solid-hover);
+    --color-papaya-light: var(--brand-tint);
+    --color-papaya-subtle: var(--brand-tint-subtle);
+    --color-ink: var(--ink-primary);
+    --color-muted: var(--ink-muted);
+    --color-divider: var(--border-hairline);
+    --color-success: var(--state-success);
+    --color-success-light: var(--state-success-bg);
+    --color-error: var(--state-error);
+    --color-error-light: var(--state-error-bg);
+    --color-warning: var(--state-warning);
+    --color-warning-light: var(--state-warning-bg);
+
+    /* Motion & Z-Index Scale */
+    --ease-out-expo: cubic-bezier(0.16, 1, 0.3, 1);
+    --duration-fast: 160ms;
+    --duration-base: 220ms;
+    --z-sticky: 30;
+    --z-backdrop: 40;
+    --z-modal: 50;
+    --z-toast: 60;
+  }
+
+  html[data-theme="dark"] {
+    color-scheme: dark;
+
+    /* Solar Ember Dark-Tuned Gradient & Accents */
+    --brand-start: #FF8A2B;
+    --brand-end: #F45525;
+    --brand-gradient: linear-gradient(135deg, #FF8A2B 0%, #F45525 100%);
+    --brand-gradient-hover: linear-gradient(135deg, #FF9B45 0%, #FF683B 100%);
+    --brand-solid: #FF7A18;
+    --brand-solid-hover: #FF9442;
+    --brand-tint: rgba(255, 122, 24, 0.14);
+    --brand-tint-subtle: rgba(255, 122, 24, 0.08);
+    --brand-border: rgba(255, 122, 24, 0.34);
+    --brand-ring: rgba(255, 122, 24, 0.32);
+
+    /* Cool Carbon Dark Neutrals */
+    --bg-canvas: #0B0D11;
+    --bg-surface: #13161D;
+    --bg-subtle: #1A1F29;
+    --bg-hover: #232936;
+    --border-hairline: #242A36;
+    --border-strong: #343C4D;
+
+    --ink-primary: #F4F6FA;
+    --ink-secondary: #C6CDD9;
+    --ink-muted: #8E98AB;
+
+    /* Elevated Carbon Hero Surface (Dark) */
+    --hero-bg: #161B24;
+    --hero-border: #283040;
+    --hero-ink: #F8FAFC;
+    --hero-muted: #9AA5B8;
+
+    /* Semantic Financial States (Dark) */
+    --state-success: #34D399;
+    --state-success-bg: rgba(16, 185, 129, 0.14);
+    --state-success-border: rgba(52, 211, 153, 0.28);
+    --state-error: #FB7185;
+    --state-error-bg: rgba(244, 63, 94, 0.14);
+    --state-error-border: rgba(251, 113, 133, 0.28);
+    --state-warning: #FBBF24;
+    --state-warning-bg: rgba(245, 158, 11, 0.14);
+    --state-warning-border: rgba(251, 191, 36, 0.28);
+
+    --color-coffee-hover: #E2E8F0;
+  }
+
+  /* ==========================================================================
+   * Base Reset, Viewport Restraints & Touch Ergonomics
+   * ========================================================================== */
+
+  *, *::before, *::after {
+    box-sizing: border-box;
+  }
+
+  .hidden {
+    display: none !important;
+  }
+
+  html, body {
+    max-width: 100vw;
+    overflow-x: hidden !important;
+    position: relative;
+    -webkit-text-size-adjust: 100%;
+    text-size-adjust: 100%;
+    touch-action: pan-x pan-y;
+  }
+
+  #app-topbar,
+  #mobile-bottom-nav,
+  main,
+  section {
+    overflow-x: clip;
+  }
+
+  img, svg, canvas {
+    max-width: 100%;
+    height: auto;
+  }
+
+  select {
+    text-overflow: ellipsis;
+    max-width: 100%;
+  }
+
+  input[type="text"],
+  input[type="number"],
+  input[type="email"],
+  input[type="password"],
+  input[type="date"],
+  textarea {
+    max-width: 100%;
+  }
+
+  button,
+  a,
+  select,
+  input,
+  label,
+  [onclick],
+  [role="button"] {
+    touch-action: manipulation !important;
+  }
+
+  .touch-scroll-x {
+    overflow-x: auto;
+    -webkit-overflow-scrolling: touch;
+    max-width: 100%;
+  }
+
+  body {
+    font-family: 'Plus Jakarta Sans', -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif;
+    background-color: var(--bg-canvas);
+    color: var(--ink-primary);
+    margin: 0;
+    padding: 0;
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+    transition: background-color var(--duration-base) var(--ease-out-expo), color var(--duration-base) var(--ease-out-expo);
+  }
+
+  h1, h2, h3, h4 {
+    letter-spacing: -0.02em;
+    text-wrap: balance;
+  }
+
+  p {
+    text-wrap: pretty;
+  }
+
+  /* Focus Ring Presisi */
+  input:focus-visible,
+  select:focus-visible,
+  textarea:focus-visible,
+  button:focus-visible {
+    outline: 2px solid var(--brand-solid);
+    outline-offset: 1px;
+  }
+
+  input::placeholder,
+  textarea::placeholder {
+    color: var(--ink-muted);
+    opacity: 0.78;
+  }
+
+  /* Lucide Icons Standard */
+  [data-lucide] {
+    display: inline-block;
+    vertical-align: middle;
+    stroke-width: 1.9px;
+  }
+
+  /* Financial Monospace Numbers */
+  .tabular-nums {
+    font-variant-numeric: tabular-nums;
+  }
+
+  .font-mono-num {
+    font-family: 'JetBrains Mono', ui-monospace, SFMono-Regular, Menlo, monospace;
+    font-variant-numeric: tabular-nums;
+    letter-spacing: -0.02em;
+  }
+
+  /* ==========================================================================
+   * Solar Ember on Carbon Semantic Components
+   * ========================================================================== */
+
+  .bg-app-canvas {
+    background-color: var(--bg-canvas);
+  }
+
+  .bg-canvas {
+    background-color: var(--bg-surface);
+  }
+
+  .bg-surface {
+    background-color: var(--bg-subtle);
+  }
+
+  .bg-coffee {
+    background: var(--brand-gradient);
+    color: #FFFFFF !important;
+  }
+
+  .bg-coffee:hover,
+  .hover\:bg-coffee-hover:hover {
+    background: var(--brand-gradient-hover);
+  }
+
+  .btn-primary-ember {
+    background: var(--brand-gradient);
+    color: #FFFFFF;
+    border: 1px solid rgba(255, 255, 255, 0.14);
+    box-shadow: 0 2px 8px rgba(242, 78, 30, 0.22);
+    transition: transform var(--duration-fast) var(--ease-out-expo), box-shadow var(--duration-fast) var(--ease-out-expo), filter var(--duration-fast) var(--ease-out-expo);
+  }
+
+  .btn-primary-ember:hover {
+    background: var(--brand-gradient-hover);
+    box-shadow: 0 4px 14px rgba(242, 78, 30, 0.30);
+    transform: translateY(-1px);
+  }
+
+  .btn-primary-ember:active {
+    transform: translateY(0) scale(0.98);
+  }
+
+  .btn-secondary-carbon {
+    background-color: var(--bg-surface);
+    color: var(--ink-primary);
+    border: 1px solid var(--border-hairline);
+    transition: background-color var(--duration-fast) var(--ease-out-expo), border-color var(--duration-fast) var(--ease-out-expo);
+  }
+
+  .btn-secondary-carbon:hover {
+    background-color: var(--bg-subtle);
+    border-color: var(--border-strong);
+  }
+
+  .bg-papaya {
+    background: var(--brand-gradient);
+  }
+
+  .bg-papaya:hover {
+    background: var(--brand-gradient-hover);
+  }
+
+  .bg-papaya-light {
+    background-color: var(--brand-tint);
+  }
+
+  .text-ink {
+    color: var(--ink-primary);
+  }
+
+  .text-coffee {
+    color: var(--ink-primary);
+  }
+
+  .text-papaya {
+    color: var(--brand-solid);
+  }
+
+  .text-muted {
+    color: var(--ink-muted);
+  }
+
+  .text-success {
+    color: var(--state-success);
+  }
+
+  .text-error {
+    color: var(--state-error);
+  }
+
+  .border-divider {
+    border-color: var(--border-hairline);
+  }
+
+  .border-papaya {
+    border-color: var(--brand-border);
+  }
+
+  /* Crisp Hairline Card (No Ghost Drop-Shadow Decoration) */
+  .sb-card {
+    background-color: var(--bg-surface);
+    border: 1px solid var(--border-hairline);
+    border-radius: 12px;
+  }
+
+  /* Committed Carbon Financial Hero Card with Subtle Ember Glow */
+  .sb-hero-card {
+    position: relative;
+    background-color: var(--hero-bg);
+    border: 1px solid var(--hero-border);
+    color: var(--hero-ink);
+    border-radius: 14px;
+    overflow: hidden;
+  }
+
+  .sb-hero-card::before {
+    content: '';
+    position: absolute;
+    top: 0;
+    left: 0;
+    right: 0;
+    height: 2px;
+    background: var(--brand-gradient);
+    z-index: 2;
+  }
+
+  .sb-hero-card::after {
+    content: '';
+    position: absolute;
+    top: -60px;
+    right: -40px;
+    width: 220px;
+    height: 220px;
+    background: radial-gradient(circle, rgba(255, 122, 24, 0.22) 0%, rgba(242, 78, 30, 0.06) 45%, transparent 72%);
+    pointer-events: none;
+    z-index: 0;
+  }
+
+  .sb-hero-card > * {
+    position: relative;
+    z-index: 1;
+  }
+
+  /* Active Expense Row (No 4px Side-Stripe — Crisp Ring + Tinted Surface) */
+  .expense-row-selected {
+    background-color: var(--brand-tint-subtle) !important;
+    box-shadow: inset 0 0 0 1px var(--brand-solid);
+  }
+
+  /* Tactile Digital Receipt Perforated Top Edge */
+  .receipt-edge-top {
+    position: relative;
+  }
+
+  .receipt-edge-top::before {
+    content: '';
+    display: block;
+    height: 3px;
+    width: 100%;
+    border-radius: 9999px;
+    background: var(--brand-gradient);
+    margin-bottom: 0.875rem;
+  }
+
+  /* Safe-Area Mobile Bottom Navigation */
+  .nav-safe-bottom {
+    padding-bottom: max(0.5rem, env(safe-area-inset-bottom));
+  }
+
+  /* 44px Minimum Touch Target */
+  .touch-target {
+    min-height: 44px;
+    min-width: 44px;
+  }
+
+  /* Smooth Transitions */
+  .transition-all-fast {
+    transition: all var(--duration-fast) var(--ease-out-expo);
+  }
+
+  /* Modal Backdrop */
+  .modal-backdrop {
+    background-color: rgba(11, 13, 17, 0.62);
+    backdrop-filter: blur(4px);
+  }
+
+  /* Shimmer Skeleton Loader */
+  .sb-skeleton {
+    position: relative;
+    overflow: hidden;
+    background-color: var(--bg-subtle);
+    border-radius: 8px;
+  }
+
+  .sb-skeleton::after {
+    content: '';
+    position: absolute;
+    inset: 0;
+    transform: translateX(-100%);
+    background: linear-gradient(90deg, transparent 0%, rgba(255, 255, 255, 0.35) 50%, transparent 100%);
+    animation: sbShimmer 1.35s infinite;
+  }
+
+  html[data-theme="dark"] .sb-skeleton::after {
+    background: linear-gradient(90deg, transparent 0%, rgba(255, 255, 255, 0.08) 50%, transparent 100%);
+  }
+
+  @keyframes sbShimmer {
+    100% {
+      transform: translateX(100%);
+    }
+  }
+
+  /* Signature OCR Laser Scan Animation */
+  .ocr-scan-line {
+    position: absolute;
+    left: 0;
+    right: 0;
+    height: 3px;
+    background: var(--brand-gradient);
+    box-shadow: 0 0 16px 3px rgba(255, 122, 24, 0.65);
+    animation: ocrScan 1.8s var(--ease-out-expo) infinite alternate;
+    pointer-events: none;
+  }
+
+  @keyframes ocrScan {
+    0% {
+      top: 8%;
+      opacity: 0.9;
+    }
+    100% {
+      top: 88%;
+      opacity: 1;
+    }
+  }
+
+  /* 6-Box Interactive OTP Styling */
+  .otp-digit-box {
+    width: 100%;
+    height: 48px;
+    text-align: center;
+    font-family: 'JetBrains Mono', ui-monospace, monospace;
+    font-size: 1.125rem;
+    font-weight: 700;
+    border-radius: 10px;
+    border: 1px solid var(--border-hairline);
+    background-color: var(--bg-subtle);
+    color: var(--ink-primary);
+    transition: border-color var(--duration-fast) var(--ease-out-expo), background-color var(--duration-fast) var(--ease-out-expo), box-shadow var(--duration-fast) var(--ease-out-expo);
+  }
+
+  .otp-digit-box:focus {
+    outline: none;
+    border-color: var(--brand-solid);
+    background-color: var(--bg-surface);
+    box-shadow: 0 0 0 3px var(--brand-ring);
+  }
+
+  /* Keyboard Shortcut Keycap Hint */
+  .kbd-hint {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-width: 18px;
+    height: 18px;
+    padding: 0 4px;
+    border-radius: 5px;
+    font-family: 'JetBrains Mono', monospace;
+    font-size: 10px;
+    font-weight: 600;
+    line-height: 1;
+    background-color: var(--bg-subtle);
+    border: 1px solid var(--border-hairline);
+    color: var(--ink-muted);
+  }
+
+  .btn-primary-ember .kbd-hint {
+    background-color: rgba(255, 255, 255, 0.18);
+    border-color: rgba(255, 255, 255, 0.28);
+    color: #FFFFFF;
+  }
+
+  /* ==========================================================================
+   * Comprehensive Dark Mode Adaptation for Dynamic Tailwind Utility Classes
+   * Ensures 0 harsh white cards or low-contrast pills inside JS-rendered templates
+   * ========================================================================== */
+
+  html[data-theme="dark"] .bg-white,
+  html[data-theme="dark"] .bg-white\/95,
+  html[data-theme="dark"] .bg-white\/90 {
+    background-color: var(--bg-surface) !important;
+  }
+
+  html[data-theme="dark"] .hover\:bg-white:hover {
+    background-color: var(--bg-hover) !important;
+  }
+
+  html[data-theme="dark"] .from-surface,
+  html[data-theme="dark"] .via-surface,
+  html[data-theme="dark"] .to-white,
+  html[data-theme="dark"] .from-white {
+    --tw-gradient-from: var(--bg-surface) !important;
+    --tw-gradient-to: var(--bg-subtle) !important;
+  }
+
+  html[data-theme="dark"] .bg-emerald-50,
+  html[data-theme="dark"] .bg-emerald-100 {
+    background-color: var(--state-success-bg) !important;
+  }
+
+  html[data-theme="dark"] .text-emerald-700,
+  html[data-theme="dark"] .text-emerald-800,
+  html[data-theme="dark"] .text-emerald-900 {
+    color: var(--state-success) !important;
+  }
+
+  html[data-theme="dark"] .border-emerald-200,
+  html[data-theme="dark"] .border-emerald-300 {
+    border-color: var(--state-success-border) !important;
+  }
+
+  html[data-theme="dark"] .bg-rose-50,
+  html[data-theme="dark"] .bg-rose-100,
+  html[data-theme="dark"] .bg-red-50 {
+    background-color: var(--state-error-bg) !important;
+  }
+
+  html[data-theme="dark"] .text-rose-600,
+  html[data-theme="dark"] .text-rose-700,
+  html[data-theme="dark"] .text-rose-800,
+  html[data-theme="dark"] .text-red-600,
+  html[data-theme="dark"] .text-red-700 {
+    color: var(--state-error) !important;
+  }
+
+  html[data-theme="dark"] .border-rose-200,
+  html[data-theme="dark"] .border-rose-300 {
+    border-color: var(--state-error-border) !important;
+  }
+
+  html[data-theme="dark"] .bg-amber-50,
+  html[data-theme="dark"] .bg-amber-100 {
+    background-color: var(--state-warning-bg) !important;
+  }
+
+  html[data-theme="dark"] .text-amber-700,
+  html[data-theme="dark"] .text-amber-800 {
+    color: var(--state-warning) !important;
+  }
+
+  html[data-theme="dark"] .border-amber-200,
+  html[data-theme="dark"] .border-amber-300 {
+    border-color: var(--state-warning-border) !important;
+  }
+
+  html[data-theme="dark"] .bg-blue-50,
+  html[data-theme="dark"] .bg-indigo-50 {
+    background-color: rgba(59, 130, 246, 0.14) !important;
+  }
+
+  html[data-theme="dark"] .text-blue-700,
+  html[data-theme="dark"] .text-blue-800,
+  html[data-theme="dark"] .text-indigo-600,
+  html[data-theme="dark"] .text-indigo-700 {
+    color: #93C5FD !important;
+  }
+
+  html[data-theme="dark"] .border-blue-200,
+  html[data-theme="dark"] .border-indigo-200 {
+    border-color: rgba(147, 197, 253, 0.25) !important;
+  }
+
+  html[data-theme="dark"] .text-gray-700,
+  html[data-theme="dark"] .text-gray-800,
+  html[data-theme="dark"] .text-slate-700,
+  html[data-theme="dark"] .text-slate-800 {
+    color: var(--ink-secondary) !important;
+  }
+
+  html[data-theme="dark"] input,
+  html[data-theme="dark"] select,
+  html[data-theme="dark"] textarea {
+    color: var(--ink-primary);
+  }
+
+  html[data-theme="dark"] option {
+    background-color: var(--bg-surface);
+    color: var(--ink-primary);
+  }
+
+  /* ==========================================================================
+   * Swiper Slider Styles (Solar Ember)
+   * ========================================================================== */
+
+  .guide-swiper {
+    width: 100%;
+    border-radius: 12px;
+    overflow: hidden;
+  }
+
+  .swiper-pagination-bullet {
+    background: var(--border-strong);
+    opacity: 0.7;
+    width: 7px;
+    height: 7px;
+    transition: all 0.25s var(--ease-out-expo);
+  }
+
+  .swiper-pagination-bullet-active {
+    background: var(--brand-solid) !important;
+    width: 24px;
+    border-radius: 9999px;
+    opacity: 1;
+  }
+
+  .swiper-button-next,
+  .swiper-button-prev {
+    color: var(--ink-primary) !important;
+    background: var(--bg-surface);
+    border: 1px solid var(--border-hairline);
+    width: 34px !important;
+    height: 34px !important;
+    border-radius: 50%;
+    transition: all 0.18s var(--ease-out-expo);
+  }
+
+  .swiper-button-next:hover,
+  .swiper-button-prev:hover {
+    border-color: var(--brand-solid);
+    color: var(--brand-solid) !important;
+  }
+
+  .swiper-button-next::after,
+  .swiper-button-prev::after {
+    font-size: 13px !important;
+    font-weight: 700;
+  }
+
+  /* Hide Scrollbar Utility */
+  .no-scrollbar::-webkit-scrollbar {
+    display: none;
+  }
+  .no-scrollbar {
+    -ms-overflow-style: none;
+    scrollbar-width: none;
+  }
+
+  /* Reduced Motion Accessibility */
+  @media (prefers-reduced-motion: reduce) {
+    *, *::before, *::after {
+      animation-duration: 0.01ms !important;
+      animation-iteration-count: 1 !important;
+      transition-duration: 0.01ms !important;
+      scroll-behavior: auto !important;
+    }
+  }
+</style>

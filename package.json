@@ -1,0 +1,23 @@
+{
+  "name": "satu-bon",
+  "version": "1.0.0",
+  "description": "Google Apps Script Web App",
+  "scripts": {
+    "test": "node --test tests/*.test.js",
+    "dev": "node scripts/dev-server.js",
+    "serve:pwa": "node scripts/serve-pwa.js",
+    "login": "clasp login",
+    "watch": "clasp push --watch",
+    "push": "clasp push",
+    "pull": "clasp pull",
+    "open": "clasp open",
+    "deploy": "clasp deploy -i AKfycbya7WbI8x_yDD3vNJEIbBqF_IdJa5c3BSZUpbLcHAf8-hVl0ih-BsGCa75XQtLiRASy -d \"Rilis Produksi Terkini\"",
+    "release": "clasp push -f && clasp deploy -i AKfycbya7WbI8x_yDD3vNJEIbBqF_IdJa5c3BSZUpbLcHAf8-hVl0ih-BsGCa75XQtLiRASy -d \"Rilis Produksi Terkini\"",
+    "open:dev": "start https://script.google.com/macros/s/AKfycbxxqsBtJ1531JbTebX7Eq5YmKwijl--PZ9eioByHlA/dev",
+    "open:prod": "start https://script.google.com/macros/s/AKfycbya7WbI8x_yDD3vNJEIbBqF_IdJa5c3BSZUpbLcHAf8-hVl0ih-BsGCa75XQtLiRASy/exec",
+    "figcraft": "powershell -ExecutionPolicy Bypass -File ./start-figcraft.ps1"
+  },
+  "devDependencies": {
+    "@types/google-apps-script": "^1.0.89"
+  }
+}
