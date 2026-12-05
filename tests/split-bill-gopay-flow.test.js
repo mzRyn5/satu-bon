@@ -293,8 +293,21 @@ test('Task 2.3: scanReceiptOCR, model Gemini 3.8 Flash (Free Tier) + fallback/au
   assert.ok(expenseSvc.includes('gemini-3.8-flash'), 'ExpenseService.js harus menggunakan model utama gemini-3.8-flash');
   assert.ok(expenseSvc.includes('gemini-flash-latest') && expenseSvc.includes('gemini-3.5-flash-lite'), 'ExpenseService.js harus memiliki fallback gemini-flash-latest & gemini-3.5-flash-lite');
   assert.ok(expenseSvc.includes('_discoverGeminiFlashModels'), 'ExpenseService.js harus memiliki auto-discovery model Gemini aktif');
+  assert.ok(expenseSvc.includes('thinkingBudget: 0'), 'ExpenseService.js harus menonaktifkan thinkingBudget agar scan struk cepat');
+  assert.ok(expenseSvc.includes('_sanitizeReceiptItemName'), 'ExpenseService.js harus membersihkan kode barang/SKU/PLU dari nama item');
+  assert.ok(expenseSvc.includes('hasExplicitTax'), 'ExpenseService.js harus memiliki guard hasExplicitTax anti-PPN fiktif');
   assert.ok(!expenseSvc.includes('gemini-2.5-flash'), 'ExpenseService.js tidak boleh lagi memakai gemini-2.5-flash yang deprecated');
   assert.ok(!expenseSvc.includes('gemini-1.5-flash'), 'ExpenseService.js tidak boleh lagi memakai gemini-1.5-flash yang retired');
+
+  const splitView = fs.readFileSync(path.join(__dirname, '../src/views/view-split.html'), 'utf8');
+  const splitScripts = fs.readFileSync(path.join(__dirname, '../src/scripts/scripts-split.html'), 'utf8');
+  const addParticipantModal = fs.readFileSync(path.join(__dirname, '../src/modals/modal-add-participant.html'), 'utf8');
+  assert.ok(!splitView.includes('Gemini 2.5 Flash Vision') && !splitView.includes('Gemini AI'), 'view-split.html tidak boleh menampilkan label Gemini AI / Flash Vision');
+  assert.ok(splitView.includes('Menganalisis struk...'), 'view-split.html harus memakai teks loader Menganalisis struk...');
+  assert.ok(splitView.includes('id="split-custom-category-box"') && splitView.includes('id="split-custom-category-input"'), 'view-split.html harus memiliki input free-text kategori kustom');
+  assert.ok(!addParticipantModal.includes('Pengguna berakun sudah tampil otomatis'), 'modal-add-participant.html tidak boleh menampilkan subtitle');
+  assert.ok(!splitScripts.includes("it.isSharing ? 'Patungan'"), 'scripts-split.html tidak boleh menampilkan prefix Patungan di popover ringkasan');
+  assert.ok(!splitScripts.includes('${detailLine}'), 'scripts-split.html tidak boleh menampilkan teks detil di bawah nama pada ringkasan per teman');
 
   const adminView = fs.readFileSync(path.join(__dirname, '../src/views/view-admin.html'), 'utf8');
   const adminScripts = fs.readFileSync(path.join(__dirname, '../src/scripts/scripts-admin.html'), 'utf8');

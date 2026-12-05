@@ -501,6 +501,45 @@
       this.addSplitCategory(catName || 'Makan & Minum');
     },
 
+    handleCategorySelectChange(selectEl) {
+      const val = selectEl ? selectEl.value : '';
+      if (!val) return;
+      if (selectEl) selectEl.value = '';
+      if (val === 'Lainnya') {
+        const box = document.getElementById('split-custom-category-box');
+        const input = document.getElementById('split-custom-category-input');
+        if (box) box.classList.remove('hidden');
+        if (input) {
+          input.value = '';
+          setTimeout(() => input.focus(), 40);
+        }
+        this.initLucide();
+        return;
+      }
+      this.addSplitCategory(val);
+    },
+
+    submitCustomCategory() {
+      const input = document.getElementById('split-custom-category-input');
+      const box = document.getElementById('split-custom-category-box');
+      const customName = String(input ? input.value : '').trim().replace(/\s+/g, ' ');
+      if (!customName) {
+        API.showToast('Ketik nama kategori terlebih dahulu', 'warning');
+        if (input) input.focus();
+        return;
+      }
+      if (input) input.value = '';
+      if (box) box.classList.add('hidden');
+      this.addSplitCategory(customName);
+    },
+
+    cancelCustomCategory() {
+      const input = document.getElementById('split-custom-category-input');
+      const box = document.getElementById('split-custom-category-box');
+      if (input) input.value = '';
+      if (box) box.classList.add('hidden');
+    },
+
     addSplitCategory(catName) {
       if (!catName) return;
       if (!Array.isArray(this._itemizedState.activeCategories)) {
@@ -571,11 +610,13 @@
 
       if (!chipsEl) return;
       chipsEl.innerHTML = activeCats.map(cat => {
+        const safeAttr = String(cat).replace(/\\/g, '\\\\').replace(/'/g, "\\'").replace(/"/g, '&quot;');
+        const safeText = String(cat).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
         return `
           <span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-[11px] font-bold bg-papaya-light text-papaya border border-papaya">
-            <span>${cat}</span>
+            <span>${safeText}</span>
             ${activeCats.length > 1 ? `
-              <button type="button" onclick="UI.removeSplitCategory('${cat}')" class="hover:text-rose-600 cursor-pointer ml-0.5" title="Hapus kategori ${cat}" aria-label="Hapus kategori ${cat}">
+              <button type="button" onclick="UI.removeSplitCategory('${safeAttr}')" class="hover:text-rose-600 cursor-pointer ml-0.5" title="Hapus kategori ${safeText}" aria-label="Hapus kategori ${safeText}">
                 <i data-lucide="x" class="w-3 h-3"></i>
               </button>
             ` : ''}
@@ -941,7 +982,7 @@
       if (loader) loader.classList.remove('hidden');
 
       try {
-        const compressedBase64 = await this.compressReceiptImage(file, 1024, 0.8);
+        const compressedBase64 = await this.compressReceiptImage(file, 800, 0.72);
 
         // Tampilkan Pratinjau Struk + Animasi Laser Scan Solar Ember
         if (previewImg) previewImg.src = compressedBase64;
@@ -965,29 +1006,37 @@
         const serviceEl = document.getElementById('split-service-amount');
         const discountEl = document.getElementById('split-discount-amount');
 
+        const hasExplicitTax = (res.hasExplicitTax !== false) && Number(res.tax) > 0 && Number(res.taxRate) > 0;
+        const resolvedTaxRate = hasExplicitTax ? (Number(res.taxRate) || 0) : 0;
+        const resolvedService = Math.max(0, Number(res.service) || 0);
+        const resolvedDiscount = Math.max(0, Number(res.discount) || 0);
+
         if (titleEl && res.title) titleEl.value = res.title;
         if (dateEl && res.date) dateEl.value = res.date;
-        if (taxRateEl && res.taxRate !== undefined) taxRateEl.value = res.taxRate;
-        if (serviceEl && res.service !== undefined) serviceEl.value = res.service;
-        if (discountEl && res.discount !== undefined) discountEl.value = res.discount;
+        if (taxRateEl) taxRateEl.value = resolvedTaxRate;
+        if (serviceEl) serviceEl.value = resolvedService;
+        if (discountEl) discountEl.value = resolvedDiscount;
 
-        this._itemizedState.taxRatePercent = Number(res.taxRate) || 0;
-        this._itemizedState.serviceAmount = Number(res.service) || 0;
-        this._itemizedState.discountAmount = Number(res.discount) || 0;
+        this._itemizedState.taxRatePercent = resolvedTaxRate;
+        this._itemizedState.serviceAmount = resolvedService;
+        this._itemizedState.discountAmount = resolvedDiscount;
 
-        // Aktifkan saklar biaya opsional HANYA untuk komponen yang benar-benar ada di struk
+        // Aktifkan saklar biaya opsional HANYA untuk komponen yang benar-benar ada baris terpisahnya di struk
         const feeCfg = this._ensureFeeConfig();
-        feeCfg.tax.enabled = (this._itemizedState.taxRatePercent > 0);
-        feeCfg.service.enabled = (this._itemizedState.serviceAmount > 0);
-        feeCfg.discount.enabled = (this._itemizedState.discountAmount > 0);
+        feeCfg.tax.enabled = hasExplicitTax;
+        feeCfg.service.enabled = (resolvedService > 0);
+        feeCfg.discount.enabled = (resolvedDiscount > 0);
         this._syncOptionalFeeUI();
 
-        // Buka accordion biaya opsional jika ada pajak, service, atau diskon
-        if (res.taxRate > 0 || res.service > 0 || res.discount > 0) {
-          const optBody = document.getElementById('optional-fees-body');
-          const optChevron = document.getElementById('optional-fees-chevron');
+        // Buka accordion biaya opsional hanya jika ada pajak eksplisit, service, atau diskon; tutup jika semua 0
+        const optBody = document.getElementById('optional-fees-body');
+        const optChevron = document.getElementById('optional-fees-chevron');
+        if (hasExplicitTax || resolvedService > 0 || resolvedDiscount > 0) {
           if (optBody) optBody.classList.remove('hidden');
           if (optChevron) optChevron.style.transform = 'rotate(180deg)';
+        } else {
+          if (optBody) optBody.classList.add('hidden');
+          if (optChevron) optChevron.style.transform = '';
         }
 
         // Masukkan daftar item
@@ -1009,7 +1058,7 @@
         this._applyEntryStage('FORM');
         this.renderBillItems();
         this.calculateItemizedLivePreview();
-        API.showToast('Struk berhasil dipindai oleh Gemini AI! Silakan periksa rincian di bawah.', 'success');
+        API.showToast('Struk berhasil dipindai! Silakan periksa rincian di bawah.', 'success');
       } catch (err) {
         console.error('OCR Error:', err);
         API.showToast('Gagal memindai struk: ' + err.message, 'error');
@@ -3227,16 +3276,6 @@
       summaryEl.innerHTML = allParticipants.map(p => {
         const ps = participantShares[p.user_id] || { items: [], itemSubtotal: 0, discountShare: 0, taxShare: 0, serviceShare: 0, otherShareTotal: 0, finalShare: 0 };
         const isPayer = (p.user_id === payerId);
-        const itemLabels = (ps.items || []).map(it => `${it.isSharing ? 'Sharing' : `${it.qty}x`} ${it.name}`);
-        const feeLabels = [];
-        if (ps.discountShare > 0) feeLabels.push(`Diskon -${State.formatCurrency(ps.discountShare)}`);
-        if (ps.taxShare > 0) feeLabels.push(`Pajak ${State.formatCurrency(ps.taxShare)}`);
-        if (ps.serviceShare > 0) feeLabels.push(`Service ${State.formatCurrency(ps.serviceShare)}`);
-        if (ps.otherShareTotal > 0) feeLabels.push(`Lainnya ${State.formatCurrency(ps.otherShareTotal)}`);
-
-        const detailLine = itemLabels.length > 0
-          ? itemLabels.concat(feeLabels).join(' &middot; ')
-          : (feeLabels.length > 0 ? feeLabels.join(' &middot; ') : 'Belum memilih menu');
 
         return `
           <div class="p-3 rounded-xl border border-divider bg-canvas flex items-center justify-between gap-2.5 text-xs">
@@ -3250,7 +3289,6 @@
                   ${isPayer ? '<span class="text-[9px] px-1.5 py-0.2 rounded bg-papaya-light text-papaya border border-papaya font-bold shrink-0">Pembayar</span>' : ''}
                   ${p.is_guest ? '<span class="text-[9px] px-1.5 py-0.2 rounded bg-surface border border-divider text-muted font-bold shrink-0">Tamu</span>' : ''}
                 </div>
-                <div class="text-[11px] text-muted truncate mt-0.5">${detailLine}</div>
               </div>
             </div>
             <div class="flex items-center gap-2 shrink-0">
@@ -3307,7 +3345,7 @@
       const itemsHtml = (bd.items && bd.items.length > 0)
         ? bd.items.map(it => `
             <div class="flex items-center justify-between gap-2 text-[11px] py-0.5">
-              <span class="text-ink truncate">${it.isSharing ? 'Patungan' : `${it.qty}x`} ${it.name}</span>
+              <span class="text-ink truncate">${it.isSharing ? '' : `${it.qty}x `}${it.name}</span>
               <span class="font-semibold font-mono-num text-ink shrink-0">${State.formatCurrency(it.subtotal)}</span>
             </div>
           `).join('')

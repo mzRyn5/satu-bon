@@ -736,18 +736,45 @@ const ExpenseService = {
 
   /**
    * Menyusun daftar kandidat model Gemini Flash (Free Tier & evergreen alias)
+   * Memprioritaskan model terakhir yang sukses (cache 1 jam) agar scan cepat tanpa retry berulang.
    * @returns {Array<string>}
    */
   _getGeminiCandidateModels() {
     const props = PropertiesService.getScriptProperties();
     const customModel = String(props.getProperty(CONFIG.PROPERTIES.GEMINI_MODEL) || '').trim().replace(/^models\//, '');
+    let cachedWorking = '';
+    try {
+      if (typeof CacheService !== 'undefined') {
+        cachedWorking = String(CacheService.getScriptCache().get('gemini_last_working_model') || '').trim();
+      }
+    } catch (e) {}
+
     const defaults = ['gemini-3.8-flash', 'gemini-flash-latest', 'gemini-3.5-flash-lite'];
     const list = [];
     if (customModel) list.push(customModel);
+    if (cachedWorking && list.indexOf(cachedWorking) === -1) list.push(cachedWorking);
     defaults.forEach(m => {
       if (list.indexOf(m) === -1) list.push(m);
     });
     return list;
+  },
+
+  /**
+   * Membersihkan nama item hasil OCR dari kode barang, SKU, PLU, barcode, atau nomor urut
+   * @param {string} rawName
+   * @returns {string}
+   */
+  _sanitizeReceiptItemName(rawName) {
+    let cleaned = String(rawName || '').trim().replace(/\s+/g, ' ');
+    if (!cleaned) return '';
+    // Hapus prefix kode barang/SKU/PLU/barcode (contoh: "8992761136014 INDOMIE", "PLU 10293 - KOPI", "[BRG-01] TEH")
+    const stripped = cleaned
+      .replace(/^[\[(]?(?:PLU|SKU|KD|KODE|ITEM|BRG|NO|#)\s*[:#.-]?\s*[A-Z0-9._-]{2,}[\])]?\s*[-:.)]?\s+/i, '')
+      .replace(/^\d{4,}\s*[-:.)]?\s+/, '')
+      .replace(/^[A-Z]{1,4}\d{3,}\s*[-:.)]?\s+/i, '')
+      .replace(/\s*[\[(]?(?:PLU|SKU|KD)\s*[:#.-]?\s*[A-Z0-9._-]{2,}[\])]?$/i, '')
+      .trim();
+    return /[A-Za-z]/.test(stripped) ? stripped : cleaned;
   },
 
   /**
@@ -808,12 +835,17 @@ const ExpenseService = {
    * @returns {Object} { responseCode, responseText, modelUsed }
    */
   _callGeminiWithFallback(apiKey, requestBody) {
-    const options = {
+    const makeOptions = (bodyObj) => ({
       method: 'post',
       contentType: 'application/json',
-      payload: JSON.stringify(requestBody),
+      payload: JSON.stringify(bodyObj),
       muteHttpExceptions: true
-    };
+    });
+
+    const bodyWithoutThinking = JSON.parse(JSON.stringify(requestBody));
+    if (bodyWithoutThinking.generationConfig && bodyWithoutThinking.generationConfig.thinkingConfig) {
+      delete bodyWithoutThinking.generationConfig.thinkingConfig;
+    }
 
     const candidates = this._getGeminiCandidateModels();
     const tried = {};
@@ -827,11 +859,26 @@ const ExpenseService = {
         if (!model || tried[model]) continue;
         tried[model] = true;
         const apiUrl = 'https://generativelanguage.googleapis.com/v1beta/models/' + encodeURIComponent(model) + ':generateContent?key=' + encodeURIComponent(apiKey);
-        const res = UrlFetchApp.fetch(apiUrl, options);
+        let res = UrlFetchApp.fetch(apiUrl, makeOptions(requestBody));
         responseCode = res.getResponseCode();
         responseText = res.getContentText();
         modelUsed = model;
-        if (responseCode === 200) return true;
+
+        // Jika model menolak thinkingConfig (HTTP 400), segera retry model yang sama tanpa thinkingConfig
+        if (responseCode === 400 && requestBody.generationConfig && requestBody.generationConfig.thinkingConfig && /thinking/i.test(responseText)) {
+          res = UrlFetchApp.fetch(apiUrl, makeOptions(bodyWithoutThinking));
+          responseCode = res.getResponseCode();
+          responseText = res.getContentText();
+        }
+
+        if (responseCode === 200) {
+          try {
+            if (typeof CacheService !== 'undefined') {
+              CacheService.getScriptCache().put('gemini_last_working_model', model, 3600);
+            }
+          } catch (e) {}
+          return true;
+        }
         // Lanjut fallback jika model tidak ditemukan (404), rate-limit Free Tier (429), sibuk (503), atau parameter/model tidak didukung (400)
         if ([400, 404, 429, 503].indexOf(responseCode) === -1) return false;
       }
@@ -862,6 +909,8 @@ const ExpenseService = {
       contents: [{ parts: [{ text: 'Balas hanya JSON valid: {"ok":true}' }] }],
       generationConfig: {
         temperature: 0,
+        maxOutputTokens: 64,
+        thinkingConfig: { thinkingBudget: 0 },
         response_mime_type: 'application/json'
       }
     };
@@ -911,34 +960,15 @@ const ExpenseService = {
       if (mimeMatch) mimeType = mimeMatch[1];
     }
 
-    const prompt = 'Kamu adalah asisten OCR struk / bon belanja dan restoran profesional. ' +
-      'Tugasmu adalah menganalisis foto struk ini dengan sangat teliti dan mengekstrak rincian pembelanjaan ke dalam format JSON murni.\n\n' +
-      'Format JSON yang WAJIB dihasilkan:\n' +
-      '{\n' +
-      '  "title": "Nama merchant / restoran / toko atau judul ringkas bon",\n' +
-      '  "date": "YYYY-MM-DD (gunakan tanggal hari ini jika tidak tertera di struk)",\n' +
-      '  "items": [\n' +
-      '    {\n' +
-      '      "name": "Nama menu / barang / item",\n' +
-      '      "qty": 1,\n' +
-      '      "price": 25000\n' +
-      '    }\n' +
-      '  ],\n' +
-      '  "subtotal": 0,\n' +
-      '  "discount": 0,\n' +
-      '  "tax": 0,\n' +
-      '  "taxRate": 0,\n' +
-      '  "service": 0,\n' +
-      '  "grandTotal": 0\n' +
-      '}\n\n' +
-      'Aturan Penting:\n' +
-      '1. "price" adalah harga SATUAN item (angka bulat tanpa titik/koma/Rp). Jika struk menuliskan total, bagikan dengan qty.\n' +
-      '2. "qty" adalah jumlah porsi / item (minimal 1).\n' +
-      '3. Abaikan baris subtotal, diskon, pajak, atau total dari daftar "items". Baris tersebut masukkan ke properti khusus subtotal, discount, tax, service, grandTotal.\n' +
-      '4. "discount" adalah angka positif total potongan/diskon/voucher pada struk jika ada (0 jika tidak ada).\n' +
-      '5. "taxRate" adalah persentase pajak jika tertera (misal 10 atau 11).\n' +
-      '6. "service" adalah service charge restoran / biaya kemasan jika ada.\n' +
-      '7. Balas HANYA dengan JSON yang valid tanpa tanda petik markdown ```json atau penjelasan teks apapun.';
+    const prompt = 'Ekstrak foto struk belanja/restoran ini menjadi JSON murni:\n' +
+      '{"title":"Nama toko/restoran","date":"YYYY-MM-DD","items":[{"name":"Nama produk bersih","qty":1,"price":25000}],"subtotal":0,"discount":0,"tax":0,"taxRate":0,"hasExplicitTax":false,"service":0,"grandTotal":0}\n' +
+      'Aturan KETAT:\n' +
+      '1. "name": HANYA nama produk/menu yang bersih. KECUALIKAN/HAPUS semua kode barang, SKU, PLU, barcode, angka kode produk, atau nomor urut (contoh: "8992761136014 INDOMIE GORENG" -> "Indomie Goreng", "PLU012 Kopi Susu" -> "Kopi Susu").\n' +
+      '2. "price": harga SATUAN bulat tanpa Rp/titik/koma. Jika struk menulis total baris, bagi dengan qty. "qty" minimal 1.\n' +
+      '3. Jangan masukkan baris subtotal, diskon, pajak/PPN, service, tunai, atau kembalian ke dalam "items".\n' +
+      '4. "hasExplicitTax", "tax", "taxRate": HANYA isi true dan angka > 0 jika di struk tertulis jelas baris biaya pajak terpisah (PPN/PB1/Tax/VAT) yang DITAMBAHKAN di atas subtotal untuk membentuk grandTotal. Jika tidak ada baris pajak tambahan, ATAU hanya tertera info DPP / PPN termasuk / Harga sudah termasuk PPN / Tax Included, WAJIB isi "hasExplicitTax": false, "tax": 0, "taxRate": 0.\n' +
+      '5. "discount" (angka positif) dan "service" hanya diisi jika barisnya tertera terpisah pada struk; jika tidak ada wajib 0.\n' +
+      '6. Balas HANYA JSON valid tanpa markdown atau penjelasan.';
 
     const requestBody = {
       contents: [
@@ -956,6 +986,8 @@ const ExpenseService = {
       ],
       generationConfig: {
         temperature: 0.1,
+        maxOutputTokens: 1536,
+        thinkingConfig: { thinkingBudget: 0 },
         response_mime_type: 'application/json'
       }
     };
@@ -1002,11 +1034,12 @@ const ExpenseService = {
     }
 
     // Sanitasi dan format data terstruktur
+    const self = this;
     const todayStr = new Date().toISOString().split('T')[0];
     const itemsRaw = Array.isArray(parsedData.items) ? parsedData.items : [];
     const sanitizedItems = itemsRaw
       .map(function(it, idx) {
-        const name = String(it.name || '').trim();
+        const name = self._sanitizeReceiptItemName(it.name);
         const qty = Math.max(1, parseInt(it.qty, 10) || 1);
         const price = Math.max(0, Math.round(Number(it.price) || 0));
         return {
@@ -1026,17 +1059,31 @@ const ExpenseService = {
     }
 
     let discount = Math.max(0, Math.round(Number(parsedData.discount) || 0));
-    let tax = Math.round(Number(parsedData.tax) || 0);
-    let taxRate = Number(parsedData.taxRate) || 0;
+    let service = Math.max(0, Math.round(Number(parsedData.service) || 0));
+    let grandTotal = Math.round(Number(parsedData.grandTotal) || 0);
+
+    let hasExplicitTax = parsedData.hasExplicitTax === true;
+    let tax = Math.max(0, Math.round(Number(parsedData.tax) || 0));
+    let taxRate = Math.max(0, Number(parsedData.taxRate) || 0);
     const netBase = Math.max(0, subtotal - discount);
-    if (tax > 0 && netBase > 0 && taxRate <= 0) {
-      taxRate = Math.round((tax / netBase) * 100);
+
+    // Guard Matematis Anti-PPN Fiktif:
+    // Jika grandTotal sudah sama dengan (subtotal - discount + service), maka PPN di struk hanyalah info DPP/Tax-Included.
+    const expectedWithoutTax = netBase + service;
+    const tolerance = Math.max(500, Math.round(subtotal * 0.01));
+    if (tax <= 0 || parsedData.hasExplicitTax === false || (grandTotal > 0 && subtotal > 0 && Math.abs(grandTotal - expectedWithoutTax) <= tolerance)) {
+      tax = 0;
+      taxRate = 0;
+      hasExplicitTax = false;
+    } else {
+      hasExplicitTax = true;
+      if (netBase > 0 && taxRate <= 0) {
+        taxRate = Math.round((tax / netBase) * 100);
+      }
     }
 
-    let service = Math.round(Number(parsedData.service) || 0);
-    let grandTotal = Math.round(Number(parsedData.grandTotal) || 0);
     if (grandTotal <= 0) {
-      grandTotal = Math.max(0, subtotal - discount) + tax + service;
+      grandTotal = expectedWithoutTax + tax;
     }
 
     return {
@@ -1047,6 +1094,7 @@ const ExpenseService = {
       discount: discount,
       tax: tax,
       taxRate: taxRate,
+      hasExplicitTax: hasExplicitTax,
       service: service,
       grandTotal: grandTotal,
       modelUsed: modelUsed
