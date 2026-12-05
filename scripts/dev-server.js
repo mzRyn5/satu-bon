@@ -938,6 +938,7 @@ function handleLocalApi(action, payload, token) {
   if (action === 'getGeminiConfigStatus') {
     return {
       configured: Boolean(db.geminiApiKey),
+      model: String(db.geminiModel || '').trim() || 'gemini-3.8-flash',
       maskedKey: db.geminiApiKey ? (String(db.geminiApiKey).slice(0, 6) + '***') : ''
     };
   }
@@ -946,9 +947,35 @@ function handleLocalApi(action, payload, token) {
     if (myUser.role !== 'SUPER_ADMIN') {
       throw new Error('Hanya Super Admin yang dapat mengatur Gemini API Key.');
     }
-    db.geminiApiKey = String(payload.apiKey || '').trim();
+    const rawKey = String(payload.apiKey || '').trim();
+    const rawModel = String(payload.model || '').trim();
+    if (!rawKey && !db.geminiApiKey) {
+      throw new Error('Masukkan Gemini API Key yang valid terlebih dahulu.');
+    }
+    if (rawKey) db.geminiApiKey = rawKey;
+    if (payload.model !== undefined) {
+      db.geminiModel = rawModel;
+    }
     saveDb();
-    return { success: true, configured: Boolean(db.geminiApiKey) };
+    return {
+      success: true,
+      configured: Boolean(db.geminiApiKey),
+      model: String(db.geminiModel || '').trim() || 'gemini-3.8-flash'
+    };
+  }
+
+  if (action === 'testGeminiApiKey') {
+    if (myUser.role !== 'SUPER_ADMIN') {
+      throw new Error('Hanya Super Admin yang dapat menguji koneksi Gemini AI.');
+    }
+    if (!db.geminiApiKey) {
+      throw new Error('GEMINI_API_KEY belum dikonfigurasi.');
+    }
+    return {
+      ok: true,
+      modelUsed: String(db.geminiModel || '').trim() || 'gemini-3.8-flash',
+      latencyMs: 120
+    };
   }
 
   if (action === 'createExpense') {

@@ -169,11 +169,14 @@ function apiHandler(action, payload, sessionToken) {
       case 'scanReceiptOCR':
         result = ExpenseService.scanReceiptOCR(userId, payload);
         break;
-      case 'getGeminiConfigStatus':
+      case 'getGeminiConfigStatus': {
+        const props = PropertiesService.getScriptProperties();
         result = {
-          configured: Boolean(PropertiesService.getScriptProperties().getProperty(CONFIG.PROPERTIES.GEMINI_API_KEY))
+          configured: Boolean(props.getProperty(CONFIG.PROPERTIES.GEMINI_API_KEY)),
+          model: String(props.getProperty(CONFIG.PROPERTIES.GEMINI_MODEL) || '').trim() || 'gemini-3.8-flash'
         };
         break;
+      }
 
       // --- Reimbursements ---
       case 'confirmPayment':
@@ -236,10 +239,47 @@ function apiHandler(action, payload, sessionToken) {
       case 'saveGoogleClientId':
         result = AuthService.saveGoogleClientId(userId, payload.clientId);
         break;
-      case 'setGeminiApiKey':
+      case 'setGeminiApiKey': {
         AdminService.validateSuperAdmin(userId);
-        PropertiesService.getScriptProperties().setProperty(CONFIG.PROPERTIES.GEMINI_API_KEY, String(payload.apiKey || '').trim());
-        result = { success: true };
+        const props = PropertiesService.getScriptProperties();
+        const rawKey = String(payload.apiKey || '').trim();
+        const rawModel = String(payload.model || '').trim();
+        const existingKey = props.getProperty(CONFIG.PROPERTIES.GEMINI_API_KEY);
+        if (!rawKey && !existingKey) {
+          throw new Error('Masukkan Gemini API Key yang valid terlebih dahulu.');
+        }
+        if (rawKey) {
+          props.setProperty(CONFIG.PROPERTIES.GEMINI_API_KEY, rawKey);
+        }
+        if (payload.model !== undefined) {
+          if (rawModel) {
+            props.setProperty(CONFIG.PROPERTIES.GEMINI_MODEL, rawModel);
+          } else {
+            props.deleteProperty(CONFIG.PROPERTIES.GEMINI_MODEL);
+          }
+        }
+        try {
+          Database.insertRow(CONFIG.TABLES.AUDIT_LOGS.name, {
+            audit_id: Database.generateUUID(),
+            actor_user_id: userId,
+            action: 'SET_GEMINI_CONFIG',
+            entity_type: 'SYSTEM',
+            entity_id: 'GEMINI_OCR',
+            before_json: '',
+            after_json: JSON.stringify({ keyUpdated: Boolean(rawKey), model: rawModel || 'gemini-3.8-flash' }),
+            created_at: Database.getCurrentTimestamp()
+          });
+        } catch (auditErr) {}
+        result = {
+          success: true,
+          configured: Boolean(props.getProperty(CONFIG.PROPERTIES.GEMINI_API_KEY)),
+          model: String(props.getProperty(CONFIG.PROPERTIES.GEMINI_MODEL) || '').trim() || 'gemini-3.8-flash'
+        };
+        break;
+      }
+      case 'testGeminiApiKey':
+        AdminService.validateSuperAdmin(userId);
+        result = ExpenseService.testGeminiConnection();
         break;
 
       default:

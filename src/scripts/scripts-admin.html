@@ -1438,7 +1438,86 @@
       } catch (e) {
         console.warn('Gagal memuat status Google Auth di Admin:', e);
       }
+
+      try {
+        const geminiStatus = await API.call('getGeminiConfigStatus');
+        const gBadge = document.getElementById('admin-gemini-status-badge');
+        const gModelInput = document.getElementById('admin-gemini-model-input');
+        if (gModelInput && geminiStatus && geminiStatus.model) {
+          gModelInput.value = geminiStatus.model;
+        }
+        if (gBadge) {
+          if (geminiStatus && geminiStatus.configured) {
+            gBadge.className = 'px-2 py-0.5 rounded-full text-[10px] font-bold bg-emerald-100 text-emerald-800 border border-emerald-300';
+            gBadge.innerText = 'Terkonfigurasi';
+          } else {
+            gBadge.className = 'px-2 py-0.5 rounded-full text-[10px] font-bold bg-amber-100 text-amber-800 border border-amber-300';
+            gBadge.innerText = 'Belum Dikonfigurasi';
+          }
+        }
+      } catch (e) {
+        console.warn('Gagal memuat status Gemini OCR di Admin:', e);
+      }
       this.initLucide();
+    },
+
+    toggleGeminiKeyVisibility() {
+      const input = document.getElementById('admin-gemini-api-key-input');
+      const icon = document.getElementById('admin-gemini-key-eye-icon');
+      if (!input) return;
+      const isPassword = input.type === 'password';
+      input.type = isPassword ? 'text' : 'password';
+      if (icon) {
+        icon.setAttribute('data-lucide', isPassword ? 'eye-off' : 'eye');
+        this.initLucide();
+      }
+    },
+
+    async saveGeminiConfigFromAdmin() {
+      const keyInput = document.getElementById('admin-gemini-api-key-input');
+      const modelInput = document.getElementById('admin-gemini-model-input');
+      const btn = document.getElementById('btn-save-gemini-config');
+      const apiKey = keyInput ? keyInput.value.trim() : '';
+      const model = modelInput ? modelInput.value.trim() : '';
+
+      this.setButtonLoading(btn, true, 'Menyimpan...');
+      try {
+        await API.call('setGeminiApiKey', { apiKey, model });
+        if (keyInput) keyInput.value = '';
+        API.showToast('Konfigurasi Gemini AI berhasil disimpan!', 'success');
+        await this.loadAdminSystemConfig();
+      } catch (err) {
+        API.showToast(err.message || 'Gagal menyimpan konfigurasi Gemini AI', 'error');
+      } finally {
+        this.setButtonLoading(btn, false);
+      }
+    },
+
+    async testGeminiConnectionFromAdmin() {
+      const btn = document.getElementById('btn-test-gemini-config');
+      const resBox = document.getElementById('admin-gemini-test-result');
+      this.setButtonLoading(btn, true, 'Menguji...');
+      if (resBox) {
+        resBox.className = 'p-3 rounded-xl text-[11px] font-medium border border-divider bg-surface text-muted';
+        resBox.innerText = 'Menghubungi Google Gemini API...';
+        resBox.classList.remove('hidden');
+      }
+      try {
+        const res = await API.call('testGeminiApiKey', {});
+        if (resBox) {
+          resBox.className = 'p-3 rounded-xl text-[11px] font-medium border border-emerald-200 bg-emerald-50 text-emerald-800';
+          resBox.innerHTML = `<strong>Koneksi Berhasil!</strong> Model aktif: <code>${res.modelUsed || 'gemini-3.8-flash'}</code> (${res.latencyMs || 0} ms)`;
+        }
+        API.showToast(`Gemini aktif (${res.modelUsed || 'gemini-3.8-flash'})!`, 'success');
+      } catch (err) {
+        if (resBox) {
+          resBox.className = 'p-3 rounded-xl text-[11px] font-medium border border-red-200 bg-red-50 text-red-700';
+          resBox.innerText = err.message || 'Tes koneksi Gemini gagal.';
+        }
+        API.showToast(err.message || 'Tes koneksi Gemini gagal', 'error');
+      } finally {
+        this.setButtonLoading(btn, false);
+      }
     },
 
     async saveGoogleClientIdFromAdmin() {

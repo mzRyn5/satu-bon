@@ -735,8 +735,157 @@ const ExpenseService = {
   },
 
   /**
-   * Scan & OCR Struk Belanja / Restoran menggunakan Google Gemini 1.5 Flash API
-   * Mengembalikan JSON terstruktur: title, date, items, subtotal, tax, taxRate, service, grandTotal
+   * Menyusun daftar kandidat model Gemini Flash (Free Tier & evergreen alias)
+   * @returns {Array<string>}
+   */
+  _getGeminiCandidateModels() {
+    const props = PropertiesService.getScriptProperties();
+    const customModel = String(props.getProperty(CONFIG.PROPERTIES.GEMINI_MODEL) || '').trim().replace(/^models\//, '');
+    const defaults = ['gemini-3.8-flash', 'gemini-flash-latest', 'gemini-3.5-flash-lite'];
+    const list = [];
+    if (customModel) list.push(customModel);
+    defaults.forEach(m => {
+      if (list.indexOf(m) === -1) list.push(m);
+    });
+    return list;
+  },
+
+  /**
+   * Auto-discovery model Gemini Flash aktif dari endpoint /v1beta/models (di-cache 6 jam)
+   * Dipanggil otomatis sebagai fallback bila kandidat statis tidak tersedia.
+   * @param {string} apiKey
+   * @returns {Array<string>}
+   */
+  _discoverGeminiFlashModels(apiKey) {
+    const cacheKey = 'gemini_discovered_flash_models_v1';
+    try {
+      if (typeof CacheService !== 'undefined') {
+        const cached = CacheService.getScriptCache().get(cacheKey);
+        if (cached) {
+          const parsed = JSON.parse(cached);
+          if (Array.isArray(parsed) && parsed.length > 0) return parsed;
+        }
+      }
+    } catch (e) {}
+
+    try {
+      const url = 'https://generativelanguage.googleapis.com/v1beta/models?key=' + encodeURIComponent(apiKey);
+      const res = UrlFetchApp.fetch(url, { method: 'get', muteHttpExceptions: true });
+      if (res.getResponseCode() !== 200) return [];
+      const data = JSON.parse(res.getContentText() || '{}');
+      const models = Array.isArray(data.models) ? data.models : [];
+      const discovered = models
+        .filter(m => {
+          const name = String(m.name || '').toLowerCase();
+          const methods = Array.isArray(m.supportedGenerationMethods) ? m.supportedGenerationMethods : [];
+          return methods.indexOf('generateContent') !== -1 &&
+            name.indexOf('flash') !== -1 &&
+            name.indexOf('tts') === -1 &&
+            name.indexOf('audio') === -1 &&
+            name.indexOf('embedding') === -1 &&
+            name.indexOf('image-generation') === -1;
+        })
+        .map(m => String(m.name || '').replace(/^models\//, ''))
+        .sort()
+        .reverse();
+
+      if (discovered.length > 0 && typeof CacheService !== 'undefined') {
+        try {
+          CacheService.getScriptCache().put(cacheKey, JSON.stringify(discovered.slice(0, 6)), 21600);
+        } catch (e) {}
+      }
+      return discovered.slice(0, 6);
+    } catch (e) {
+      Logger.log('Gagal auto-discovery model Gemini: ' + e.message);
+      return [];
+    }
+  },
+
+  /**
+   * Eksekusi request generateContent ke Gemini API dengan fallback otomatis (404/429/503/400) + auto-discovery
+   * @param {string} apiKey
+   * @param {Object} requestBody
+   * @returns {Object} { responseCode, responseText, modelUsed }
+   */
+  _callGeminiWithFallback(apiKey, requestBody) {
+    const options = {
+      method: 'post',
+      contentType: 'application/json',
+      payload: JSON.stringify(requestBody),
+      muteHttpExceptions: true
+    };
+
+    const candidates = this._getGeminiCandidateModels();
+    const tried = {};
+    let responseCode = 0;
+    let responseText = '';
+    let modelUsed = '';
+
+    const tryList = (modelList) => {
+      for (let i = 0; i < modelList.length; i++) {
+        const model = modelList[i];
+        if (!model || tried[model]) continue;
+        tried[model] = true;
+        const apiUrl = 'https://generativelanguage.googleapis.com/v1beta/models/' + encodeURIComponent(model) + ':generateContent?key=' + encodeURIComponent(apiKey);
+        const res = UrlFetchApp.fetch(apiUrl, options);
+        responseCode = res.getResponseCode();
+        responseText = res.getContentText();
+        modelUsed = model;
+        if (responseCode === 200) return true;
+        // Lanjut fallback jika model tidak ditemukan (404), rate-limit Free Tier (429), sibuk (503), atau parameter/model tidak didukung (400)
+        if ([400, 404, 429, 503].indexOf(responseCode) === -1) return false;
+      }
+      return false;
+    };
+
+    if (!tryList(candidates) && [400, 404, 429, 503].indexOf(responseCode) !== -1) {
+      const discovered = this._discoverGeminiFlashModels(apiKey);
+      if (discovered.length > 0) {
+        tryList(discovered);
+      }
+    }
+
+    return { responseCode, responseText, modelUsed };
+  },
+
+  /**
+   * Tes koneksi API Key Gemini AI (Khusus Super Admin)
+   * @returns {Object} { ok: boolean, modelUsed: string, latencyMs: number }
+   */
+  testGeminiConnection() {
+    const apiKey = PropertiesService.getScriptProperties().getProperty(CONFIG.PROPERTIES.GEMINI_API_KEY);
+    if (!apiKey) {
+      throw new Error('GEMINI_API_KEY belum dikonfigurasi.');
+    }
+    const startMs = Date.now();
+    const requestBody = {
+      contents: [{ parts: [{ text: 'Balas hanya JSON valid: {"ok":true}' }] }],
+      generationConfig: {
+        temperature: 0,
+        response_mime_type: 'application/json'
+      }
+    };
+    const callRes = this._callGeminiWithFallback(apiKey, requestBody);
+    if (callRes.responseCode !== 200) {
+      let errorMsg = 'Koneksi Gemini gagal (Status: ' + callRes.responseCode + ')';
+      try {
+        const errObj = JSON.parse(callRes.responseText);
+        if (errObj.error && errObj.error.message) {
+          errorMsg += ': ' + errObj.error.message;
+        }
+      } catch (e) {}
+      throw new Error(errorMsg);
+    }
+    return {
+      ok: true,
+      modelUsed: callRes.modelUsed,
+      latencyMs: Date.now() - startMs
+    };
+  },
+
+  /**
+   * Scan & OCR Struk Belanja / Restoran menggunakan Google Gemini 3.8 Flash API (Free Tier) + Fallback Otomatis
+   * Mengembalikan JSON terstruktur: title, date, items, subtotal, discount, tax, taxRate, service, grandTotal
    * @param {string} userId
    * @param {Object} payload { base64Image: string, mimeType?: string }
    * @returns {Object} Extracted receipt data
@@ -748,7 +897,7 @@ const ExpenseService = {
 
     const apiKey = PropertiesService.getScriptProperties().getProperty(CONFIG.PROPERTIES.GEMINI_API_KEY);
     if (!apiKey) {
-      throw new Error('GEMINI_API_KEY belum dikonfigurasi di Script Properties Google Apps Script.');
+      throw new Error('GEMINI_API_KEY belum dikonfigurasi di Admin Console atau Script Properties Google Apps Script.');
     }
 
     // Ekstrak base64 murni jika menyertakan header Data URL (data:image/jpeg;base64,...)
@@ -761,8 +910,6 @@ const ExpenseService = {
       const mimeMatch = meta.match(/data:([^;]+);/);
       if (mimeMatch) mimeType = mimeMatch[1];
     }
-
-    const candidateModels = ['gemini-2.5-flash', 'gemini-2.0-flash'];
 
     const prompt = 'Kamu adalah asisten OCR struk / bon belanja dan restoran profesional. ' +
       'Tugasmu adalah menganalisis foto struk ini dengan sangat teliti dan mengekstrak rincian pembelanjaan ke dalam format JSON murni.\n\n' +
@@ -813,27 +960,13 @@ const ExpenseService = {
       }
     };
 
-    const options = {
-      method: 'post',
-      contentType: 'application/json',
-      payload: JSON.stringify(requestBody),
-      muteHttpExceptions: true
-    };
-
-    let response = null;
-    let responseCode = 0;
-    let responseText = '';
-    for (let mIdx = 0; mIdx < candidateModels.length; mIdx++) {
-      const apiUrl = 'https://generativelanguage.googleapis.com/v1beta/models/' + candidateModels[mIdx] + ':generateContent?key=' + encodeURIComponent(apiKey);
-      response = UrlFetchApp.fetch(apiUrl, options);
-      responseCode = response.getResponseCode();
-      responseText = response.getContentText();
-      if (responseCode === 200) break;
-      if (responseCode !== 404 && responseCode !== 503) break;
-    }
+    const callRes = this._callGeminiWithFallback(apiKey, requestBody);
+    const responseCode = callRes.responseCode;
+    const responseText = callRes.responseText;
+    const modelUsed = callRes.modelUsed;
 
     if (responseCode !== 200) {
-      Logger.log('Gemini API Error: ' + responseText);
+      Logger.log('Gemini API Error (' + modelUsed + '): ' + responseText);
       let errorMsg = 'Gagal memproses struk dengan Gemini AI (Status: ' + responseCode + ')';
       try {
         const errObj = JSON.parse(responseText);
@@ -915,7 +1048,8 @@ const ExpenseService = {
       tax: tax,
       taxRate: taxRate,
       service: service,
-      grandTotal: grandTotal
+      grandTotal: grandTotal,
+      modelUsed: modelUsed
     };
   }
 };

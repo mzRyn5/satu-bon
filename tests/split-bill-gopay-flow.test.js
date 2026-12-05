@@ -269,7 +269,7 @@ test('Task 2.2: updateExpense mempertahankan status PAID peserta tanpa membuat t
   assert.equal(sintaShare.payment_status, 'PAID', 'Status PAID Sinta harus tetap terjaga setelah edit bon');
 });
 
-test('Task 2.3: scanReceiptOCR di dev-server & model Gemini 2.5 Flash di ExpenseService', () => {
+test('Task 2.3: scanReceiptOCR, model Gemini 3.8 Flash (Free Tier) + fallback/auto-discovery, dan panel Admin Gemini', () => {
   const adminLogin = handleLocalApi('login', { email: 'admin@gmail.com', password: 'admin340' });
   const ocrRes = handleLocalApi('scanReceiptOCR', { base64Image: 'iVBORw0KGgo=', mimeType: 'image/png' }, adminLogin.sessionToken);
   assert.ok(Array.isArray(ocrRes.items) && ocrRes.items.length > 0);
@@ -278,10 +278,28 @@ test('Task 2.3: scanReceiptOCR di dev-server & model Gemini 2.5 Flash di Expense
 
   const cfg = handleLocalApi('getGeminiConfigStatus', {}, adminLogin.sessionToken);
   assert.equal(typeof cfg.configured, 'boolean');
+  assert.equal(cfg.model, 'gemini-3.8-flash');
+
+  // Uji simpan API Key & tes koneksi di dev-server
+  const saved = handleLocalApi('setGeminiApiKey', { apiKey: 'AIzaSyTestKey123', model: 'gemini-3.8-flash' }, adminLogin.sessionToken);
+  assert.equal(saved.configured, true);
+  assert.equal(saved.model, 'gemini-3.8-flash');
+
+  const tested = handleLocalApi('testGeminiApiKey', {}, adminLogin.sessionToken);
+  assert.equal(tested.ok, true);
+  assert.equal(tested.modelUsed, 'gemini-3.8-flash');
 
   const expenseSvc = fs.readFileSync(path.join(__dirname, '../src/services/ExpenseService.js'), 'utf8');
-  assert.ok(expenseSvc.includes('gemini-2.5-flash'), 'ExpenseService.js harus menggunakan model gemini-2.5-flash');
+  assert.ok(expenseSvc.includes('gemini-3.8-flash'), 'ExpenseService.js harus menggunakan model utama gemini-3.8-flash');
+  assert.ok(expenseSvc.includes('gemini-flash-latest') && expenseSvc.includes('gemini-3.5-flash-lite'), 'ExpenseService.js harus memiliki fallback gemini-flash-latest & gemini-3.5-flash-lite');
+  assert.ok(expenseSvc.includes('_discoverGeminiFlashModels'), 'ExpenseService.js harus memiliki auto-discovery model Gemini aktif');
+  assert.ok(!expenseSvc.includes('gemini-2.5-flash'), 'ExpenseService.js tidak boleh lagi memakai gemini-2.5-flash yang deprecated');
   assert.ok(!expenseSvc.includes('gemini-1.5-flash'), 'ExpenseService.js tidak boleh lagi memakai gemini-1.5-flash yang retired');
+
+  const adminView = fs.readFileSync(path.join(__dirname, '../src/views/view-admin.html'), 'utf8');
+  const adminScripts = fs.readFileSync(path.join(__dirname, '../src/scripts/scripts-admin.html'), 'utf8');
+  assert.ok(adminView.includes('id="admin-gemini-api-key-input"') && adminView.includes('id="admin-gemini-status-badge"'), 'view-admin.html harus memiliki form konfigurasi Gemini AI OCR');
+  assert.ok(adminScripts.includes('saveGeminiConfigFromAdmin(') && adminScripts.includes('testGeminiConnectionFromAdmin('), 'scripts-admin.html harus memiliki handler simpan & tes koneksi Gemini');
 });
 
 test('Task 2.4: UI Catat Bon memiliki alokasi menu GoPay, diskon, pool peserta aman, dan Bagikan ke WA di Detail Bon', () => {
