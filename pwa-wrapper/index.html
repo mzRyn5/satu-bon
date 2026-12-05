@@ -102,14 +102,23 @@
     }
 
     .splash-logo-wrap {
-      width: 76px;
-      height: 76px;
-      border-radius: 20px;
-      background: var(--pwa-gradient);
+      width: 84px;
+      height: 84px;
+      border-radius: 22px;
+      overflow: hidden;
+      background: #0F141E;
+      border: 1px solid rgba(255, 255, 255, 0.12);
       display: flex;
       align-items: center;
       justify-content: center;
-      box-shadow: 0 12px 32px rgba(242, 78, 30, 0.28);
+      box-shadow: 0 14px 36px rgba(242, 78, 30, 0.24);
+    }
+
+    .splash-logo-img {
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+      display: block;
     }
 
     .splash-title {
@@ -127,18 +136,26 @@
       margin-top: 4px;
     }
 
-    .spinner {
+    .splash-loader-track {
       margin-top: 22px;
-      width: 28px;
-      height: 28px;
-      border: 3px solid var(--pwa-border);
-      border-top-color: #FF7A18;
-      border-radius: 50%;
-      animation: spin 0.75s linear infinite;
+      width: 112px;
+      height: 4px;
+      border-radius: 999px;
+      background: var(--pwa-border);
+      overflow: hidden;
     }
 
-    @keyframes spin {
-      to { transform: rotate(360deg); }
+    .splash-loader-bar {
+      width: 45%;
+      height: 100%;
+      border-radius: 999px;
+      background: var(--pwa-gradient);
+      animation: sb-slide 1.15s cubic-bezier(0.4, 0, 0.2, 1) infinite;
+    }
+
+    @keyframes sb-slide {
+      0% { transform: translateX(-100%); }
+      100% { transform: translateX(260%); }
     }
 
     /* Install Prompt Floating Banner */
@@ -224,15 +241,11 @@
   <!-- Loading Splash Screen -->
   <div id="splash-screen">
     <div class="splash-logo-wrap">
-      <svg width="40" height="40" viewBox="0 0 24 24" fill="none" aria-hidden="true">
-        <path d="M5 3v18l2.2-1.1L9.5 21 12 19.9 14.5 21l2.3-1.1L19 21V3l-2.2 1.1L14.5 3 12 4.1 9.5 3 7.2 4.1Z" fill="#FFFFFF"/>
-        <line x1="8.5" y1="9.5" x2="15.5" y2="9.5" stroke="#0F141E" stroke-width="1.8" stroke-linecap="round"/>
-        <line x1="8.5" y1="13.5" x2="13.5" y2="13.5" stroke="#F24E1E" stroke-width="1.8" stroke-linecap="round"/>
-      </svg>
+      <img src="icons/icon-192.png" alt="Satu Bon" class="splash-logo-img" />
     </div>
     <h1 class="splash-title">Satu Bon</h1>
     <p class="splash-subtitle">Semua bon, beres bareng.</p>
-    <div class="spinner"></div>
+    <div class="splash-loader-track"><div class="splash-loader-bar"></div></div>
   </div>
 
   <!-- Fullscreen Edge-to-Edge Application Iframe (Google Apps Script Backend) -->
@@ -294,8 +307,11 @@
     const btnInstall = document.getElementById('btn-do-install');
     const btnClose = document.getElementById('btn-close-banner');
 
+    const isStandalone = window.matchMedia('(display-mode: standalone)').matches || window.navigator.standalone === true;
+
     window.addEventListener('beforeinstallprompt', (e) => {
       e.preventDefault();
+      if (isStandalone) return;
       deferredPrompt = e;
       if (banner) setTimeout(() => banner.classList.add('show-banner'), 1500);
     });

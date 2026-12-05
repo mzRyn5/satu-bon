@@ -301,3 +301,41 @@ test('Task 2.4: UI Catat Bon memiliki alokasi menu GoPay, diskon, pool peserta a
   assert.ok(expensesScripts.includes('shareExpenseDetailToWA('), 'scripts-expenses.html harus memiliki fungsi shareExpenseDetailToWA');
   assert.ok(expensesScripts.includes('Bagikan ke WA'), 'Detail Bon harus menampilkan tombol Bagikan ke WA');
 });
+
+test('Task 2.5: Progressive Disclosure Catat Bon, Panduan Accordion Inline, dan Ikon PWA Solar Ember', () => {
+  const splitView = fs.readFileSync(path.join(__dirname, '../src/views/view-split.html'), 'utf8');
+  const splitScripts = fs.readFileSync(path.join(__dirname, '../src/scripts/scripts-split.html'), 'utf8');
+  const homeView = fs.readFileSync(path.join(__dirname, '../src/views/view-home.html'), 'utf8');
+  const pwaModal = fs.readFileSync(path.join(__dirname, '../src/modals/modal-pwa-guide.html'), 'utf8');
+  const pwaIndex = fs.readFileSync(path.join(__dirname, '../pwa-wrapper/index.html'), 'utf8');
+
+  // Progressive disclosure 2 kartu awal + Horizontal Progress Rail + chip tanggal
+  assert.ok(splitView.includes('id="split-entry-chooser"'), 'view-split.html harus memiliki layar awal #split-entry-chooser');
+  assert.ok(splitView.includes('id="split-step1-form-container"'), 'view-split.html harus membungkus form Langkah 1 dalam #split-step1-form-container');
+  assert.ok(splitView.includes('id="step-rail-1-2"'), 'view-split.html harus memakai Horizontal Progress Rail');
+  assert.ok(splitView.includes('id="split-date-chip-btn"'), 'view-split.html harus memiliki chip tanggal compact');
+  assert.ok(splitScripts.includes('chooseSplitEntryMethod('), 'scripts-split.html harus memiliki chooseSplitEntryMethod');
+
+  // Panduan inline accordion (bukan popup modal)
+  assert.ok(homeView.includes('id="home-guide-accordion-body"'), 'view-home.html harus memiliki accordion panduan inline');
+  assert.ok(homeView.includes('UI.toggleGuideAccordionItem('), 'view-home.html harus memiliki toggle per langkah accordion');
+
+  // Modal PWA bebas legacy Coffee & Splash screen memakai ikon baru
+  assert.ok(!pwaModal.includes('bg-coffee'), 'modal-pwa-guide.html tidak boleh memakai bg-coffee legacy');
+  assert.ok(!pwaModal.includes('text-coffee'), 'modal-pwa-guide.html tidak boleh memakai text-coffee legacy');
+  assert.ok(pwaIndex.includes('icons/icon-192.png'), 'pwa-wrapper/index.html harus memakai ikon baru');
+
+  // Seluruh 6 ikon PWA baru eksis & berukuran valid (> 500 bytes)
+  const iconFiles = [
+    'pwa-wrapper/favicon.png',
+    'pwa-wrapper/icons/icon-64.png',
+    'pwa-wrapper/icons/icon-192.png',
+    'pwa-wrapper/icons/icon-512.png',
+    'pwa-wrapper/icons/icon-maskable-192.png',
+    'pwa-wrapper/icons/icon-maskable-512.png'
+  ];
+  iconFiles.forEach(rel => {
+    const stat = fs.statSync(path.join(__dirname, '..', rel));
+    assert.ok(stat.size > 500, `${rel} harus valid dan non-kosong`);
+  });
+});

@@ -26,6 +26,7 @@
       participantChecked: {},
       userBreakdowns: {},
       wizardStep: 1, // 1 | 2 | 3
+      entryStage: 'CHOOSER', // 'CHOOSER' | 'OCR_UPLOAD' | 'FORM'
       inputMethod: 'OCR', // 'OCR' | 'MANUAL'
       expenseType: 'FOOD', // 'FOOD' | 'CUSTOM'
       payerUserId: ''
@@ -252,28 +253,44 @@
       const stepNumEl = document.getElementById('wizard-step-number');
       if (stepNumEl) stepNumEl.innerText = step;
 
-      // Stepper Tab Indicators
+      // Horizontal Progress Rail Indicators & Connectors
       const tabs = [
         document.getElementById('step-indicator-1'),
         document.getElementById('step-indicator-2'),
         document.getElementById('step-indicator-3')
       ];
+      const rail12 = document.getElementById('step-rail-1-2');
+      const rail23 = document.getElementById('step-rail-2-3');
+
+      if (rail12) rail12.style.width = step >= 2 ? '100%' : '0%';
+      if (rail23) rail23.style.width = step >= 3 ? '100%' : '0%';
 
       tabs.forEach((tab, idx) => {
         if (!tab) return;
         const tabStep = idx + 1;
         const circle = tab.querySelector('span:first-child');
         if (tabStep === step) {
-          tab.className = 'flex flex-col sm:flex-row items-center justify-center gap-1.5 sm:gap-2 py-2 px-1.5 sm:px-3 rounded-xl transition-all-fast btn-primary-ember font-bold text-xs cursor-pointer touch-target';
-          if (circle) circle.className = 'w-5 h-5 rounded-full bg-white/20 flex items-center justify-center text-[11px] font-mono-num shrink-0 font-bold text-white';
+          tab.className = 'flex items-center gap-2 py-1.5 px-2 rounded-xl transition-all-fast text-ink font-bold text-xs cursor-pointer touch-target shrink-0';
+          if (circle) {
+            circle.className = 'w-7 h-7 rounded-full btn-primary-ember flex items-center justify-center text-xs font-mono-num shrink-0 font-bold text-white';
+            circle.innerHTML = String(tabStep);
+          }
         } else if (tabStep < step) {
-          tab.className = 'flex flex-col sm:flex-row items-center justify-center gap-1.5 sm:gap-2 py-2 px-1.5 sm:px-3 rounded-xl transition-all-fast text-emerald-700 bg-emerald-50 font-bold text-xs cursor-pointer border border-emerald-200 touch-target';
-          if (circle) circle.className = 'w-5 h-5 rounded-full bg-emerald-600 flex items-center justify-center text-[11px] font-mono-num shrink-0 font-bold text-white';
+          tab.className = 'flex items-center gap-2 py-1.5 px-2 rounded-xl transition-all-fast text-emerald-600 font-bold text-xs cursor-pointer touch-target shrink-0';
+          if (circle) {
+            circle.className = 'w-7 h-7 rounded-full bg-emerald-600 flex items-center justify-center text-xs shrink-0 font-bold text-white';
+            circle.innerHTML = '<i data-lucide="check" class="w-3.5 h-3.5 text-white stroke-[2.75]"></i>';
+          }
         } else {
-          tab.className = 'flex flex-col sm:flex-row items-center justify-center gap-1.5 sm:gap-2 py-2 px-1.5 sm:px-3 rounded-xl transition-all-fast text-muted hover:text-ink hover:bg-surface font-semibold text-xs cursor-pointer touch-target';
-          if (circle) circle.className = 'w-5 h-5 rounded-full bg-surface border border-divider flex items-center justify-center text-[11px] font-mono-num shrink-0 font-bold text-ink';
+          tab.className = 'flex items-center gap-2 py-1.5 px-2 rounded-xl transition-all-fast text-muted hover:text-ink font-semibold text-xs cursor-pointer touch-target shrink-0';
+          if (circle) {
+            circle.className = 'w-7 h-7 rounded-full bg-surface border border-divider flex items-center justify-center text-xs font-mono-num shrink-0 font-bold text-muted';
+            circle.innerHTML = String(tabStep);
+          }
         }
       });
+
+      this._syncStickyBarVisibility();
 
       // Sticky Button Text & Icon
       const btnText = document.getElementById('sticky-wizard-btn-text');
@@ -332,24 +349,76 @@
       }
     },
 
-    setInputMethod(method) {
-      if (!['OCR', 'MANUAL'].includes(method)) method = 'OCR';
-      this._itemizedState.inputMethod = method;
+    _syncStickyBarVisibility() {
+      const stickyBar = document.getElementById('split-sticky-bottom-bar') || document.querySelector('#view-split .fixed.bottom-0');
+      if (!stickyBar) return;
+      const isChooserOrOcr = (this._itemizedState.wizardStep === 1) && (this._itemizedState.entryStage !== 'FORM');
+      stickyBar.classList.toggle('hidden', isChooserOrOcr);
+    },
 
-      const btnOcr = document.getElementById('btn-method-ocr');
-      const btnMan = document.getElementById('btn-method-manual');
-      const ocrSection = document.getElementById('container-ocr-section');
+    _applyEntryStage(stage) {
+      this._itemizedState.entryStage = stage;
+      const chooser = document.getElementById('split-entry-chooser');
+      const ocrSec = document.getElementById('container-ocr-section');
+      const formWrap = document.getElementById('split-step1-form-container');
 
-      if (method === 'OCR') {
-        if (btnOcr) btnOcr.className = 'py-2.5 px-3 rounded-lg text-xs font-bold transition-all-fast flex items-center justify-center gap-2 btn-primary-ember cursor-pointer touch-target';
-        if (btnMan) btnMan.className = 'py-2.5 px-3 rounded-lg text-xs font-semibold text-muted hover:text-ink hover:bg-canvas transition-all-fast flex items-center justify-center gap-2 cursor-pointer touch-target';
-        if (ocrSection) ocrSection.classList.remove('hidden');
-      } else {
-        if (btnMan) btnMan.className = 'py-2.5 px-3 rounded-lg text-xs font-bold transition-all-fast flex items-center justify-center gap-2 btn-primary-ember cursor-pointer touch-target';
-        if (btnOcr) btnOcr.className = 'py-2.5 px-3 rounded-lg text-xs font-semibold text-muted hover:text-ink hover:bg-canvas transition-all-fast flex items-center justify-center gap-2 cursor-pointer touch-target';
-        if (ocrSection) ocrSection.classList.add('hidden');
-      }
+      if (chooser) chooser.classList.toggle('hidden', stage !== 'CHOOSER');
+      if (ocrSec) ocrSec.classList.toggle('hidden', stage !== 'OCR_UPLOAD');
+      if (formWrap) formWrap.classList.toggle('hidden', stage !== 'FORM');
+
+      this._syncStickyBarVisibility();
       this.initLucide();
+    },
+
+    chooseSplitEntryMethod(method) {
+      if (!['OCR', 'MANUAL'].includes(method)) method = 'MANUAL';
+      this._itemizedState.inputMethod = method;
+      if (method === 'OCR') {
+        this._applyEntryStage('OCR_UPLOAD');
+      } else {
+        this._applyEntryStage('FORM');
+        setTimeout(() => {
+          const titleEl = document.getElementById('split-item-title');
+          if (titleEl && !titleEl.value) titleEl.focus();
+        }, 60);
+      }
+      this.calculateItemizedLivePreview();
+    },
+
+    resetSplitEntryStage() {
+      this._applyEntryStage('CHOOSER');
+    },
+
+    toggleSplitDateInput() {
+      const wrap = document.getElementById('split-date-input-wrap');
+      if (!wrap) return;
+      wrap.classList.toggle('hidden');
+      if (!wrap.classList.contains('hidden')) {
+        const input = document.getElementById('split-item-date');
+        if (input) input.focus();
+      }
+    },
+
+    updateDateChipLabel() {
+      const dateEl = document.getElementById('split-item-date');
+      const chipLabel = document.getElementById('split-date-chip-label');
+      if (!chipLabel) return;
+      const val = dateEl ? dateEl.value : '';
+      const todayStr = new Date().toISOString().split('T')[0];
+      if (!val || val === todayStr) {
+        chipLabel.innerText = 'Hari ini';
+        return;
+      }
+      try {
+        const d = new Date(val + 'T00:00:00');
+        chipLabel.innerText = d.toLocaleDateString('id-ID', { day: 'numeric', month: 'short', year: 'numeric' });
+      } catch (e) {
+        chipLabel.innerText = val;
+      }
+    },
+
+    setInputMethod(method) {
+      this.chooseSplitEntryMethod(method);
     },
 
     setExpenseType(type) {
@@ -369,19 +438,19 @@
       const subheading = document.getElementById('allocation-card-subheading');
 
       if (type === 'FOOD') {
-        if (cardFood) cardFood.className = 'flex items-start gap-3 p-3.5 rounded-xl border-2 border-papaya bg-papaya-light cursor-pointer transition-all-fast select-none';
-        if (cardCustom) cardCustom.className = 'flex items-start gap-3 p-3.5 rounded-xl border border-divider bg-surface hover:bg-canvas cursor-pointer transition-all-fast select-none';
+        if (cardFood) cardFood.className = 'py-2 px-3 rounded-lg text-xs font-bold bg-canvas text-ink border border-divider shadow-xs flex items-center justify-center gap-1.5 cursor-pointer transition-all-fast select-none';
+        if (cardCustom) cardCustom.className = 'py-2 px-3 rounded-lg text-xs font-semibold text-muted hover:text-ink border border-transparent flex items-center justify-center gap-1.5 cursor-pointer transition-all-fast select-none';
         if (badge) badge.innerText = 'Menu Struk';
         if (customBar) customBar.classList.add('hidden');
-        if (heading) heading.innerText = 'Piring Menu & Pembagian Teman';
-        if (subheading) subheading.innerText = 'Pilih menu makanan masing-masing atau centang menu sharing bersama.';
+        if (heading) heading.innerText = 'Alokasi Menu & Pembagian';
+        if (subheading) subheading.innerText = 'Ketuk nama teman pada tiap menu atau gunakan Bagi Rata Semua Menu.';
 
         this._itemizedState.activeCategories = ['Makan & Minum'];
         this.setSplitMode('ITEMIZED');
       } else {
-        if (cardCustom) cardCustom.className = 'flex items-start gap-3 p-3.5 rounded-xl border-2 border-papaya bg-papaya-light cursor-pointer transition-all-fast select-none';
-        if (cardFood) cardFood.className = 'flex items-start gap-3 p-3.5 rounded-xl border border-divider bg-surface hover:bg-canvas cursor-pointer transition-all-fast select-none';
-        if (badge) badge.innerText = 'Custom Expense';
+        if (cardCustom) cardCustom.className = 'py-2 px-3 rounded-lg text-xs font-bold bg-canvas text-ink border border-divider shadow-xs flex items-center justify-center gap-1.5 cursor-pointer transition-all-fast select-none';
+        if (cardFood) cardFood.className = 'py-2 px-3 rounded-lg text-xs font-semibold text-muted hover:text-ink border border-transparent flex items-center justify-center gap-1.5 cursor-pointer transition-all-fast select-none';
+        if (badge) badge.innerText = 'Nominal Langsung';
         if (customBar) customBar.classList.remove('hidden');
         if (heading) heading.innerText = 'Atur Pembagian Pengeluaran';
         if (subheading) subheading.innerText = 'Pilih metode pembagian: Bagi Rata, Porsi/Rasio, atau Nominal Manual.';
@@ -514,6 +583,8 @@
         }
 
         this.setExpenseType('FOOD');
+        this.updateDateChipLabel();
+        this._applyEntryStage('FORM');
         this.renderBillItems();
         this.calculateItemizedLivePreview();
         API.showToast('Struk berhasil dipindai oleh Gemini AI! Silakan periksa rincian di bawah.', 'success');
@@ -1100,9 +1171,12 @@
       const payerHidden = document.getElementById('split-item-payer');
       if (payerHidden) payerHidden.value = myId;
 
-      // 4. Inisialisasi Metode Input & Jenis Bon & Wizard Step 1
-      this.setInputMethod('OCR');
+      // 4. Inisialisasi Metode Input (Layar Awal Pilih Metode) & Jenis Bon & Wizard Step 1
+      const dateWrap = document.getElementById('split-date-input-wrap');
+      if (dateWrap) dateWrap.classList.add('hidden');
+      this.updateDateChipLabel();
       this.setExpenseType('FOOD');
+      this._applyEntryStage('CHOOSER');
       this.setWizardStep(1);
 
       // 5. Render UI & Preload Daftar Teman + Rekening di Background
@@ -1322,7 +1396,10 @@
         this._itemizedState.expenseType = (detectedMode === 'ITEMIZED') ? 'FOOD' : 'CUSTOM';
 
         State.setView('split');
-        this.setInputMethod('MANUAL');
+        const dateWrap = document.getElementById('split-date-input-wrap');
+        if (dateWrap) dateWrap.classList.add('hidden');
+        this.updateDateChipLabel();
+        this._applyEntryStage('FORM');
         this.setExpenseType(this._itemizedState.expenseType);
         if (detectedMode !== 'ITEMIZED') {
           this.setSplitMode(detectedMode);

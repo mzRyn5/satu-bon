@@ -36,25 +36,113 @@
     </div>
   </div>
 
-  <!-- Mini Strip Panduan (Membuka Modal Panduan Interaktif tanpa menggeser layout) -->
-  <div id="home-guide-slider-collapsed-banner" class="sb-card px-3.5 py-2.5 flex items-center justify-between gap-3">
-    <div class="flex items-center gap-2.5 min-w-0 flex-1">
-      <div class="w-7 h-7 rounded-lg bg-papaya-light border border-papaya flex items-center justify-center shrink-0">
-        <i data-lucide="sparkles" class="w-3.5 h-3.5 text-papaya"></i>
+  <!-- Panduan Cepat Satu Bon — Accordion Detail Inline (Tanpa Modal Popup) -->
+  <div id="home-guide-slider-collapsed-banner" class="sb-card overflow-hidden">
+    <div class="px-3.5 py-2.5 flex items-center justify-between gap-3">
+      <div class="flex items-center gap-2.5 min-w-0 flex-1">
+        <div class="w-7 h-7 rounded-lg bg-papaya-light border border-papaya flex items-center justify-center shrink-0">
+          <i data-lucide="sparkles" class="w-3.5 h-3.5 text-papaya"></i>
+        </div>
+        <div class="min-w-0 text-xs">
+          <span class="font-bold text-ink">Panduan Cepat Satu Bon</span>
+          <span class="text-muted hidden sm:inline ml-2">3 langkah praktis catat struk, alokasi menu, dan pelunasan.</span>
+        </div>
       </div>
-      <div class="min-w-0 text-xs">
-        <span class="font-bold text-ink">Panduan Cepat Satu Bon</span>
-        <span class="text-muted hidden sm:inline ml-2">3 langkah praktis catat struk, alokasi menu, dan pelunasan.</span>
+      <button
+        type="button"
+        id="btn-toggle-home-guide"
+        onclick="UI.openGuideModal()"
+        class="shrink-0 px-3 py-1.5 rounded-lg btn-secondary-carbon text-xs font-semibold flex items-center gap-1.5 cursor-pointer touch-target"
+      >
+        <i data-lucide="book-open" class="w-3.5 h-3.5 text-papaya pointer-events-none"></i>
+        <span id="btn-toggle-home-guide-text" class="pointer-events-none">Buka Panduan</span>
+        <i id="home-guide-master-chevron" data-lucide="chevron-down" class="w-3.5 h-3.5 text-muted transition-transform duration-200 pointer-events-none"></i>
+      </button>
+    </div>
+
+    <!-- Body Accordion Detail (Terlipat default, terbuka inline tanpa popup) -->
+    <div id="home-guide-accordion-body" class="hidden border-t border-divider bg-surface/50 divide-y divide-divider">
+      <!-- Langkah 1 -->
+      <div>
+        <button
+          type="button"
+          onclick="UI.toggleGuideAccordionItem(1)"
+          class="w-full px-4 py-3 flex items-center justify-between gap-3 text-left hover:bg-surface transition-all-fast cursor-pointer"
+        >
+          <div class="flex items-center gap-2.5 min-w-0">
+            <span class="w-6 h-6 rounded-full btn-primary-ember text-[11px] font-mono-num font-bold text-white flex items-center justify-center shrink-0">1</span>
+            <div class="min-w-0">
+              <span class="text-xs font-bold text-ink block truncate">Simpan Rekening Bank atau E-Wallet</span>
+              <span class="text-[11px] text-muted block truncate">Otomatis muncul di tagihan teman & pesan WhatsApp</span>
+            </div>
+          </div>
+          <i id="guide-acc-chevron-1" data-lucide="chevron-down" class="w-4 h-4 text-muted transition-transform duration-200 shrink-0" style="transform: rotate(180deg);"></i>
+        </button>
+        <div id="guide-acc-panel-1" class="px-4 pb-3.5 pl-12 space-y-2.5 text-xs text-muted leading-relaxed">
+          <p>
+            Daftarkan rekening BCA, Mandiri, BRI, atau e-wallet (GoPay, OVO, Dana) berstatus <strong class="text-ink">Publik</strong> di menu Akun. Nomor rekening otomatis tampil di rincian tagihan dan rekap WhatsApp agar teman bisa langsung menyalin dan transfer.
+          </p>
+          <button type="button" onclick="UI.openBankModal()" class="px-3 py-1.5 rounded-lg btn-secondary-carbon text-xs font-bold text-papaya inline-flex items-center gap-1.5 cursor-pointer">
+            <i data-lucide="credit-card" class="w-3.5 h-3.5"></i>
+            <span>Atur Rekening Sekarang</span>
+          </button>
+        </div>
+      </div>
+
+      <!-- Langkah 2 -->
+      <div>
+        <button
+          type="button"
+          onclick="UI.toggleGuideAccordionItem(2)"
+          class="w-full px-4 py-3 flex items-center justify-between gap-3 text-left hover:bg-surface transition-all-fast cursor-pointer"
+        >
+          <div class="flex items-center gap-2.5 min-w-0">
+            <span class="w-6 h-6 rounded-full bg-papaya-light border border-papaya text-[11px] font-mono-num font-bold text-papaya flex items-center justify-center shrink-0">2</span>
+            <div class="min-w-0">
+              <span class="text-xs font-bold text-ink block truncate">Catat Bon: Scan Struk AI atau Input Manual</span>
+              <span class="text-[11px] text-muted block truncate">Alokasi menu 1-ketuk ala GoPay + pajak & diskon proporsional</span>
+            </div>
+          </div>
+          <i id="guide-acc-chevron-2" data-lucide="chevron-down" class="w-4 h-4 text-muted transition-transform duration-200 shrink-0"></i>
+        </button>
+        <div id="guide-acc-panel-2" class="hidden px-4 pb-3.5 pl-12 space-y-2.5 text-xs text-muted leading-relaxed">
+          <p>
+            Pilih <strong class="text-ink">Scan / Upload Struk</strong> agar Gemini AI membaca menu dan pajak otomatis, atau pilih <strong class="text-ink">Input Manual</strong> untuk mengetik menu maupun nominal langsung. Lalu pilih teman, ketuk nama pemesan pada tiap menu, dan sistem memastikan total klop 100%.
+          </p>
+          <button type="button" onclick="UI.navigate('split')" class="px-3 py-1.5 rounded-lg btn-primary-ember text-xs font-bold text-white inline-flex items-center gap-1.5 cursor-pointer">
+            <i data-lucide="plus" class="w-3.5 h-3.5"></i>
+            <span>Mulai Catat Bon</span>
+          </button>
+        </div>
+      </div>
+
+      <!-- Langkah 3 -->
+      <div>
+        <button
+          type="button"
+          onclick="UI.toggleGuideAccordionItem(3)"
+          class="w-full px-4 py-3 flex items-center justify-between gap-3 text-left hover:bg-surface transition-all-fast cursor-pointer"
+        >
+          <div class="flex items-center gap-2.5 min-w-0">
+            <span class="w-6 h-6 rounded-full bg-emerald-500/15 border border-emerald-500/30 text-[11px] font-mono-num font-bold text-emerald-600 flex items-center justify-center shrink-0">3</span>
+            <div class="min-w-0">
+              <span class="text-xs font-bold text-ink block truncate">Bagikan ke WhatsApp & Tandai Lunas</span>
+              <span class="text-[11px] text-muted block truncate">Rekap otomatis, unggah bukti transfer, dan 1-klik lunas</span>
+            </div>
+          </div>
+          <i id="guide-acc-chevron-3" data-lucide="chevron-down" class="w-4 h-4 text-muted transition-transform duration-200 shrink-0"></i>
+        </button>
+        <div id="guide-acc-panel-3" class="hidden px-4 pb-3.5 pl-12 space-y-2 text-xs text-muted leading-relaxed">
+          <p>
+            Begitu bon disimpan, kirim ringkasan tagihan beserta nomor rekening langsung ke grup WhatsApp (atau bagikan ulang kapan saja dari panel <strong class="text-ink">Detail Bon</strong>). Saat teman mengirim bukti bayar, periksa lampirannya dan tandai lunas dengan 1 klik.
+          </p>
+          <div class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg bg-emerald-500/10 border border-emerald-500/25 text-[11px] font-semibold text-emerald-600">
+            <i data-lucide="shield-check" class="w-3.5 h-3.5"></i>
+            <span>Saldo & Riwayat Audit Ready</span>
+          </div>
+        </div>
       </div>
     </div>
-    <button
-      type="button"
-      onclick="UI.openGuideModal()"
-      class="shrink-0 px-3 py-1.5 rounded-lg btn-secondary-carbon text-xs font-semibold flex items-center gap-1.5 cursor-pointer touch-target"
-    >
-      <i data-lucide="book-open" class="w-3.5 h-3.5 text-papaya pointer-events-none"></i>
-      <span class="pointer-events-none">Buka Panduan</span>
-    </button>
   </div>
 
   <!-- Financial Command Grid: Carbon Cashflow Hero (Kiri) + Interactive SVG Chart (Kanan) -->

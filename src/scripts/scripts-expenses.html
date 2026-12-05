@@ -342,18 +342,35 @@
       `;
     },
 
-    // --- Modal Panduan Alur (Pengganti Slider Inline) ---
+    // --- Panduan Alur Inline Accordion (Tanpa Modal Popup) ---
     openGuideModal() {
-      const modal = document.getElementById('modal-guide');
-      if (modal) {
-        modal.classList.remove('hidden');
-        modal.classList.add('flex');
-        if (typeof this.initSwiperSlider === 'function') this.initSwiperSlider();
+      const body = document.getElementById('home-guide-accordion-body');
+      const btnText = document.getElementById('btn-toggle-home-guide-text');
+      const masterChevron = document.getElementById('home-guide-master-chevron');
+      if (body) {
+        const isOpening = body.classList.contains('hidden');
+        body.classList.toggle('hidden', !isOpening);
+        if (btnText) btnText.innerText = isOpening ? 'Tutup Panduan' : 'Buka Panduan';
+        if (masterChevron) masterChevron.style.transform = isOpening ? 'rotate(180deg)' : 'rotate(0deg)';
         this.initLucide();
+      } else {
+        const modal = document.getElementById('modal-guide');
+        if (modal) {
+          modal.classList.remove('hidden');
+          modal.classList.add('flex');
+          if (typeof this.initSwiperSlider === 'function') this.initSwiperSlider();
+          this.initLucide();
+        }
       }
     },
 
     closeGuideModal() {
+      const body = document.getElementById('home-guide-accordion-body');
+      const btnText = document.getElementById('btn-toggle-home-guide-text');
+      const masterChevron = document.getElementById('home-guide-master-chevron');
+      if (body) body.classList.add('hidden');
+      if (btnText) btnText.innerText = 'Buka Panduan';
+      if (masterChevron) masterChevron.style.transform = 'rotate(0deg)';
       const modal = document.getElementById('modal-guide');
       if (modal) {
         modal.classList.add('hidden');
@@ -363,6 +380,23 @@
       if (u && u.user_id) {
         try { localStorage.setItem('sb_guide_seen_' + u.user_id, '1'); } catch (e) {}
       }
+    },
+
+    toggleGuideAccordionItem(stepIndex) {
+      [1, 2, 3].forEach(idx => {
+        const panel = document.getElementById('guide-acc-panel-' + idx);
+        const chevron = document.getElementById('guide-acc-chevron-' + idx);
+        if (!panel) return;
+        if (idx === stepIndex) {
+          const willOpen = panel.classList.contains('hidden');
+          panel.classList.toggle('hidden', !willOpen);
+          if (chevron) chevron.style.transform = willOpen ? 'rotate(180deg)' : 'rotate(0deg)';
+        } else {
+          panel.classList.add('hidden');
+          if (chevron) chevron.style.transform = 'rotate(0deg)';
+        }
+      });
+      this.initLucide();
     },
 
     toggleGuideSlider() {

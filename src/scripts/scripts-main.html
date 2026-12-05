@@ -753,10 +753,10 @@
         const btn = document.getElementById('pwa-tab-btn-' + t);
         const content = document.getElementById('pwa-tab-content-' + t);
         if (t === tab) {
-          if (btn) btn.className = 'flex-1 py-1.5 rounded-xl bg-canvas text-coffee shadow-xs border border-divider transition-all flex items-center justify-center gap-1.5 font-bold';
+          if (btn) btn.className = 'flex-1 py-1.5 rounded-lg bg-canvas text-ink shadow-xs border border-divider transition-all-fast flex items-center justify-center gap-1.5 font-bold cursor-pointer';
           if (content) content.classList.remove('hidden');
         } else {
-          if (btn) btn.className = 'flex-1 py-1.5 rounded-xl text-muted hover:text-coffee hover:bg-canvas/50 transition-all flex items-center justify-center gap-1.5 font-medium';
+          if (btn) btn.className = 'flex-1 py-1.5 rounded-lg text-muted hover:text-ink hover:bg-canvas/50 border border-transparent transition-all-fast flex items-center justify-center gap-1.5 font-medium cursor-pointer';
           if (content) content.classList.add('hidden');
         }
       });
