@@ -291,7 +291,9 @@ test('Task 2.4: UI Catat Bon memiliki alokasi menu GoPay, diskon, pool peserta a
 
   assert.ok(splitView.includes('id="split-discount-amount"'), 'view-split.html harus memiliki input diskon');
   assert.ok(splitView.includes('id="split-menu-allocation-list"'), 'view-split.html harus memiliki container alokasi menu GoPay');
-  assert.ok(splitView.includes('id="btn-step3-inline-save"'), 'view-split.html harus memiliki tombol simpan Step 3');
+  assert.ok(splitView.includes('id="btn-save-itemized-expense"'), 'view-split.html harus memiliki CTA tunggal di sticky bar');
+  assert.ok(!splitView.includes('id="btn-step3-inline-save"'), 'view-split.html tidak boleh punya tombol simpan duplikat di luar sticky bar');
+  assert.ok(!splitView.includes('id="wizard-step-number"'), 'view-split.html tidak boleh menampilkan label Langkah x/y');
 
   assert.ok(splitScripts.includes('_getKnownParticipantsPool()'), 'scripts-split.html harus memakai _getKnownParticipantsPool agar currentUser selalu tersedia');
   assert.ok(splitScripts.includes('toggleMenuParticipantPill('), 'scripts-split.html harus memiliki toggleMenuParticipantPill');
@@ -316,9 +318,18 @@ test('Task 2.5: Progressive Disclosure Catat Bon, Panduan Accordion Inline, dan 
   assert.ok(splitView.includes('id="split-date-chip-btn"'), 'view-split.html harus memiliki chip tanggal compact');
   assert.ok(splitScripts.includes('chooseSplitEntryMethod('), 'scripts-split.html harus memiliki chooseSplitEntryMethod');
 
-  // Panduan inline accordion (bukan popup modal)
-  assert.ok(homeView.includes('id="home-guide-accordion-body"'), 'view-home.html harus memiliki accordion panduan inline');
-  assert.ok(homeView.includes('UI.toggleGuideAccordionItem('), 'view-home.html harus memiliki toggle per langkah accordion');
+  // Panduan inline slider (bukan accordion vertikal & bukan popup modal)
+  assert.ok(homeView.includes('id="home-guide-slider-body"'), 'view-home.html harus memiliki slider panduan inline');
+  assert.ok(homeView.includes('swiper guide-swiper'), 'view-home.html harus memakai Swiper slider');
+
+  // Layout login center & Config APP_LOGO_URL Solar Ember
+  const authView = fs.readFileSync(path.join(__dirname, '../src/views/view-auth.html'), 'utf8');
+  const stylesCss = fs.readFileSync(path.join(__dirname, '../src/styles/styles.html'), 'utf8');
+  const configJs = fs.readFileSync(path.join(__dirname, '../src/core/Config.js'), 'utf8');
+  assert.ok(authView.includes('max-w-md lg:max-w-4xl mx-auto'), 'view-auth.html harus memusatkan kartu login dengan mx-auto');
+  assert.ok(authView.includes('max-w-sm mx-auto'), 'view-auth.html harus memusatkan form di dalam kolom kanan');
+  assert.ok(stylesCss.includes('.bg-divider'), 'styles.html harus mendefinisikan .bg-divider untuk garis penghubung stepper');
+  assert.ok(!configJs.includes('#ff7a59'), 'Config.js APP_LOGO_URL tidak boleh memakai warna legacy #ff7a59');
 
   // Modal PWA bebas legacy Coffee & Splash screen memakai ikon baru
   assert.ok(!pwaModal.includes('bg-coffee'), 'modal-pwa-guide.html tidak boleh memakai bg-coffee legacy');

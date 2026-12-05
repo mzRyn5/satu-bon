@@ -8,7 +8,7 @@ const CONFIG = {
   TAGLINE: 'Semua bon, beres bareng.',
   VERSION: '2.0.0',
   PUBLIC_APP_URL: 'https://script.google.com/macros/s/AKfycbya7WbI8x_yDD3vNJEIbBqF_IdJa5c3BSZUpbLcHAf8-hVl0ih-BsGCa75XQtLiRASy/exec',
-  APP_LOGO_URL: "data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23ff7a59' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M4 2v20l2-1 2 1 2-1 2 1 2-1 2 1 2-1 2 1V2l-2 1-2-1-2 1-2-1-2 1-2-1-2 1Z' fill='%23FFF8F5' stroke='%23ff7a59' stroke-width='1.8'/%3E%3Cline x1='8' y1='7' x2='16' y2='7' stroke='%232b2523' stroke-width='1.8'/%3E%3Cline x1='8' y1='11' x2='16' y2='11' stroke='%232b2523' stroke-width='1.8'/%3E%3Cline x1='8' y1='15' x2='13' y2='15' stroke='%23ff7a59' stroke-width='1.8'/%3E%3C/svg%3E",
+  APP_LOGO_URL: "data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none'%3E%3Crect width='24' height='24' rx='6' fill='%230F141E'/%3E%3Crect x='6.5' y='5' width='12' height='15' rx='2' fill='%23F24E1E'/%3E%3Cpath d='M5 5.5A1.8 1.8 0 0 1 6.8 3.7h8.4A1.8 1.8 0 0 1 17 5.5v12.2l-1.5 1.3-1.5-1.3-1.5 1.3-1.5-1.3-1.5 1.3-1.5-1.3-1.5 1.3-1.5-1.3V5.5Z' fill='%23FFFFFF'/%3E%3Crect x='7.5' y='7.2' width='7' height='1.6' rx='0.8' fill='%230F141E'/%3E%3Crect x='7.5' y='10.4' width='4.8' height='1.6' rx='0.8' fill='%23FF7A18'/%3E%3Ccircle cx='13.6' cy='11.2' r='1' fill='%23F24E1E'/%3E%3C/svg%3E",
 
   // Keys untuk ScriptProperties
   PROPERTIES: {

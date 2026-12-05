@@ -1,13 +1,55 @@
 <!-- View: Autentikasi — Split Showcase Neo-Minimalist Fintech & 6-Box OTP -->
-<section id="view-auth" class="w-full min-h-[82vh] flex items-center justify-center py-6 sm:py-10">
-  <div class="w-full max-w-4xl grid grid-cols-1 lg:grid-cols-12 sb-card overflow-hidden">
+<section id="view-auth" class="w-full min-h-[calc(100dvh-4.5rem)] flex items-center justify-center py-6 sm:py-10 px-1">
+  <div class="w-full max-w-md lg:max-w-4xl mx-auto grid grid-cols-1 lg:grid-cols-12 sb-card overflow-hidden">
+
+    <!-- Banner Onboarding Mobile (< 1024px): Solar Ember on Carbon -->
+    <div class="lg:hidden sb-hero-card !rounded-none !border-0 px-5 py-4 flex items-center justify-between gap-3">
+      <div class="flex items-center gap-3 min-w-0">
+        <div class="w-10 h-10 rounded-xl flex items-center justify-center shrink-0 bg-[#0F141E] border border-white/15 shadow-sm">
+          <svg class="w-6 h-6" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+            <rect x="6" y="4.5" width="13.5" height="16.5" rx="2.5" fill="url(#sb-ember-auth-m)"/>
+            <path d="M4.5 5A2 2 0 0 1 6.5 3h9.5a2 2 0 0 1 2 2v13.5l-1.9 1.5-1.9-1.5-1.9 1.5-1.9-1.5-1.9 1.5-1.9-1.5-2.1 1.5V5Z" fill="#FFFFFF"/>
+            <rect x="7.5" y="7" width="7.5" height="1.8" rx="0.9" fill="#0F141E"/>
+            <rect x="7.5" y="10.6" width="5.2" height="1.8" rx="0.9" fill="url(#sb-ember-auth-m)"/>
+            <circle cx="14.2" cy="11.5" r="1.1" fill="url(#sb-ember-auth-m)"/>
+            <rect x="7.5" y="14" width="3.8" height="1.5" rx="0.75" fill="#94A3B8"/>
+            <defs>
+              <linearGradient id="sb-ember-auth-m" x1="4" y1="3" x2="20" y2="21" gradientUnits="userSpaceOnUse">
+                <stop stop-color="#FF7A18"/>
+                <stop offset="1" stop-color="#F24E1E"/>
+              </linearGradient>
+            </defs>
+          </svg>
+        </div>
+        <div class="min-w-0">
+          <div class="text-sm font-extrabold text-white leading-tight truncate">Satu Bon</div>
+          <div class="text-[11px] text-slate-300 truncate">Semua bon, beres bareng.</div>
+        </div>
+      </div>
+      <span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-white/10 text-white border border-white/15 shrink-0">100% Klop</span>
+    </div>
 
     <!-- Kolom Kiri (Desktop): Carbon Showcase Panel dengan Pratinjau Struk Presisi -->
     <div class="hidden lg:flex lg:col-span-5 sb-hero-card !rounded-none !border-0 p-8 flex-col justify-between">
       <div class="space-y-4">
-        <div class="inline-flex items-center gap-2 px-2.5 py-1 rounded-full text-[11px] font-semibold bg-white/10 text-white border border-white/15">
-          <span class="w-1.5 h-1.5 rounded-full bg-papaya"></span>
-          <span>Split Bill Precision Ledger</span>
+        <div class="flex items-center gap-2.5">
+          <div class="w-9 h-9 rounded-xl flex items-center justify-center shrink-0 bg-[#0F141E] border border-white/15">
+            <svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+              <rect x="6" y="4.5" width="13.5" height="16.5" rx="2.5" fill="url(#sb-ember-auth-d)"/>
+              <path d="M4.5 5A2 2 0 0 1 6.5 3h9.5a2 2 0 0 1 2 2v13.5l-1.9 1.5-1.9-1.5-1.9 1.5-1.9-1.5-1.9 1.5-1.9-1.5-2.1 1.5V5Z" fill="#FFFFFF"/>
+              <rect x="7.5" y="7" width="7.5" height="1.8" rx="0.9" fill="#0F141E"/>
+              <rect x="7.5" y="10.6" width="5.2" height="1.8" rx="0.9" fill="url(#sb-ember-auth-d)"/>
+              <circle cx="14.2" cy="11.5" r="1.1" fill="url(#sb-ember-auth-d)"/>
+              <rect x="7.5" y="14" width="3.8" height="1.5" rx="0.75" fill="#94A3B8"/>
+              <defs>
+                <linearGradient id="sb-ember-auth-d" x1="4" y1="3" x2="20" y2="21" gradientUnits="userSpaceOnUse">
+                  <stop stop-color="#FF7A18"/>
+                  <stop offset="1" stop-color="#F24E1E"/>
+                </linearGradient>
+              </defs>
+            </svg>
+          </div>
+          <span class="text-sm font-extrabold text-white tracking-tight">Satu Bon</span>
         </div>
         <h2 class="text-2xl font-extrabold text-white leading-tight">
           Semua bon,<br>beres bareng.
@@ -67,32 +109,13 @@
       </div>
     </div>
 
-    <!-- Kolom Kanan: Permukaan Form Autentikasi -->
-    <div class="lg:col-span-7 p-6 sm:p-8 flex flex-col justify-center bg-canvas">
-      <!-- Mobile Brand Header -->
-      <div class="mb-6 flex items-center justify-between">
-        <div class="flex items-center gap-2.5">
-          <div class="w-9 h-9 rounded-xl flex items-center justify-center shrink-0 lg:hidden bg-[#0F141E] border border-white/10 shadow-xs">
-            <svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" aria-hidden="true">
-              <rect x="6" y="4.5" width="13.5" height="16.5" rx="2.5" fill="url(#sb-ember-auth)"/>
-              <path d="M4.5 5A2 2 0 0 1 6.5 3h9.5a2 2 0 0 1 2 2v13.5l-1.9 1.5-1.9-1.5-1.9 1.5-1.9-1.5-1.9 1.5-1.9-1.5-2.1 1.5V5Z" fill="#FFFFFF"/>
-              <rect x="7.5" y="7" width="7.5" height="1.8" rx="0.9" fill="#0F141E"/>
-              <rect x="7.5" y="10.6" width="5.2" height="1.8" rx="0.9" fill="url(#sb-ember-auth)"/>
-              <circle cx="14.2" cy="11.5" r="1.1" fill="url(#sb-ember-auth)"/>
-              <rect x="7.5" y="14" width="3.8" height="1.5" rx="0.75" fill="#94A3B8"/>
-              <defs>
-                <linearGradient id="sb-ember-auth" x1="4" y1="3" x2="20" y2="21" gradientUnits="userSpaceOnUse">
-                  <stop stop-color="#FF7A18"/>
-                  <stop offset="1" stop-color="#F24E1E"/>
-                </linearGradient>
-              </defs>
-            </svg>
-          </div>
-          <div>
-            <h2 class="text-xl font-extrabold text-ink leading-tight">Masuk ke Satu Bon</h2>
-            <p class="text-xs text-muted mt-0.5">Kelola patungan dan pelunasan dengan rapi.</p>
-          </div>
-        </div>
+    <!-- Kolom Kanan: Permukaan Form Autentikasi (Selalu Center) -->
+    <div class="lg:col-span-7 p-6 sm:p-8 lg:p-10 flex flex-col justify-center bg-canvas">
+      <div class="w-full max-w-sm mx-auto">
+      <!-- Form Heading -->
+      <div class="mb-5 text-center lg:text-left">
+        <h2 class="text-xl font-extrabold text-ink leading-tight">Masuk ke Satu Bon</h2>
+        <p class="text-xs text-muted mt-1">Kelola patungan dan pelunasan dengan rapi.</p>
       </div>
 
       <!-- Segmented Pill Switcher: Masuk vs Daftar -->
@@ -259,6 +282,7 @@
           <button type="button" onclick="UI.hideForgotPassword()" class="font-semibold text-muted hover:text-ink cursor-pointer">Batal</button>
         </div>
       </form>
+      </div>
     </div>
 
   </div>
