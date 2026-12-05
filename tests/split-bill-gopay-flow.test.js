@@ -326,8 +326,9 @@ test('Task 2.5: Progressive Disclosure Catat Bon, Panduan Accordion Inline, dan 
   const authView = fs.readFileSync(path.join(__dirname, '../src/views/view-auth.html'), 'utf8');
   const stylesCss = fs.readFileSync(path.join(__dirname, '../src/styles/styles.html'), 'utf8');
   const configJs = fs.readFileSync(path.join(__dirname, '../src/core/Config.js'), 'utf8');
-  assert.ok(authView.includes('max-w-md lg:max-w-4xl mx-auto'), 'view-auth.html harus memusatkan kartu login dengan mx-auto');
+  assert.ok(authView.includes('max-w-md lg:max-w-3xl mx-auto'), 'view-auth.html harus memusatkan kartu login dengan mx-auto');
   assert.ok(authView.includes('max-w-sm mx-auto'), 'view-auth.html harus memusatkan form di dalam kolom kanan');
+  assert.ok(!authView.includes('100% Klop'), 'view-auth.html tidak boleh menampilkan badge 100% Klop');
   assert.ok(stylesCss.includes('.bg-divider'), 'styles.html harus mendefinisikan .bg-divider untuk garis penghubung stepper');
   assert.ok(!configJs.includes('#ff7a59'), 'Config.js APP_LOGO_URL tidak boleh memakai warna legacy #ff7a59');
 
@@ -360,6 +361,11 @@ test('Task 2.6: PWA SW v2, Motion Slider, Login Rapat, Sharing Per Unit (Cilok 1
 
   assert.ok(swJs.includes('satubon-pwa-v2'), 'pwa-wrapper/sw.js harus naik ke cache v2');
   assert.ok(stylesCss.includes('@keyframes sbGuideSlideIn'), 'styles.html harus memiliki animasi motion slider panduan');
+  assert.ok(stylesCss.includes('@keyframes sbMockupFloat') && stylesCss.includes('@keyframes sbMockupScan') && stylesCss.includes('@keyframes sbMockupFill'), 'styles.html harus memiliki keyframe animasi mockup panduan');
+  const homeView = fs.readFileSync(path.join(__dirname, '../src/views/view-home.html'), 'utf8');
+  assert.ok(homeView.includes('guide-mockup-float') && homeView.includes('guide-mockup-laser') && homeView.includes('guide-mockup-fill'), 'view-home.html harus menampilkan motion mockup pada slider panduan');
+  assert.ok(!homeView.includes('swiper-button-prev') && !homeView.includes('swiper-button-next'), 'view-home.html tidak boleh menampilkan panah kiri/kanan pada slider panduan');
+  assert.ok(!splitView.includes('(Per Item)') && !splitView.includes('(Total Item)'), 'view-split.html tidak boleh menampilkan suffix (Per Item)/(Total Item) pada dropdown kategori');
   assert.ok(!authView.includes('min-h-[calc(100dvh-4.5rem)]'), 'view-auth.html tidak boleh memiliki min-h berlebih yang menciptakan space kosong');
 
   // Multi-kategori adaptif + Modal Share WA ringkas + label Judul

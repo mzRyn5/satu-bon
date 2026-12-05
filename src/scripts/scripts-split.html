@@ -571,11 +571,9 @@
 
       if (!chipsEl) return;
       chipsEl.innerHTML = activeCats.map(cat => {
-        const isItemized = this._isItemizedCategory(cat);
         return `
           <span class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-lg text-[11px] font-bold bg-papaya-light text-papaya border border-papaya">
             <span>${cat}</span>
-            <span class="text-[9px] opacity-80 font-semibold">${isItemized ? 'Per Item' : 'Total Item'}</span>
             ${activeCats.length > 1 ? `
               <button type="button" onclick="UI.removeSplitCategory('${cat}')" class="hover:text-rose-600 cursor-pointer ml-0.5" title="Hapus kategori ${cat}" aria-label="Hapus kategori ${cat}">
                 <i data-lucide="x" class="w-3 h-3"></i>

@@ -60,78 +60,122 @@
       </button>
     </div>
 
-    <!-- Body Slider Inline (Terlipat default, terbuka sebagai Horizontal Swiper Slider) -->
+    <!-- Body Slider Inline (Horizontal Swiper Slider + Animated UI Mockups, Tanpa Panah) -->
     <div id="home-guide-slider-body" class="hidden border-t border-divider bg-surface/40 p-3 sm:p-4">
       <div class="swiper guide-swiper w-full rounded-xl overflow-hidden">
         <div class="swiper-wrapper">
 
-          <!-- Slide 1: Simpan Rekening -->
-          <div class="swiper-slide p-4 sm:p-5 pb-9 bg-canvas rounded-xl border border-divider flex flex-col justify-between gap-3 min-h-[175px]">
-            <div class="space-y-2">
-              <div class="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-papaya-light text-papaya border border-papaya">
-                <i data-lucide="credit-card" class="w-3.5 h-3.5"></i>
-                <span>1 &middot; Simpan Rekening</span>
+          <!-- Slide 1: Simpan Rekening + Animated Bank Card Mockup -->
+          <div class="swiper-slide p-4 sm:p-5 pb-9 bg-canvas rounded-xl border border-divider">
+            <div class="grid grid-cols-1 md:grid-cols-12 gap-4 items-center">
+              <div class="md:col-span-7 space-y-2.5">
+                <div class="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-papaya-light text-papaya border border-papaya">
+                  <i data-lucide="credit-card" class="w-3.5 h-3.5"></i>
+                  <span>1 &middot; Simpan Rekening</span>
+                </div>
+                <h4 class="text-sm sm:text-base font-extrabold text-ink leading-snug">Daftarkan Rekening Bank atau E-Wallet</h4>
+                <p class="text-xs text-muted leading-relaxed">
+                  Simpan rekening BCA, Mandiri, BRI, atau e-wallet berstatus Publik di menu Akun agar otomatis tampil di rincian tagihan &amp; rekap WhatsApp.
+                </p>
+                <div class="pt-0.5">
+                  <button type="button" onclick="UI.openBankModal()" class="text-xs font-bold text-papaya hover:underline cursor-pointer">Atur sekarang &rarr;</button>
+                </div>
               </div>
-              <h4 class="text-sm sm:text-base font-extrabold text-ink leading-snug">Daftarkan Rekening Bank atau E-Wallet</h4>
-              <p class="text-xs text-muted leading-relaxed">
-                Simpan rekening BCA, Mandiri, BRI, atau e-wallet berstatus Publik di menu Akun agar otomatis tampil di rincian tagihan &amp; rekap WhatsApp.
-              </p>
-            </div>
-            <div class="flex items-center justify-between pt-1">
-              <span class="text-[11px] text-muted flex items-center gap-1.5">
-                <i data-lucide="shield-check" class="w-3.5 h-3.5 text-emerald-500"></i>
-                <span>Otomatis tampil saat tagih teman</span>
-              </span>
-              <button type="button" onclick="UI.openBankModal()" class="text-xs font-bold text-papaya hover:underline cursor-pointer shrink-0">Atur sekarang &rarr;</button>
+              <div class="md:col-span-5">
+                <div class="guide-mockup-float p-3.5 rounded-xl bg-surface border border-divider space-y-2.5 relative overflow-hidden">
+                  <div class="flex items-center justify-between">
+                    <div class="flex items-center gap-2">
+                      <span class="w-7 h-7 rounded-lg btn-primary-ember flex items-center justify-center text-white text-[10px] font-bold">BCA</span>
+                      <div>
+                        <div class="text-[11px] font-bold text-ink">Rekening Utama</div>
+                        <div class="text-[10px] text-muted">Publik</div>
+                      </div>
+                    </div>
+                    <span class="inline-flex items-center gap-1 text-[10px] font-bold text-emerald-600">
+                      <span class="w-1.5 h-1.5 rounded-full bg-emerald-500 animate-ping"></span>
+                      Aktif
+                    </span>
+                  </div>
+                  <div class="p-2 rounded-lg bg-canvas border border-divider flex items-center justify-between">
+                    <span class="font-mono-num text-xs font-bold text-ink">7123 456 789</span>
+                    <span class="px-2 py-0.5 rounded text-[10px] font-bold btn-primary-ember text-white">Salin</span>
+                  </div>
+                </div>
+              </div>
             </div>
           </div>
 
-          <!-- Slide 2: Catat Bon & Alokasi 1-Ketuk -->
-          <div class="swiper-slide p-4 sm:p-5 pb-9 bg-canvas rounded-xl border border-divider flex flex-col justify-between gap-3 min-h-[175px]">
-            <div class="space-y-2">
-              <div class="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-papaya-light text-papaya border border-papaya">
-                <i data-lucide="scan-line" class="w-3.5 h-3.5"></i>
-                <span>2 &middot; Catat Bon &amp; Bagi Rata</span>
+          <!-- Slide 2: Scan Struk & Alokasi + Animated Laser Scan Mockup -->
+          <div class="swiper-slide p-4 sm:p-5 pb-9 bg-canvas rounded-xl border border-divider">
+            <div class="grid grid-cols-1 md:grid-cols-12 gap-4 items-center">
+              <div class="md:col-span-7 space-y-2.5">
+                <div class="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-papaya-light text-papaya border border-papaya">
+                  <i data-lucide="scan-line" class="w-3.5 h-3.5"></i>
+                  <span>2 &middot; Catat Bon &amp; Bagi Rata</span>
+                </div>
+                <h4 class="text-sm sm:text-base font-extrabold text-ink leading-snug">Scan Struk AI atau Catat Multi-Kategori</h4>
+                <p class="text-xs text-muted leading-relaxed">
+                  Foto struk dengan Gemini AI atau catat manual per item &amp; kategori lain. Ketuk nama teman atau atur jumlah unit langsung di Step 3.
+                </p>
+                <div class="pt-0.5">
+                  <button type="button" onclick="UI.navigate('split')" class="text-xs font-bold text-papaya hover:underline cursor-pointer">Catat bon &rarr;</button>
+                </div>
               </div>
-              <h4 class="text-sm sm:text-base font-extrabold text-ink leading-snug">Scan Struk AI atau Input Manual 1-Baris</h4>
-              <p class="text-xs text-muted leading-relaxed">
-                Pilih Scan Struk AI atau Input Manual, pilih teman, lalu ketuk nama pemesan di tiap menu. Ketuk lebih dari 1 nama untuk patungan otomatis!
-              </p>
-            </div>
-            <div class="flex items-center justify-between pt-1">
-              <span class="text-[11px] text-muted flex items-center gap-1.5">
-                <i data-lucide="cpu" class="w-3.5 h-3.5 text-papaya"></i>
-                <span>Pajak &amp; diskon proporsional 100% klop</span>
-              </span>
-              <button type="button" onclick="UI.navigate('split')" class="text-xs font-bold text-papaya hover:underline cursor-pointer shrink-0">Catat bon &rarr;</button>
+              <div class="md:col-span-5">
+                <div class="guide-mockup-float p-3.5 rounded-xl bg-surface border border-divider space-y-2 relative overflow-hidden">
+                  <div class="guide-mockup-laser"></div>
+                  <div class="flex items-center justify-between text-[11px]">
+                    <span class="font-bold text-ink">2x Nasi Goreng</span>
+                    <span class="font-mono-num font-bold text-ink">Rp60.000</span>
+                  </div>
+                  <div class="flex items-center justify-between text-[11px]">
+                    <span class="font-bold text-ink">10x Cilok</span>
+                    <span class="font-mono-num font-bold text-ink">Rp10.000</span>
+                  </div>
+                  <div class="flex items-center gap-1 pt-1">
+                    <span class="px-2 py-0.5 rounded-md text-[10px] font-bold btn-primary-ember text-white">Rani 4</span>
+                    <span class="px-2 py-0.5 rounded-md text-[10px] font-bold btn-primary-ember text-white">Budi 3</span>
+                    <span class="px-2 py-0.5 rounded-md text-[10px] font-bold btn-primary-ember text-white">Citra 3</span>
+                  </div>
+                </div>
+              </div>
             </div>
           </div>
 
-          <!-- Slide 3: Bagikan ke WA & Tandai Lunas -->
-          <div class="swiper-slide p-4 sm:p-5 pb-9 bg-canvas rounded-xl border border-divider flex flex-col justify-between gap-3 min-h-[175px]">
-            <div class="space-y-2">
-              <div class="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-emerald-500/15 text-emerald-600 border border-emerald-500/30">
-                <i data-lucide="check-check" class="w-3.5 h-3.5"></i>
-                <span>3 &middot; Share WA &amp; Pelunasan</span>
+          <!-- Slide 3: Share WA & Pelunasan + Animated Progress Mockup -->
+          <div class="swiper-slide p-4 sm:p-5 pb-9 bg-canvas rounded-xl border border-divider">
+            <div class="grid grid-cols-1 md:grid-cols-12 gap-4 items-center">
+              <div class="md:col-span-7 space-y-2.5">
+                <div class="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-[11px] font-bold bg-emerald-500/15 text-emerald-600 border border-emerald-500/30">
+                  <i data-lucide="check-check" class="w-3.5 h-3.5"></i>
+                  <span>3 &middot; Share WA &amp; Pelunasan</span>
+                </div>
+                <h4 class="text-sm sm:text-base font-extrabold text-ink leading-snug">Kirim Rekap WA &amp; Verifikasi 1-Klik Lunas</h4>
+                <p class="text-xs text-muted leading-relaxed">
+                  Bagikan rincian tagihan dan nomor rekening ke WhatsApp. Periksa bukti transfer di Detail Bon lalu tandai lunas dengan 1 klik.
+                </p>
               </div>
-              <h4 class="text-sm sm:text-base font-extrabold text-ink leading-snug">Kirim Rekap WA &amp; Verifikasi 1-Klik Lunas</h4>
-              <p class="text-xs text-muted leading-relaxed">
-                Bagikan ringkasan tagihan beserta nomor rekening langsung ke grup WhatsApp. Periksa bukti transfer di Detail Bon lalu tandai lunas dengan 1 klik.
-              </p>
-            </div>
-            <div class="flex items-center justify-between pt-1">
-              <span class="text-[11px] text-emerald-600 font-semibold flex items-center gap-1.5">
-                <i data-lucide="check-circle-2" class="w-3.5 h-3.5"></i>
-                <span>Saldo &amp; Riwayat Audit Ready</span>
-              </span>
+              <div class="md:col-span-5">
+                <div class="guide-mockup-float p-3.5 rounded-xl bg-surface border border-divider space-y-2.5">
+                  <div class="flex items-center justify-between">
+                    <span class="text-[11px] font-bold text-ink">Progres Pelunasan</span>
+                    <span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-emerald-500/15 text-emerald-600 border border-emerald-500/30">Lunas ✓</span>
+                  </div>
+                  <div class="w-full h-2 rounded-full bg-canvas overflow-hidden">
+                    <div class="guide-mockup-fill h-full rounded-full bg-emerald-500"></div>
+                  </div>
+                  <div class="flex items-center justify-between text-[10px] text-muted">
+                    <span>Bukti transfer terverifikasi</span>
+                    <span class="font-mono-num font-bold text-ink">3/3 Org</span>
+                  </div>
+                </div>
+              </div>
             </div>
           </div>
 
         </div>
 
-        <div class="swiper-pagination !bottom-1"></div>
-        <div class="swiper-button-prev !hidden sm:!flex !left-1"></div>
-        <div class="swiper-button-next !hidden sm:!flex !right-1"></div>
+        <div class="swiper-pagination !bottom-1.5"></div>
       </div>
     </div>
   </div>
