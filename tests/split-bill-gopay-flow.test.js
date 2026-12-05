@@ -362,20 +362,27 @@ test('Task 2.6: PWA SW v2, Motion Slider, Login Rapat, Sharing Per Unit (Cilok 1
   assert.ok(stylesCss.includes('@keyframes sbGuideSlideIn'), 'styles.html harus memiliki animasi motion slider panduan');
   assert.ok(!authView.includes('min-h-[calc(100dvh-4.5rem)]'), 'view-auth.html tidak boleh memiliki min-h berlebih yang menciptakan space kosong');
 
-  // Dropdown kategori compact + pilihan awal Scan Struk vs Catat Manual + radio Per Item / Total Item + label Total biaya
-  assert.ok(splitView.includes('id="split-category-select"'), 'view-split.html harus memakai dropdown kategori #split-category-select');
-  assert.ok(!splitView.includes('id="split-category-pills"'), 'view-split.html tidak boleh lagi memakai multi-pill kategori');
+  // Multi-kategori adaptif + Modal Share WA ringkas + label Judul
+  const waModal = fs.readFileSync(path.join(__dirname, '../src/modals/modal-split-success-wa.html'), 'utf8');
+  assert.ok(!waModal.includes('Preview Pesan WhatsApp'), 'modal-split-success-wa.html tidak boleh menampilkan Preview Pesan WhatsApp');
+  assert.ok(!waModal.includes('Ke Beranda'), 'modal-split-success-wa.html tidak boleh menampilkan tombol Ke Beranda');
+  assert.ok(splitView.includes('>Judul</label>'), 'view-split.html harus memakai label Judul saja');
+  assert.ok(splitView.includes('id="split-category-select"'), 'view-split.html harus memakai dropdown tambah kategori #split-category-select');
+  assert.ok(splitView.includes('id="split-active-categories-chips"'), 'view-split.html harus menampilkan chip kategori aktif');
+  assert.ok(splitView.includes('id="section-other-categories-container"'), 'view-split.html harus memiliki container biaya kategori non-itemized');
+  assert.ok(!splitView.includes('Jenis Input'), 'view-split.html tidak boleh lagi memakai radio Jenis Input');
   assert.ok(splitView.includes('Scan Struk') && splitView.includes('Catat Manual'), 'view-split.html harus memakai pilihan awal Scan Struk & Catat Manual');
-  assert.ok(splitView.includes('Per Item') && splitView.includes('Total Item'), 'view-split.html harus memiliki radio button Per Item & Total Item');
   assert.ok(!splitView.includes('Bagi Rata Semua Menu'), 'view-split.html tidak boleh menampilkan tombol Bagi Rata Semua Menu di Step 3');
   assert.ok(!splitView.includes('id="btn-split-add-participant-header"'), 'view-split.html tidak boleh menampilkan tombol Tambah di header Step 3');
-  assert.ok(splitView.includes('Total biaya:'), 'view-split.html harus memakai label Total biaya:');
   assert.ok(splitView.includes('id="toggle-fee-tax"'), 'view-split.html harus memiliki toggle ON/OFF Pajak');
   assert.ok(splitView.includes('id="toggle-fee-service"'), 'view-split.html harus memiliki toggle ON/OFF Service');
   assert.ok(splitView.includes('id="toggle-fee-discount"'), 'view-split.html harus memiliki toggle ON/OFF Diskon');
   assert.ok(splitView.includes('id="split-optional-fees-target-box"'), 'view-split.html harus memiliki target peserta biaya opsional di Step 3');
 
-  // Sharing Per Unit (free-text input & tanpa div Total Unit), Hover Tooltip, Popover Ringkasan kuantitas riil
+  // Sharing Per Unit (free-text input & tanpa div Total Unit), Multi-Kategori Adaptif, Hover Tooltip & Popover Ringkasan
+  assert.ok(splitScripts.includes('addSplitCategory('), 'scripts-split.html harus memiliki addSplitCategory');
+  assert.ok(splitScripts.includes('_isItemizedCategory('), 'scripts-split.html harus membedakan kategori per item (Makan & Minum, Belanja) vs total item');
+  assert.ok(splitScripts.includes('renderOtherCategoriesForm('), 'scripts-split.html harus merender form Nama Item + Total Biaya untuk kategori lain');
   assert.ok(splitScripts.includes('setMenuAllocationMode('), 'scripts-split.html harus memiliki setMenuAllocationMode');
   assert.ok(splitScripts.includes('stepMenuParticipantUnit('), 'scripts-split.html harus memiliki stepMenuParticipantUnit');
   assert.ok(splitScripts.includes('setMenuParticipantUnit('), 'scripts-split.html harus mendukung free-text input unit per teman');

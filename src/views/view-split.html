@@ -226,35 +226,19 @@
 
       <div class="sb-card p-4 sm:p-5 space-y-4">
 
-        <!-- Judul Bon -->
-        <div>
-          <label for="split-item-title" class="block text-xs font-bold text-ink mb-1.5">Judul / Nama Tempat</label>
-          <input
-            type="text"
-            id="split-item-title"
-            required
-            placeholder="Contoh: Kopi Kenangan, Makan Siang Tim, Bensin Tol"
-            class="w-full px-3.5 py-2.5 text-sm rounded-xl border border-divider focus:outline-none focus:border-papaya bg-surface focus:bg-canvas transition-all-fast font-semibold"
-          />
-        </div>
-
-        <!-- Kategori & Tanggal di Dalam Card (2 Kolom Rapi) -->
-        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
-          <div>
-            <label for="split-category-select" class="block text-xs font-bold text-ink mb-1.5">Kategori</label>
-            <select
-              id="split-category-select"
-              onchange="UI.selectSplitCategory(this.value)"
-              class="w-full px-3 py-2 text-xs sm:text-sm font-semibold rounded-xl border border-divider focus:outline-none focus:border-papaya bg-surface focus:bg-canvas text-ink cursor-pointer transition-all-fast"
-            >
-              <option value="Makan & Minum">Makan &amp; Minum</option>
-              <option value="Transportasi">Transportasi</option>
-              <option value="Hiburan">Hiburan</option>
-              <option value="Belanja">Belanja</option>
-              <option value="Lainnya">Lainnya</option>
-            </select>
+        <!-- Judul & Tanggal -->
+        <div class="grid grid-cols-1 sm:grid-cols-12 gap-3">
+          <div class="sm:col-span-8">
+            <label for="split-item-title" class="block text-xs font-bold text-ink mb-1.5">Judul</label>
+            <input
+              type="text"
+              id="split-item-title"
+              required
+              placeholder="Contoh: Kopi Kenangan, Makan Siang Tim, Trip Bandung"
+              class="w-full px-3.5 py-2 text-sm rounded-xl border border-divider focus:outline-none focus:border-papaya bg-surface focus:bg-canvas transition-all-fast font-semibold"
+            />
           </div>
-          <div>
+          <div class="sm:col-span-4">
             <label for="split-item-date" class="block text-xs font-bold text-ink mb-1.5">Tanggal</label>
             <input
               type="date"
@@ -265,47 +249,75 @@
           </div>
         </div>
 
-        <!-- Radio Button: Per Item vs Total Item -->
-        <div class="space-y-1.5">
-          <span class="block text-xs font-bold text-ink">Jenis Input</span>
-          <div class="flex items-center gap-4 pt-0.5">
-            <label id="card-type-food" role="button" onclick="UI.setExpenseType('FOOD')" class="inline-flex items-center gap-2 text-xs font-bold text-ink cursor-pointer select-none">
-              <input type="radio" name="expense_type_radio" value="FOOD" checked class="w-4 h-4 accent-[#F25C19] cursor-pointer" />
-              <span>Per Item</span>
-            </label>
-            <label id="card-type-custom" role="button" onclick="UI.setExpenseType('CUSTOM')" class="inline-flex items-center gap-2 text-xs font-semibold text-muted hover:text-ink cursor-pointer select-none">
-              <input type="radio" name="expense_type_radio" value="CUSTOM" class="w-4 h-4 accent-[#F25C19] cursor-pointer" />
-              <span>Total Item</span>
-            </label>
+        <!-- Multi-Kategori Biaya Adaptif (Boleh >1 kategori sekaligus dalam 1 bon) -->
+        <div class="space-y-2">
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <label for="split-category-select" class="text-xs font-bold text-ink">Kategori Biaya</label>
+            <div class="relative inline-flex items-center">
+              <i data-lucide="plus" class="w-3 h-3 text-papaya absolute left-2.5 pointer-events-none"></i>
+              <select
+                id="split-category-select"
+                onchange="if (this.value) { UI.addSplitCategory(this.value); this.value = ''; }"
+                aria-label="Tambah Kategori Biaya"
+                class="pl-7 pr-6 py-1 rounded-lg bg-surface border border-divider hover:border-papaya focus:outline-none focus:border-papaya text-[11px] font-bold text-ink cursor-pointer transition-all-fast"
+              >
+                <option value="">Tambah Kategori...</option>
+                <option value="Makan & Minum">Makan &amp; Minum (Per Item)</option>
+                <option value="Belanja">Belanja (Per Item)</option>
+                <option value="Transportasi">Transportasi (Total Item)</option>
+                <option value="Hiburan">Hiburan (Total Item)</option>
+                <option value="Lainnya">Lainnya (Total Item)</option>
+              </select>
+            </div>
+          </div>
+
+          <!-- Chip Kategori Aktif -->
+          <div id="split-active-categories-chips" class="flex flex-wrap items-center gap-1.5">
+            <!-- Diisi dinamis via UI.renderActiveCategoryChips() -->
+          </div>
+
+          <!-- Hidden compatibility hooks -->
+          <div class="hidden">
+            <span id="card-type-food" role="button"></span>
+            <span id="card-type-custom" role="button"></span>
           </div>
         </div>
 
-        <!-- KARTU DAFTAR ITEM (PER ITEM) -->
-        <div id="section-category-food" class="space-y-3.5 pt-2 border-t border-divider">
-          <div class="flex items-center justify-between">
-            <h3 class="text-xs font-bold text-ink uppercase tracking-wider">Daftar Item</h3>
-            <span id="split-items-count-badge" class="px-2 py-0.5 rounded-md text-[11px] font-mono-num font-bold bg-surface border border-divider text-muted">0 Item</span>
+        <!-- KARTU DAFTAR ITEM + BIAYA KATEGORI LAIN + BIAYA OPSIONAL UNIVERSAL -->
+        <div id="section-category-food" class="space-y-4 pt-2 border-t border-divider">
+
+          <!-- Bagian A: Daftar Item (Untuk Makan & Minum / Belanja) -->
+          <div id="section-food-items-wrapper" class="space-y-3">
+            <div class="flex items-center justify-between">
+              <h3 id="split-items-section-heading" class="text-xs font-bold text-ink uppercase tracking-wider">Daftar Item</h3>
+              <span id="split-items-count-badge" class="px-2 py-0.5 rounded-md text-[11px] font-mono-num font-bold bg-surface border border-divider text-muted">0 Item</span>
+            </div>
+
+            <!-- Baris Item -->
+            <div id="split-bill-items-list" class="space-y-2.5">
+              <!-- Diisi dinamis via UI.renderBillItems() -->
+            </div>
+
+            <!-- Tombol Tambah Baris Item -->
+            <button
+              type="button"
+              onclick="UI.addBillItem()"
+              class="w-full py-2.5 rounded-xl border border-dashed border-divider hover:border-papaya bg-surface hover:bg-papaya-light text-ink text-xs font-bold transition-all-fast flex items-center justify-center gap-1.5 cursor-pointer touch-target"
+            >
+              <i data-lucide="plus-circle" class="w-4 h-4 text-papaya"></i>
+              <span>Tambah Item</span>
+            </button>
+
+            <!-- Subtotal Item -->
+            <div class="flex items-center justify-between p-3 rounded-xl bg-surface border border-divider text-xs">
+              <span class="font-semibold text-muted">Subtotal Item</span>
+              <span id="split-subtotal-items" class="font-bold font-mono-num text-ink text-sm">Rp0</span>
+            </div>
           </div>
 
-          <!-- Baris Item -->
-          <div id="split-bill-items-list" class="space-y-2.5">
-            <!-- Diisi dinamis via UI.renderBillItems() -->
-          </div>
-
-          <!-- Tombol Tambah Baris Item -->
-          <button
-            type="button"
-            onclick="UI.addBillItem()"
-            class="w-full py-2.5 rounded-xl border border-dashed border-divider hover:border-papaya bg-surface hover:bg-papaya-light text-ink text-xs font-bold transition-all-fast flex items-center justify-center gap-1.5 cursor-pointer touch-target"
-          >
-            <i data-lucide="plus-circle" class="w-4 h-4 text-papaya"></i>
-            <span>Tambah Item</span>
-          </button>
-
-          <!-- Subtotal -->
-          <div class="flex items-center justify-between p-3 rounded-xl bg-surface border border-divider text-xs">
-            <span class="font-semibold text-muted">Subtotal</span>
-            <span id="split-subtotal-items" class="font-bold font-mono-num text-ink text-sm">Rp0</span>
+          <!-- Bagian B: Kategori Biaya Total Item (Transportasi, Hiburan, Lainnya — Nama Item + Total Biaya) -->
+          <div id="section-other-categories-container" class="space-y-3 hidden">
+            <!-- Diisi dinamis via UI.renderOtherCategoriesForm() -->
           </div>
 
           <!-- Accordion Pajak, Service & Diskon (Opsional — Default OFF, tidak otomatis membebani) -->
