@@ -381,29 +381,31 @@
     _applyEntryStage(stage) {
       this._itemizedState.entryStage = stage;
       const chooser = document.getElementById('split-entry-chooser');
-      const ocrSec = document.getElementById('container-ocr-section');
       const formWrap = document.getElementById('split-step1-form-container');
 
       if (chooser) chooser.classList.toggle('hidden', stage !== 'CHOOSER');
-      if (ocrSec) ocrSec.classList.toggle('hidden', stage !== 'OCR_UPLOAD');
       if (formWrap) formWrap.classList.toggle('hidden', stage !== 'FORM');
 
       this._syncStickyBarVisibility();
       this.initLucide();
     },
 
+    chooseSplitTypeEntry(type) {
+      const targetType = (type === 'CUSTOM') ? 'CUSTOM' : 'FOOD';
+      this.setExpenseType(targetType);
+      this._applyEntryStage('FORM');
+      setTimeout(() => {
+        const titleEl = document.getElementById('split-item-title');
+        if (titleEl && !titleEl.value) titleEl.focus();
+      }, 60);
+      this.calculateItemizedLivePreview();
+    },
+
     chooseSplitEntryMethod(method) {
       if (!['OCR', 'MANUAL'].includes(method)) method = 'MANUAL';
       this._itemizedState.inputMethod = method;
-      if (method === 'OCR') {
-        this._applyEntryStage('OCR_UPLOAD');
-      } else {
-        this._applyEntryStage('FORM');
-        setTimeout(() => {
-          const titleEl = document.getElementById('split-item-title');
-          if (titleEl && !titleEl.value) titleEl.focus();
-        }, 60);
-      }
+      this.setExpenseType('FOOD');
+      this._applyEntryStage('FORM');
       this.calculateItemizedLivePreview();
     },
 
@@ -460,21 +462,17 @@
       const subheading = document.getElementById('allocation-card-subheading');
 
       if (type === 'FOOD') {
-        if (cardFood) cardFood.className = 'py-2 px-3 rounded-lg text-xs font-bold bg-canvas text-ink border border-divider shadow-xs flex items-center justify-center gap-1.5 cursor-pointer transition-all-fast select-none';
-        if (cardCustom) cardCustom.className = 'py-2 px-3 rounded-lg text-xs font-semibold text-muted hover:text-ink border border-transparent flex items-center justify-center gap-1.5 cursor-pointer transition-all-fast select-none';
-        if (badge) badge.innerText = 'Bagi Per Item';
+        if (badge) badge.innerText = 'Per Item';
         if (customBar) customBar.classList.add('hidden');
         if (heading) heading.innerText = 'Alokasi Item & Pembagian';
-        if (subheading) subheading.innerText = 'Pilih Bagi Rata atau Per Unit (mis. cilok 10 tusuk) pada tiap item.';
+        if (subheading) subheading.innerText = 'Pilih Bagi Rata atau Per Unit pada tiap item.';
 
         this._itemizedState.activeCategories = ['Makan & Minum'];
         this.setSplitMode('ITEMIZED');
       } else {
-        if (cardCustom) cardCustom.className = 'py-2 px-3 rounded-lg text-xs font-bold bg-canvas text-ink border border-divider shadow-xs flex items-center justify-center gap-1.5 cursor-pointer transition-all-fast select-none';
-        if (cardFood) cardFood.className = 'py-2 px-3 rounded-lg text-xs font-semibold text-muted hover:text-ink border border-transparent flex items-center justify-center gap-1.5 cursor-pointer transition-all-fast select-none';
-        if (badge) badge.innerText = 'Bagi Rata';
+        if (badge) badge.innerText = 'Keseluruhan';
         if (customBar) customBar.classList.remove('hidden');
-        if (heading) heading.innerText = 'Atur Pembagian Pengeluaran';
+        if (heading) heading.innerText = 'Atur Pembagian Keseluruhan';
         if (subheading) subheading.innerText = 'Default Bagi Rata langsung siap simpan, atau sesuaikan Rasio / Manual.';
 
         this._itemizedState.activeCategories = ['Lainnya'];
@@ -492,13 +490,10 @@
       this._itemizedState.selectedCategory = catName || 'Makan & Minum';
       const catHidden = document.getElementById('split-item-category');
       if (catHidden) catHidden.value = this._itemizedState.selectedCategory;
-
-      document.querySelectorAll('#split-category-pills [data-split-cat]').forEach(btn => {
-        const isActive = btn.getAttribute('data-split-cat') === this._itemizedState.selectedCategory;
-        btn.className = isActive
-          ? 'px-2.5 py-1 rounded-lg text-[11px] font-bold bg-papaya-light text-papaya border border-papaya shrink-0 cursor-pointer transition-all-fast'
-          : 'px-2.5 py-1 rounded-lg text-[11px] font-semibold bg-surface text-muted border border-divider hover:text-ink shrink-0 cursor-pointer transition-all-fast';
-      });
+      const catSelect = document.getElementById('split-category-select');
+      if (catSelect && catSelect.value !== this._itemizedState.selectedCategory) {
+        catSelect.value = this._itemizedState.selectedCategory;
+      }
     },
 
     _ensureFeeConfig() {
@@ -1955,22 +1950,12 @@
       if (!modal) return;
       modal.classList.remove('hidden');
 
-      // Pastikan data registered users terisi
-      let users = State.get().allUsersForPicker;
-      if (!users || users.length === 0) {
-        users = await API.call('getAllUsersForPicker');
-        State.setAllUsersForPicker(users);
+      const nameInput = document.getElementById('modal-manual-participant-name');
+      if (nameInput) {
+        nameInput.value = '';
+        setTimeout(() => nameInput.focus(), 50);
       }
 
-      this._modalUserFilterQuery = '';
-      const searchInput = document.getElementById('modal-search-user-input');
-      if (searchInput) {
-        searchInput.value = '';
-        setTimeout(() => searchInput.focus(), 50);
-      }
-
-      this.switchAddParticipantTab('registered');
-      this.renderRegisteredUsersInModal();
       this.renderCustomGuestsInModal();
       this.initLucide();
     },
@@ -2776,32 +2761,21 @@
         }
 
         const modeToggleHtml = `
-          <div class="p-0.5 rounded-lg bg-canvas border border-divider inline-flex items-center gap-0.5 text-[10px] shrink-0">
-            <button type="button" onclick="UI.setMenuAllocationMode('${it.id}', 'EQUAL')" class="px-2 py-0.5 rounded-md font-bold cursor-pointer transition-all-fast ${!isUnitMode ? 'bg-papaya-light text-papaya' : 'text-muted hover:text-ink'}">Bagi Rata</button>
-            <button type="button" onclick="UI.setMenuAllocationMode('${it.id}', 'UNIT')" class="px-2 py-0.5 rounded-md font-bold cursor-pointer transition-all-fast ${isUnitMode ? 'bg-papaya-light text-papaya' : 'text-muted hover:text-ink'}">Per Unit</button>
+          <div class="relative group shrink-0">
+            <div class="p-0.5 rounded-lg bg-canvas border border-divider inline-flex items-center gap-0.5 text-[10px]" title="Input harga per item/unit di Langkah 1 agar pembagian akurat">
+              <button type="button" onclick="UI.setMenuAllocationMode('${it.id}', 'EQUAL')" class="px-2 py-0.5 rounded-md font-bold cursor-pointer transition-all-fast ${!isUnitMode ? 'bg-papaya-light text-papaya' : 'text-muted hover:text-ink'}">Bagi Rata</button>
+              <button type="button" onclick="UI.setMenuAllocationMode('${it.id}', 'UNIT')" class="px-2 py-0.5 rounded-md font-bold cursor-pointer transition-all-fast ${isUnitMode ? 'bg-papaya-light text-papaya' : 'text-muted hover:text-ink'}">Per Unit</button>
+            </div>
+            <div class="pointer-events-none opacity-0 group-hover:opacity-100 transition-opacity duration-150 absolute right-0 top-full mt-1.5 z-30 w-52 p-2 rounded-lg bg-[#0F141E] text-white text-[10px] leading-snug shadow-lg border border-white/10">
+              Tips: Input <strong>harga per item/unit</strong> di Langkah 1 agar hasil pembagian akurat.
+            </div>
           </div>
         `;
 
         let allocationBodyHtml = '';
         if (isUnitMode) {
-          const perUnitApprox = Math.round(itemTotal / unitTotal);
           allocationBodyHtml = `
-            <div class="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-divider text-[11px]">
-              <div class="flex items-center gap-1.5">
-                <span class="font-semibold text-muted">Total Unit:</span>
-                <input
-                  type="number"
-                  min="1"
-                  max="999"
-                  value="${unitTotal}"
-                  onchange="UI.setMenuUnitTotal('${it.id}', this.value)"
-                  class="w-16 px-2 py-1 text-xs font-bold font-mono-num text-center rounded-lg border border-divider bg-canvas text-ink focus:outline-none focus:border-papaya"
-                />
-                <span class="text-muted font-mono-num">(${State.formatCurrency(perUnitApprox)}/unit)</span>
-              </div>
-              <span class="text-muted">Atur jumlah unit per teman</span>
-            </div>
-            <div class="flex flex-wrap items-center gap-1.5 pt-1">
+            <div class="flex flex-wrap items-center gap-1.5 pt-2 border-t border-divider">
               ${allParticipants.map(p => {
                 const entry = (this._itemizedState.participantAssignments[p.user_id] || []).find(a => a.itemId === it.id);
                 const myUnits = entry ? entry.qty : 0;
@@ -2952,12 +2926,113 @@
                 <div class="text-[11px] text-muted truncate mt-0.5">${detailLine}</div>
               </div>
             </div>
-            <span id="itemized-summary-badge-${p.user_id}" class="font-bold font-mono-num text-sm text-ink shrink-0">
-              ${State.formatCurrency(ps.finalShare)}
-            </span>
+            <div class="flex items-center gap-2 shrink-0">
+              <span id="itemized-summary-badge-${p.user_id}" class="font-bold font-mono-num text-sm text-ink">
+                ${State.formatCurrency(ps.finalShare)}
+              </span>
+              <div class="relative">
+                <button
+                  type="button"
+                  onclick="UI.toggleItemizedSummaryPopover('${p.user_id}', event)"
+                  class="p-1.5 rounded-lg border border-divider hover:border-papaya bg-surface hover:bg-papaya-light text-muted hover:text-papaya transition-all-fast cursor-pointer"
+                  title="Lihat rincian tagihan ${p.display_name}"
+                  aria-label="Rincian tagihan ${p.display_name}"
+                >
+                  <i data-lucide="info" class="w-3.5 h-3.5"></i>
+                </button>
+                <div id="summary-popover-${p.user_id}" class="hidden absolute right-0 bottom-9 z-50 w-72 sm:w-80 max-w-[calc(100vw-2rem)] p-3.5 rounded-2xl bg-canvas border border-divider shadow-2xl text-left text-xs space-y-2 pointer-events-auto">
+                  <!-- Diisi dinamis via UI.toggleItemizedSummaryPopover -->
+                </div>
+              </div>
+            </div>
           </div>
         `;
       }).join('');
+    },
+
+    toggleItemizedSummaryPopover(userId, event) {
+      if (event) event.stopPropagation();
+      const popoverEl = document.getElementById('summary-popover-' + userId);
+      if (!popoverEl) return;
+
+      document.querySelectorAll('[id^="summary-popover-"]').forEach(el => {
+        if (el !== popoverEl) el.classList.add('hidden');
+      });
+
+      const isOpening = popoverEl.classList.contains('hidden');
+      if (!isOpening) {
+        popoverEl.classList.add('hidden');
+        return;
+      }
+
+      const bd = (this._itemizedState.userBreakdowns && this._itemizedState.userBreakdowns[userId]) || {
+        userName: 'Peserta',
+        items: [],
+        itemSubtotal: 0,
+        discountShare: 0,
+        taxShare: 0,
+        taxRatePercent: 0,
+        serviceShare: 0,
+        otherShares: [],
+        finalShare: 0
+      };
+
+      const itemsHtml = (bd.items && bd.items.length > 0)
+        ? bd.items.map(it => `
+            <div class="flex items-center justify-between gap-2 text-[11px] py-0.5">
+              <span class="text-ink truncate">${it.isSharing ? 'Patungan' : (it.unitTotal ? `${it.qty}/${it.unitTotal} unit` : `${it.qty}x`)} ${it.name}</span>
+              <span class="font-semibold font-mono-num text-ink shrink-0">${State.formatCurrency(it.subtotal)}</span>
+            </div>
+          `).join('')
+        : '<div class="text-[11px] text-muted italic">Belum ada item dipilih</div>';
+
+      const othersHtml = (bd.otherShares || []).map(o => `
+        <div class="flex items-center justify-between text-[11px] text-muted py-0.5">
+          <span>+ ${o.name}</span>
+          <span class="font-semibold font-mono-num text-ink">${State.formatCurrency(o.amount)}</span>
+        </div>
+      `).join('');
+
+      popoverEl.innerHTML = `
+        <div class="flex items-center justify-between border-b border-divider pb-2">
+          <span class="font-bold text-ink text-xs truncate">Rincian: ${bd.userName}</span>
+          <button type="button" onclick="document.getElementById('summary-popover-${userId}').classList.add('hidden')" class="text-muted hover:text-ink p-0.5 rounded cursor-pointer">
+            <i data-lucide="x" class="w-3.5 h-3.5"></i>
+          </button>
+        </div>
+        <div class="space-y-1 max-h-48 overflow-y-auto pr-0.5">
+          ${itemsHtml}
+          <div class="flex items-center justify-between text-[11px] font-bold border-t border-divider pt-1.5 text-ink">
+            <span>Subtotal Item</span>
+            <span class="font-mono-num">${State.formatCurrency(bd.itemSubtotal)}</span>
+          </div>
+          ${bd.discountShare > 0 ? `
+            <div class="flex items-center justify-between text-[11px] text-emerald-600 py-0.5">
+              <span>- Diskon</span>
+              <span class="font-semibold font-mono-num">-${State.formatCurrency(bd.discountShare)}</span>
+            </div>
+          ` : ''}
+          ${bd.taxShare > 0 ? `
+            <div class="flex items-center justify-between text-[11px] text-muted py-0.5">
+              <span>+ Pajak (${bd.taxRatePercent || 0}%)</span>
+              <span class="font-semibold font-mono-num text-ink">${State.formatCurrency(bd.taxShare)}</span>
+            </div>
+          ` : ''}
+          ${bd.serviceShare > 0 ? `
+            <div class="flex items-center justify-between text-[11px] text-muted py-0.5">
+              <span>+ Service Charge</span>
+              <span class="font-semibold font-mono-num text-ink">${State.formatCurrency(bd.serviceShare)}</span>
+            </div>
+          ` : ''}
+          ${othersHtml}
+        </div>
+        <div class="flex items-center justify-between border-t border-divider pt-2 text-xs font-extrabold text-ink">
+          <span>Total Tagihan</span>
+          <span class="text-sm font-mono-num text-papaya">${State.formatCurrency(bd.finalShare)}</span>
+        </div>
+      `;
+      popoverEl.classList.remove('hidden');
+      this.initLucide();
     },
 
     // --- Render Participant Cards & Assignments (Filtered, Deletable, Pagination 5 User) ---
