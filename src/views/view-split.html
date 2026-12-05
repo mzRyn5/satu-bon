@@ -74,85 +74,178 @@
       <input type="hidden" id="split-item-category" value="Makan & Minum" />
     </div>
 
-    <!-- STAGE 1A: LAYAR AWAL PILIH JENIS BON (Hanya 2 Kartu: Per Item vs Keseluruhan) -->
+    <!-- STAGE 1A: LAYAR AWAL PILIH METODE (Scan Struk vs Catat Manual) -->
     <div id="split-entry-chooser" class="space-y-4 py-1">
       <div class="text-center space-y-1">
-        <h2 class="text-base sm:text-lg font-extrabold text-ink tracking-tight">Pilih jenis pembagian bon</h2>
-        <p class="text-xs text-muted">Tentukan apakah bon dirinci per barang atau langsung dibagi dari total keseluruhan.</p>
+        <h2 class="text-base sm:text-lg font-extrabold text-ink tracking-tight">Mau catat bon dengan cara apa?</h2>
+        <p class="text-xs text-muted">Pilih pindai struk otomatis atau catat manual.</p>
       </div>
 
       <div class="grid grid-cols-1 sm:grid-cols-2 gap-3.5" role="tablist">
-        <!-- Kartu 1: Per Item -->
+        <!-- Kartu 1: Scan Struk -->
         <button
           type="button"
-          id="card-type-food"
+          id="btn-method-ocr"
           role="button"
-          onclick="UI.chooseSplitTypeEntry('FOOD')"
+          onclick="UI.setInputMethod('OCR')"
           class="sb-card p-5 text-left hover:border-papaya transition-all-fast cursor-pointer group flex flex-col justify-between gap-4 touch-target"
         >
           <div class="flex items-start justify-between gap-3">
             <div class="w-11 h-11 rounded-xl flex items-center justify-center shrink-0" style="background: var(--brand-gradient);">
-              <i data-lucide="list-checks" class="w-5 h-5 text-white"></i>
+              <i data-lucide="scan-line" class="w-5 h-5 text-white"></i>
             </div>
-            <span class="px-2 py-0.5 rounded-md text-[10px] font-bold bg-papaya-light text-papaya border border-papaya">Bisa Scan AI</span>
+            <span class="px-2 py-0.5 rounded-md text-[10px] font-bold bg-papaya-light text-papaya border border-papaya">Gemini AI</span>
           </div>
           <div>
             <div class="text-sm font-extrabold text-ink group-hover:text-papaya transition-colors flex items-center justify-between gap-2">
-              <span>Per Item</span>
+              <span>Scan Struk</span>
               <i data-lucide="arrow-right" class="w-4 h-4 text-muted group-hover:text-papaya transition-transform group-hover:translate-x-0.5"></i>
             </div>
-            <p class="text-xs text-muted mt-1 leading-relaxed">Rinci tiap menu atau barang (makan, belanja, jajan, tiket). Mendukung Scan Struk AI &amp; bagi per unit.</p>
+            <p class="text-xs text-muted mt-1 leading-relaxed">Foto atau unggah struk kasir, daftar item dan pajak langsung terbaca otomatis.</p>
           </div>
         </button>
 
-        <!-- Kartu 2: Keseluruhan -->
+        <!-- Kartu 2: Catat Manual -->
         <button
           type="button"
-          id="card-type-custom"
+          id="btn-method-manual"
           role="button"
-          onclick="UI.chooseSplitTypeEntry('CUSTOM')"
+          onclick="UI.setInputMethod('MANUAL')"
           class="sb-card p-5 text-left hover:border-papaya transition-all-fast cursor-pointer group flex flex-col justify-between gap-4 touch-target"
         >
           <div class="flex items-start justify-between gap-3">
             <div class="w-11 h-11 rounded-xl bg-surface border border-divider flex items-center justify-center shrink-0">
-              <i data-lucide="users" class="w-5 h-5 text-ink"></i>
+              <i data-lucide="pen-line" class="w-5 h-5 text-ink"></i>
             </div>
-            <span class="px-2 py-0.5 rounded-md text-[10px] font-bold bg-surface text-muted border border-divider">Cepat &amp; Praktis</span>
+            <span class="px-2 py-0.5 rounded-md text-[10px] font-bold bg-surface text-muted border border-divider">Cepat &amp; Fleksibel</span>
           </div>
           <div>
             <div class="text-sm font-extrabold text-ink group-hover:text-papaya transition-colors flex items-center justify-between gap-2">
-              <span>Keseluruhan</span>
+              <span>Catat Manual</span>
               <i data-lucide="arrow-right" class="w-4 h-4 text-muted group-hover:text-papaya transition-transform group-hover:translate-x-0.5"></i>
             </div>
-            <p class="text-xs text-muted mt-1 leading-relaxed">Cukup isi satu total biaya (bensin, tol, sewa tempat, kado) lalu bagi rata, rasio, atau nominal manual.</p>
+            <p class="text-xs text-muted mt-1 leading-relaxed">Isi daftar per item atau langsung masukkan total biaya tanpa struk.</p>
           </div>
         </button>
       </div>
     </div>
 
-    <!-- STAGE 1B: FORM RINCIAN BON (Langsung terbuka setelah pilih Per Item atau Keseluruhan) -->
-    <div id="split-step1-form-container" class="space-y-4 hidden">
-
-      <!-- Mini Action Bar: Ganti Jenis + Dropdown Kategori + Chip Tanggal -->
-      <div class="flex flex-wrap items-center justify-between gap-2">
+    <!-- STAGE 1B: SCAN / UPLOAD STRUK DENGAN GEMINI AI + LASER SCAN PREVIEW -->
+    <div id="container-ocr-section" class="space-y-3 hidden">
+      <div class="flex items-center justify-between">
         <button
           type="button"
           onclick="UI.resetSplitEntryStage()"
           class="text-xs font-semibold text-muted hover:text-ink inline-flex items-center gap-1.5 cursor-pointer transition-colors"
         >
           <i data-lucide="arrow-left" class="w-3.5 h-3.5"></i>
-          <span>Ganti Jenis</span>
+          <span>Ganti Metode</span>
         </button>
+        <span class="text-[11px] font-semibold text-papaya flex items-center gap-1">
+          <i data-lucide="sparkles" class="w-3.5 h-3.5"></i>
+          <span>Gemini 2.5 Flash Vision</span>
+        </span>
+      </div>
 
-        <div class="flex items-center gap-2">
-          <!-- Dropdown Kategori Compact (Pengganti multi-pill) -->
-          <div class="relative inline-flex items-center">
-            <i data-lucide="tag" class="w-3 h-3 text-papaya absolute left-2.5 pointer-events-none"></i>
+      <div class="sb-card p-5 sm:p-7 text-center border-dashed border-2 border-papaya/60 bg-papaya-light/30 transition-all-fast">
+        <div id="ocr-preview-wrapper" class="hidden relative mx-auto mb-4 w-48 sm:w-56 h-56 rounded-xl overflow-hidden border border-papaya bg-[#0B0D11]">
+          <img id="ocr-preview-img" src="" alt="Pratinjau Struk" class="w-full h-full object-cover opacity-90" />
+          <div id="ocr-scan-laser" class="ocr-scan-line hidden"></div>
+          <div id="ocr-scan-badge" class="hidden absolute bottom-2 left-1/2 -translate-x-1/2 px-2.5 py-1 rounded-full bg-[#0F141E]/90 border border-white/15 text-[10px] font-bold text-white whitespace-nowrap flex items-center gap-1.5">
+            <i data-lucide="loader-2" class="w-3 h-3 animate-spin text-[#FF7A18]"></i>
+            <span>Memindai Struk...</span>
+          </div>
+        </div>
+
+        <div id="ocr-idle-icon" class="w-12 h-12 rounded-xl flex items-center justify-center mx-auto mb-3" style="background: var(--brand-gradient);">
+          <i data-lucide="scan-line" class="w-6 h-6 text-white"></i>
+        </div>
+
+        <h3 class="text-sm sm:text-base font-extrabold text-ink">Foto atau Unggah Struk</h3>
+        <p class="text-xs text-muted max-w-sm mx-auto mt-1 mb-5">
+          Setelah foto terbaca, form rincian item otomatis muncul siap diperiksa.
+        </p>
+
+        <input type="file" id="split-receipt-camera-input" accept="image/*" capture="environment" class="hidden" onchange="UI.handleReceiptFileSelected(event)" />
+        <input type="file" id="split-receipt-gallery-input" accept="image/*" class="hidden" onchange="UI.handleReceiptFileSelected(event)" />
+
+        <div class="flex flex-col sm:flex-row items-center justify-center gap-2.5">
+          <button
+            type="button"
+            onclick="UI.triggerReceiptCamera()"
+            class="w-full sm:w-auto px-5 py-2.5 rounded-xl btn-primary-ember font-bold text-xs sm:text-sm inline-flex items-center justify-center gap-2 cursor-pointer touch-target"
+          >
+            <i data-lucide="camera" class="w-4 h-4 text-white"></i>
+            <span>Ambil Foto Struk</span>
+          </button>
+
+          <button
+            type="button"
+            onclick="UI.triggerReceiptGallery()"
+            class="w-full sm:w-auto px-5 py-2.5 rounded-xl btn-secondary-carbon font-bold text-xs sm:text-sm inline-flex items-center justify-center gap-2 cursor-pointer touch-target"
+          >
+            <i data-lucide="image" class="w-4 h-4 text-muted"></i>
+            <span>Pilih dari Galeri</span>
+          </button>
+        </div>
+
+        <div class="mt-4 pt-3 border-t border-divider/60">
+          <button
+            type="button"
+            onclick="UI.setInputMethod('MANUAL')"
+            class="text-xs font-semibold text-muted hover:text-papaya transition-colors cursor-pointer"
+          >
+            Lewati scan, catat manual saja &rarr;
+          </button>
+        </div>
+      </div>
+
+      <div id="ocr-scanning-loader" class="sb-card p-4 text-center space-y-1.5 hidden border-papaya">
+        <div class="inline-flex items-center gap-2 text-xs font-bold text-papaya">
+          <i data-lucide="loader-2" class="w-4 h-4 animate-spin"></i>
+          <span>Menganalisis Struk dengan Gemini AI...</span>
+        </div>
+        <p class="text-[11px] text-muted">Mengekstrak item, harga satuan, diskon, pajak, dan service charge.</p>
+      </div>
+    </div>
+
+    <!-- STAGE 1C: FORM RINCIAN BON (Muncul setelah Catat Manual atau OCR selesai) -->
+    <div id="split-step1-form-container" class="space-y-3 hidden">
+
+      <!-- Mini Action Bar: Hanya Ganti Metode (Kategori & Tanggal dipindah ke dalam card) -->
+      <div class="flex items-center justify-between">
+        <button
+          type="button"
+          onclick="UI.resetSplitEntryStage()"
+          class="text-xs font-semibold text-muted hover:text-ink inline-flex items-center gap-1.5 cursor-pointer transition-colors"
+        >
+          <i data-lucide="arrow-left" class="w-3.5 h-3.5"></i>
+          <span>Ganti Metode</span>
+        </button>
+      </div>
+
+      <div class="sb-card p-4 sm:p-5 space-y-4">
+
+        <!-- Judul Bon -->
+        <div>
+          <label for="split-item-title" class="block text-xs font-bold text-ink mb-1.5">Judul / Nama Tempat</label>
+          <input
+            type="text"
+            id="split-item-title"
+            required
+            placeholder="Contoh: Kopi Kenangan, Makan Siang Tim, Bensin Tol"
+            class="w-full px-3.5 py-2.5 text-sm rounded-xl border border-divider focus:outline-none focus:border-papaya bg-surface focus:bg-canvas transition-all-fast font-semibold"
+          />
+        </div>
+
+        <!-- Kategori & Tanggal di Dalam Card (2 Kolom Rapi) -->
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+          <div>
+            <label for="split-category-select" class="block text-xs font-bold text-ink mb-1.5">Kategori</label>
             <select
               id="split-category-select"
               onchange="UI.selectSplitCategory(this.value)"
-              aria-label="Kategori Pengeluaran"
-              class="pl-7 pr-6 py-1 rounded-lg bg-surface border border-divider hover:border-papaya focus:outline-none focus:border-papaya text-[11px] font-semibold text-ink cursor-pointer transition-all-fast"
+              class="w-full px-3 py-2 text-xs sm:text-sm font-semibold rounded-xl border border-divider focus:outline-none focus:border-papaya bg-surface focus:bg-canvas text-ink cursor-pointer transition-all-fast"
             >
               <option value="Makan & Minum">Makan &amp; Minum</option>
               <option value="Transportasi">Transportasi</option>
@@ -161,107 +254,34 @@
               <option value="Lainnya">Lainnya</option>
             </select>
           </div>
-
-          <!-- Chip Tanggal -->
-          <button
-            type="button"
-            id="split-date-chip-btn"
-            onclick="UI.toggleSplitDateInput()"
-            class="px-2.5 py-1 rounded-lg bg-surface border border-divider hover:border-papaya text-[11px] font-semibold text-ink inline-flex items-center gap-1.5 cursor-pointer transition-all-fast"
-            title="Ubah tanggal transaksi"
-          >
-            <i data-lucide="calendar" class="w-3 h-3 text-papaya"></i>
-            <span id="split-date-chip-label">Hari ini</span>
-          </button>
-        </div>
-      </div>
-
-      <div class="sb-card p-4 sm:p-5 space-y-4">
-
-        <!-- Judul Bon + Input Tanggal Terlipat -->
-        <div class="space-y-2.5">
           <div>
-            <label for="split-item-title" class="block text-xs font-bold text-ink mb-1.5">Judul / Nama Tempat</label>
-            <input
-              type="text"
-              id="split-item-title"
-              required
-              placeholder="Contoh: Kopi Kenangan, Makan Siang Tim, Bensin Tol"
-              class="w-full px-3.5 py-2.5 text-sm rounded-xl border border-divider focus:outline-none focus:border-papaya bg-surface focus:bg-canvas transition-all-fast font-semibold"
-            />
-          </div>
-
-          <!-- Input Tanggal (Tersembunyi default, terbuka saat klik Chip Tanggal) -->
-          <div id="split-date-input-wrap" class="hidden pt-1">
-            <label for="split-item-date" class="block text-[11px] font-semibold text-muted mb-1">Tanggal Transaksi</label>
+            <label for="split-item-date" class="block text-xs font-bold text-ink mb-1.5">Tanggal</label>
             <input
               type="date"
               id="split-item-date"
               onchange="UI.updateDateChipLabel()"
-              class="w-full sm:w-56 px-3 py-2 text-xs font-mono-num rounded-xl border border-divider focus:outline-none focus:border-papaya bg-surface focus:bg-canvas transition-all-fast"
+              class="w-full px-3 py-2 text-xs sm:text-sm font-mono-num rounded-xl border border-divider focus:outline-none focus:border-papaya bg-surface focus:bg-canvas text-ink transition-all-fast"
             />
           </div>
         </div>
 
-        <!-- KARTU DAFTAR ITEM (PER ITEM + BAR KOMPAK SCAN STRUK AI) -->
-        <div id="section-category-food" class="space-y-3.5 pt-2 border-t border-divider">
-
-          <!-- Bar Kompak Scan Struk AI (Langsung di atas Daftar Item tanpa layar kartu tambahan) -->
-          <div id="container-ocr-section" class="p-3 rounded-xl border border-dashed border-papaya/60 bg-papaya-light/30 space-y-3">
-            <input type="file" id="split-receipt-camera-input" accept="image/*" capture="environment" class="hidden" onchange="UI.handleReceiptFileSelected(event)" />
-            <input type="file" id="split-receipt-gallery-input" accept="image/*" class="hidden" onchange="UI.handleReceiptFileSelected(event)" />
-
-            <div class="flex flex-wrap items-center justify-between gap-2">
-              <div class="flex items-center gap-2 min-w-0">
-                <div id="ocr-idle-icon" class="w-8 h-8 rounded-lg flex items-center justify-center shrink-0" style="background: var(--brand-gradient);">
-                  <i data-lucide="scan-line" class="w-4 h-4 text-white"></i>
-                </div>
-                <div class="min-w-0">
-                  <div class="text-xs font-bold text-ink truncate">Scan Struk Otomatis (Gemini AI)</div>
-                  <div class="text-[11px] text-muted truncate">Opsional — foto/unggah struk agar daftar item terisi otomatis</div>
-                </div>
-              </div>
-
-              <div class="flex items-center gap-1.5 shrink-0">
-                <button
-                  type="button"
-                  id="btn-method-ocr"
-                  role="button"
-                  onclick="UI.setInputMethod('OCR'); UI.triggerReceiptCamera();"
-                  class="px-3 py-1.5 rounded-lg btn-primary-ember text-xs font-bold inline-flex items-center gap-1.5 cursor-pointer touch-target"
-                >
-                  <i data-lucide="camera" class="w-3.5 h-3.5 text-white"></i>
-                  <span>Foto</span>
-                </button>
-                <button
-                  type="button"
-                  id="btn-method-manual"
-                  role="button"
-                  onclick="UI.setInputMethod('MANUAL'); UI.triggerReceiptGallery();"
-                  class="px-3 py-1.5 rounded-lg btn-secondary-carbon text-xs font-bold inline-flex items-center gap-1.5 cursor-pointer touch-target"
-                >
-                  <i data-lucide="image" class="w-3.5 h-3.5 text-muted"></i>
-                  <span>Galeri</span>
-                </button>
-              </div>
-            </div>
-
-            <!-- Pratinjau Foto Struk + Laser Scan Overlay (Muncul hanya saat memindai) -->
-            <div id="ocr-preview-wrapper" class="hidden relative mx-auto w-44 sm:w-52 h-48 rounded-xl overflow-hidden border border-papaya bg-[#0B0D11]">
-              <img id="ocr-preview-img" src="" alt="Pratinjau Struk" class="w-full h-full object-cover opacity-90" />
-              <div id="ocr-scan-laser" class="ocr-scan-line hidden"></div>
-              <div id="ocr-scan-badge" class="hidden absolute bottom-2 left-1/2 -translate-x-1/2 px-2.5 py-1 rounded-full bg-[#0F141E]/90 border border-white/15 text-[10px] font-bold text-white whitespace-nowrap flex items-center gap-1.5">
-                <i data-lucide="loader-2" class="w-3 h-3 animate-spin text-[#FF7A18]"></i>
-                <span>Memindai Struk...</span>
-              </div>
-            </div>
-
-            <div id="ocr-scanning-loader" class="hidden text-center py-1 text-xs font-bold text-papaya flex items-center justify-center gap-1.5">
-              <i data-lucide="loader-2" class="w-3.5 h-3.5 animate-spin"></i>
-              <span>Menganalisis struk dengan Gemini 2.5 Flash...</span>
-            </div>
+        <!-- Radio Button: Per Item vs Total Item -->
+        <div class="space-y-1.5">
+          <span class="block text-xs font-bold text-ink">Jenis Input</span>
+          <div class="flex items-center gap-4 pt-0.5">
+            <label id="card-type-food" role="button" onclick="UI.setExpenseType('FOOD')" class="inline-flex items-center gap-2 text-xs font-bold text-ink cursor-pointer select-none">
+              <input type="radio" name="expense_type_radio" value="FOOD" checked class="w-4 h-4 accent-[#F25C19] cursor-pointer" />
+              <span>Per Item</span>
+            </label>
+            <label id="card-type-custom" role="button" onclick="UI.setExpenseType('CUSTOM')" class="inline-flex items-center gap-2 text-xs font-semibold text-muted hover:text-ink cursor-pointer select-none">
+              <input type="radio" name="expense_type_radio" value="CUSTOM" class="w-4 h-4 accent-[#F25C19] cursor-pointer" />
+              <span>Total Item</span>
+            </label>
           </div>
+        </div>
 
+        <!-- KARTU DAFTAR ITEM (PER ITEM) -->
+        <div id="section-category-food" class="space-y-3.5 pt-2 border-t border-divider">
           <div class="flex items-center justify-between">
             <h3 class="text-xs font-bold text-ink uppercase tracking-wider">Daftar Item</h3>
             <span id="split-items-count-badge" class="px-2 py-0.5 rounded-md text-[11px] font-mono-num font-bold bg-surface border border-divider text-muted">0 Item</span>
@@ -557,43 +577,21 @@
           </h3>
           <p id="allocation-card-subheading" class="text-xs text-muted mt-0.5">Pilih menu masing-masing peserta atau sesuaikan porsi.</p>
         </div>
-
-        <button
-          type="button"
-          id="btn-split-add-participant-header"
-          onclick="UI.openAddParticipantModal()"
-          class="px-3 py-1.5 text-xs font-bold rounded-lg btn-secondary-carbon inline-flex items-center gap-1.5 shrink-0 cursor-pointer"
-          title="Tambah peserta non-akun"
-        >
-          <i data-lucide="user-plus" class="w-3.5 h-3.5 text-papaya"></i>
-          <span>Tambah</span>
-        </button>
       </div>
 
-      <!-- Mode ITEMIZED: Alokasi Berbasis Menu ala GoPay + Ringkasan Per Peserta -->
+      <!-- Mode ITEMIZED: Alokasi Berbasis Item + Ringkasan Per Peserta -->
       <div id="split-menu-allocation-container" class="space-y-4">
         <div class="flex flex-wrap items-center justify-between gap-2">
-          <span class="text-xs font-semibold text-muted">Ketuk nama teman di bawah tiap menu untuk mengalokasikan porsi:</span>
-          <div class="flex items-center gap-1.5">
-            <button
-              type="button"
-              onclick="UI.autoSplitAllItemsEqually()"
-              class="px-2.5 py-1.5 text-xs font-bold rounded-lg btn-secondary-carbon inline-flex items-center gap-1.5 cursor-pointer"
-              title="Bagi rata seluruh menu ke semua peserta terpilih"
-            >
-              <i data-lucide="sparkles" class="w-3.5 h-3.5 text-papaya"></i>
-              <span>Bagi Rata Semua Menu</span>
-            </button>
-            <button
-              type="button"
-              onclick="UI.resetItemAllocations()"
-              class="px-2.5 py-1.5 text-xs font-semibold rounded-lg btn-secondary-carbon text-muted hover:text-ink inline-flex items-center gap-1 cursor-pointer"
-              title="Kosongkan pilihan alokasi menu"
-            >
-              <i data-lucide="rotate-ccw" class="w-3.5 h-3.5"></i>
-              <span>Reset</span>
-            </button>
-          </div>
+          <span class="text-xs font-semibold text-muted">Ketuk nama teman atau atur jumlah unit di bawah tiap item:</span>
+          <button
+            type="button"
+            onclick="UI.resetItemAllocations()"
+            class="px-2.5 py-1.5 text-xs font-semibold rounded-lg btn-secondary-carbon text-muted hover:text-ink inline-flex items-center gap-1 cursor-pointer"
+            title="Kosongkan pilihan alokasi item"
+          >
+            <i data-lucide="rotate-ccw" class="w-3.5 h-3.5"></i>
+            <span>Reset</span>
+          </button>
         </div>
 
         <div id="split-menu-allocation-list" class="space-y-3">

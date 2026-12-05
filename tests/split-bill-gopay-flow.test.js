@@ -311,11 +311,11 @@ test('Task 2.5: Progressive Disclosure Catat Bon, Panduan Accordion Inline, dan 
   const pwaModal = fs.readFileSync(path.join(__dirname, '../src/modals/modal-pwa-guide.html'), 'utf8');
   const pwaIndex = fs.readFileSync(path.join(__dirname, '../pwa-wrapper/index.html'), 'utf8');
 
-  // Progressive disclosure 2 kartu awal + Horizontal Progress Rail + chip tanggal
+  // Progressive disclosure Scan Struk / Catat Manual + Horizontal Progress Rail + kategori/tanggal di dalam card
   assert.ok(splitView.includes('id="split-entry-chooser"'), 'view-split.html harus memiliki layar awal #split-entry-chooser');
   assert.ok(splitView.includes('id="split-step1-form-container"'), 'view-split.html harus membungkus form Langkah 1 dalam #split-step1-form-container');
   assert.ok(splitView.includes('id="step-rail-1-2"'), 'view-split.html harus memakai Horizontal Progress Rail');
-  assert.ok(splitView.includes('id="split-date-chip-btn"'), 'view-split.html harus memiliki chip tanggal compact');
+  assert.ok(splitView.includes('id="split-category-select"') && splitView.includes('id="split-item-date"'), 'view-split.html harus memiliki kategori dropdown dan tanggal di dalam card');
   assert.ok(splitScripts.includes('chooseSplitEntryMethod('), 'scripts-split.html harus memiliki chooseSplitEntryMethod');
 
   // Panduan inline slider (bukan accordion vertikal & bukan popup modal)
@@ -362,19 +362,23 @@ test('Task 2.6: PWA SW v2, Motion Slider, Login Rapat, Sharing Per Unit (Cilok 1
   assert.ok(stylesCss.includes('@keyframes sbGuideSlideIn'), 'styles.html harus memiliki animasi motion slider panduan');
   assert.ok(!authView.includes('min-h-[calc(100dvh-4.5rem)]'), 'view-auth.html tidak boleh memiliki min-h berlebih yang menciptakan space kosong');
 
-  // Dropdown kategori compact + pilihan paling awal Per Item vs Keseluruhan + label Total biaya + toggle biaya opsional
+  // Dropdown kategori compact + pilihan awal Scan Struk vs Catat Manual + radio Per Item / Total Item + label Total biaya
   assert.ok(splitView.includes('id="split-category-select"'), 'view-split.html harus memakai dropdown kategori #split-category-select');
   assert.ok(!splitView.includes('id="split-category-pills"'), 'view-split.html tidak boleh lagi memakai multi-pill kategori');
-  assert.ok(splitView.includes('Per Item') && splitView.includes('Keseluruhan'), 'view-split.html harus memakai pilihan awal Per Item & Keseluruhan');
+  assert.ok(splitView.includes('Scan Struk') && splitView.includes('Catat Manual'), 'view-split.html harus memakai pilihan awal Scan Struk & Catat Manual');
+  assert.ok(splitView.includes('Per Item') && splitView.includes('Total Item'), 'view-split.html harus memiliki radio button Per Item & Total Item');
+  assert.ok(!splitView.includes('Bagi Rata Semua Menu'), 'view-split.html tidak boleh menampilkan tombol Bagi Rata Semua Menu di Step 3');
+  assert.ok(!splitView.includes('id="btn-split-add-participant-header"'), 'view-split.html tidak boleh menampilkan tombol Tambah di header Step 3');
   assert.ok(splitView.includes('Total biaya:'), 'view-split.html harus memakai label Total biaya:');
   assert.ok(splitView.includes('id="toggle-fee-tax"'), 'view-split.html harus memiliki toggle ON/OFF Pajak');
   assert.ok(splitView.includes('id="toggle-fee-service"'), 'view-split.html harus memiliki toggle ON/OFF Service');
   assert.ok(splitView.includes('id="toggle-fee-discount"'), 'view-split.html harus memiliki toggle ON/OFF Diskon');
   assert.ok(splitView.includes('id="split-optional-fees-target-box"'), 'view-split.html harus memiliki target peserta biaya opsional di Step 3');
 
-  // Sharing Per Unit (tanpa div Total Unit), Hover Tooltip, Popover Ringkasan & Biaya Opsional Selektif
+  // Sharing Per Unit (free-text input & tanpa div Total Unit), Hover Tooltip, Popover Ringkasan kuantitas riil
   assert.ok(splitScripts.includes('setMenuAllocationMode('), 'scripts-split.html harus memiliki setMenuAllocationMode');
   assert.ok(splitScripts.includes('stepMenuParticipantUnit('), 'scripts-split.html harus memiliki stepMenuParticipantUnit');
+  assert.ok(splitScripts.includes('setMenuParticipantUnit('), 'scripts-split.html harus mendukung free-text input unit per teman');
   assert.ok(!splitScripts.includes('Total Unit:'), 'scripts-split.html tidak boleh menampilkan div Total Unit di Step 3');
   assert.ok(splitScripts.includes('group-hover:opacity-100'), 'scripts-split.html harus memiliki hover tooltip harga per item/unit');
   assert.ok(splitScripts.includes('toggleItemizedSummaryPopover('), 'scripts-split.html harus memiliki popover info di ringkasan per teman');
