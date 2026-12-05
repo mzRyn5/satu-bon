@@ -19,6 +19,12 @@
       taxRatePercent: 0,
       serviceAmount: 0,
       discountAmount: 0,
+      feeConfig: {
+        tax: { enabled: false, mode: 'ALL', participantIds: [] },
+        service: { enabled: false, mode: 'ALL', participantIds: [] },
+        discount: { enabled: false, mode: 'ALL', participantIds: [] }
+      },
+      selectedCategory: 'Makan & Minum',
       otherExpenses: [], // backward compatibility
       participantIds: [],
       participantAssignments: {}, // { [userId]: [ { itemId, qty } ] }
@@ -456,30 +462,181 @@
       if (type === 'FOOD') {
         if (cardFood) cardFood.className = 'py-2 px-3 rounded-lg text-xs font-bold bg-canvas text-ink border border-divider shadow-xs flex items-center justify-center gap-1.5 cursor-pointer transition-all-fast select-none';
         if (cardCustom) cardCustom.className = 'py-2 px-3 rounded-lg text-xs font-semibold text-muted hover:text-ink border border-transparent flex items-center justify-center gap-1.5 cursor-pointer transition-all-fast select-none';
-        if (badge) badge.innerText = 'Menu Struk';
+        if (badge) badge.innerText = 'Bagi Per Item';
         if (customBar) customBar.classList.add('hidden');
-        if (heading) heading.innerText = 'Alokasi Menu & Pembagian';
-        if (subheading) subheading.innerText = 'Ketuk nama teman pada tiap menu atau gunakan Bagi Rata Semua Menu.';
+        if (heading) heading.innerText = 'Alokasi Item & Pembagian';
+        if (subheading) subheading.innerText = 'Pilih Bagi Rata atau Per Unit (mis. cilok 10 tusuk) pada tiap item.';
 
         this._itemizedState.activeCategories = ['Makan & Minum'];
         this.setSplitMode('ITEMIZED');
       } else {
         if (cardCustom) cardCustom.className = 'py-2 px-3 rounded-lg text-xs font-bold bg-canvas text-ink border border-divider shadow-xs flex items-center justify-center gap-1.5 cursor-pointer transition-all-fast select-none';
         if (cardFood) cardFood.className = 'py-2 px-3 rounded-lg text-xs font-semibold text-muted hover:text-ink border border-transparent flex items-center justify-center gap-1.5 cursor-pointer transition-all-fast select-none';
-        if (badge) badge.innerText = 'Nominal Langsung';
+        if (badge) badge.innerText = 'Bagi Rata';
         if (customBar) customBar.classList.remove('hidden');
         if (heading) heading.innerText = 'Atur Pembagian Pengeluaran';
-        if (subheading) subheading.innerText = 'Pilih metode pembagian: Bagi Rata, Porsi/Rasio, atau Nominal Manual.';
+        if (subheading) subheading.innerText = 'Default Bagi Rata langsung siap simpan, atau sesuaikan Rasio / Manual.';
 
         this._itemizedState.activeCategories = ['Lainnya'];
         this.setSplitMode('EQUAL');
       }
 
       const catHidden = document.getElementById('split-item-category');
-      if (catHidden) catHidden.value = (type === 'FOOD') ? 'Makan & Minum' : 'Lainnya';
+      if (catHidden) catHidden.value = this._itemizedState.selectedCategory || ((type === 'FOOD') ? 'Makan & Minum' : 'Lainnya');
 
       this.calculateItemizedLivePreview();
       this.initLucide();
+    },
+
+    selectSplitCategory(catName) {
+      this._itemizedState.selectedCategory = catName || 'Makan & Minum';
+      const catHidden = document.getElementById('split-item-category');
+      if (catHidden) catHidden.value = this._itemizedState.selectedCategory;
+
+      document.querySelectorAll('#split-category-pills [data-split-cat]').forEach(btn => {
+        const isActive = btn.getAttribute('data-split-cat') === this._itemizedState.selectedCategory;
+        btn.className = isActive
+          ? 'px-2.5 py-1 rounded-lg text-[11px] font-bold bg-papaya-light text-papaya border border-papaya shrink-0 cursor-pointer transition-all-fast'
+          : 'px-2.5 py-1 rounded-lg text-[11px] font-semibold bg-surface text-muted border border-divider hover:text-ink shrink-0 cursor-pointer transition-all-fast';
+      });
+    },
+
+    _ensureFeeConfig() {
+      if (!this._itemizedState.feeConfig) {
+        this._itemizedState.feeConfig = {
+          tax: { enabled: false, mode: 'ALL', participantIds: [] },
+          service: { enabled: false, mode: 'ALL', participantIds: [] },
+          discount: { enabled: false, mode: 'ALL', participantIds: [] }
+        };
+      }
+      return this._itemizedState.feeConfig;
+    },
+
+    _syncOptionalFeeUI() {
+      const cfg = this._ensureFeeConfig();
+      const map = [
+        { key: 'tax', cbId: 'toggle-fee-tax', wrapId: 'fee-input-wrap-tax', badgeId: 'split-tax-calculated-badge' },
+        { key: 'service', cbId: 'toggle-fee-service', wrapId: 'fee-input-wrap-service', badgeId: 'split-service-per-person-display' },
+        { key: 'discount', cbId: 'toggle-fee-discount', wrapId: 'fee-input-wrap-discount', badgeId: 'split-discount-display' }
+      ];
+      let activeCount = 0;
+      map.forEach(m => {
+        const isOn = Boolean(cfg[m.key] && cfg[m.key].enabled);
+        if (isOn) activeCount++;
+        const cb = document.getElementById(m.cbId);
+        const wrap = document.getElementById(m.wrapId);
+        if (cb) cb.checked = isOn;
+        if (wrap) wrap.classList.toggle('hidden', !isOn);
+        if (!isOn) {
+          const badge = document.getElementById(m.badgeId);
+          if (badge) badge.innerText = 'Nonaktif';
+        }
+      });
+      const headerBadge = document.getElementById('optional-fees-active-badge');
+      if (headerBadge) {
+        headerBadge.innerText = activeCount > 0 ? `${activeCount} Aktif` : 'Nonaktif';
+        headerBadge.className = activeCount > 0
+          ? 'px-1.5 py-0.5 rounded text-[10px] font-bold bg-papaya-light text-papaya border border-papaya'
+          : 'px-1.5 py-0.5 rounded text-[10px] font-semibold bg-surface text-muted border border-divider';
+      }
+    },
+
+    toggleOptionalFee(feeKey, enabled) {
+      const cfg = this._ensureFeeConfig();
+      if (!cfg[feeKey]) return;
+      cfg[feeKey].enabled = Boolean(enabled);
+      if (enabled && cfg[feeKey].participantIds.length === 0) {
+        cfg[feeKey].participantIds = [...(this._itemizedState.participantIds || [])];
+      }
+      this._syncOptionalFeeUI();
+      this.renderOptionalFeeTargets();
+      this.calculateItemizedLivePreview();
+    },
+
+    setFeeTargetMode(feeKey, mode) {
+      const cfg = this._ensureFeeConfig();
+      if (!cfg[feeKey]) return;
+      cfg[feeKey].mode = (mode === 'CUSTOM') ? 'CUSTOM' : 'ALL';
+      if (cfg[feeKey].mode === 'CUSTOM' && cfg[feeKey].participantIds.length === 0) {
+        cfg[feeKey].participantIds = [...(this._itemizedState.participantIds || [])];
+      }
+      this.renderOptionalFeeTargets();
+      this.calculateItemizedLivePreview();
+    },
+
+    toggleFeeTargetParticipant(feeKey, userId) {
+      const cfg = this._ensureFeeConfig();
+      if (!cfg[feeKey]) return;
+      const list = cfg[feeKey].participantIds || [];
+      if (list.includes(userId)) {
+        cfg[feeKey].participantIds = list.filter(id => id !== userId);
+      } else {
+        cfg[feeKey].participantIds = [...list, userId];
+      }
+      this.renderOptionalFeeTargets();
+      this.calculateItemizedLivePreview();
+    },
+
+    renderOptionalFeeTargets() {
+      const box = document.getElementById('split-optional-fees-target-box');
+      if (!box) return;
+      const cfg = this._ensureFeeConfig();
+      const activeFees = [
+        { key: 'tax', label: 'Pajak / PPN', icon: 'percent' },
+        { key: 'service', label: 'Service Charge', icon: 'concierge-bell' },
+        { key: 'discount', label: 'Diskon / Promo', icon: 'tag' }
+      ].filter(f => cfg[f.key] && cfg[f.key].enabled);
+
+      if (activeFees.length === 0) {
+        box.classList.add('hidden');
+        box.innerHTML = '';
+        return;
+      }
+
+      const allKnown = this._getKnownParticipantsPool();
+      const activeIds = this._itemizedState.participantIds || [];
+      const participants = allKnown.filter(p => activeIds.includes(p.user_id));
+
+      box.classList.remove('hidden');
+      box.innerHTML = `
+        <div class="flex items-center justify-between">
+          <h4 class="text-xs font-bold text-ink uppercase tracking-wider flex items-center gap-1.5">
+            <i data-lucide="sliders-horizontal" class="w-3.5 h-3.5 text-papaya"></i>
+            <span>Pembebanan Biaya Opsional</span>
+          </h4>
+          <span class="text-[11px] text-muted">Pilih siapa saja yang terkena</span>
+        </div>
+        <div class="space-y-2">
+          ${activeFees.map(f => {
+            const fc = cfg[f.key];
+            const isCustom = fc.mode === 'CUSTOM';
+            const selectedSet = new Set(fc.participantIds || []);
+            return `
+              <div class="p-3 rounded-xl border border-divider bg-surface space-y-2">
+                <div class="flex items-center justify-between gap-2">
+                  <span class="text-xs font-bold text-ink">${f.label}</span>
+                  <div class="p-0.5 rounded-lg bg-canvas border border-divider inline-flex items-center gap-0.5 text-[10px]">
+                    <button type="button" onclick="UI.setFeeTargetMode('${f.key}', 'ALL')" class="px-2 py-0.5 rounded-md font-bold cursor-pointer transition-all-fast ${!isCustom ? 'bg-papaya-light text-papaya' : 'text-muted hover:text-ink'}">Semua Pemesan</button>
+                    <button type="button" onclick="UI.setFeeTargetMode('${f.key}', 'CUSTOM')" class="px-2 py-0.5 rounded-md font-bold cursor-pointer transition-all-fast ${isCustom ? 'bg-papaya-light text-papaya' : 'text-muted hover:text-ink'}">Pilih Teman</button>
+                  </div>
+                </div>
+                ${isCustom ? `
+                  <div class="flex flex-wrap gap-1.5 pt-0.5">
+                    ${participants.map(p => {
+                      const checked = selectedSet.has(p.user_id);
+                      return `
+                        <button type="button" onclick="UI.toggleFeeTargetParticipant('${f.key}', '${p.user_id}')" class="px-2.5 py-1 rounded-full text-[11px] font-bold border transition-all-fast cursor-pointer ${checked ? 'border-papaya bg-papaya-light text-papaya' : 'border-divider bg-canvas text-muted hover:text-ink'}">
+                          ${checked ? '✓ ' : ''}${p.display_name}
+                        </button>
+                      `;
+                    }).join('')}
+                  </div>
+                ` : ''}
+              </div>
+            `;
+          }).join('')}
+        </div>
+      `;
     },
 
     // --- Kamera & Kompresi Struk OCR ---
@@ -575,6 +732,13 @@
         this._itemizedState.taxRatePercent = Number(res.taxRate) || 0;
         this._itemizedState.serviceAmount = Number(res.service) || 0;
         this._itemizedState.discountAmount = Number(res.discount) || 0;
+
+        // Aktifkan saklar biaya opsional HANYA untuk komponen yang benar-benar ada di struk
+        const feeCfg = this._ensureFeeConfig();
+        feeCfg.tax.enabled = (this._itemizedState.taxRatePercent > 0);
+        feeCfg.service.enabled = (this._itemizedState.serviceAmount > 0);
+        feeCfg.discount.enabled = (this._itemizedState.discountAmount > 0);
+        this._syncOptionalFeeUI();
 
         // Buka accordion biaya opsional jika ada pajak, service, atau diskon
         if (res.taxRate > 0 || res.service > 0 || res.discount > 0) {
@@ -1127,6 +1291,12 @@
         taxRatePercent: 0,
         serviceAmount: 0,
         discountAmount: 0,
+        feeConfig: {
+          tax: { enabled: false, mode: 'ALL', participantIds: [] },
+          service: { enabled: false, mode: 'ALL', participantIds: [] },
+          discount: { enabled: false, mode: 'ALL', participantIds: [] }
+        },
+        selectedCategory: 'Makan & Minum',
         otherExpenses: [],
         participantAssignments: {},
         participantCustomAssignments: {},
@@ -1191,6 +1361,8 @@
       const dateWrap = document.getElementById('split-date-input-wrap');
       if (dateWrap) dateWrap.classList.add('hidden');
       this.updateDateChipLabel();
+      this.selectSplitCategory('Makan & Minum');
+      this._syncOptionalFeeUI();
       this.setExpenseType('FOOD');
       this._applyEntryStage('CHOOSER');
       this.setWizardStep(1);
@@ -2432,6 +2604,107 @@
       this.initLucide();
     },
 
+    setMenuAllocationMode(itemId, mode) {
+      const item = (this._itemizedState.items || []).find(it => it.id === itemId);
+      if (!item) return;
+      const targetMode = (mode === 'UNIT') ? 'UNIT' : 'EQUAL';
+      const activeIds = this._itemizedState.participantIds || [];
+
+      if (targetMode === 'UNIT') {
+        const totalVal = !item.isSharing ? ((item.price || 0) * (item.qty || 1)) : (item.price || 0);
+        item.allocMode = 'UNIT';
+        item.isSharing = false;
+        if (!item.unitTotal || item.unitTotal < 1) {
+          item.unitTotal = Math.max(2, Number(item.qty) || 2);
+        }
+        // Pastikan total harga tetap konsisten
+        if ((item.price || 0) * (item.qty || 1) !== totalVal) {
+          item.price = totalVal;
+          item.qty = 1;
+        }
+        // Reset alokasi lama agar user mulai isi unit dengan bersih
+        activeIds.forEach(uid => {
+          if (this._itemizedState.participantAssignments[uid]) {
+            this._itemizedState.participantAssignments[uid] = this._itemizedState.participantAssignments[uid].filter(a => a.itemId !== itemId);
+          }
+        });
+      } else {
+        const totalVal = !item.isSharing ? ((item.price || 0) * (item.qty || 1)) : (item.price || 0);
+        item.allocMode = 'EQUAL';
+        item.isSharing = true;
+        item.price = totalVal;
+        item.sharingTotalInput = String(totalVal);
+        item.qty = 1;
+        // Normalisasi qty peserta yang sudah terpilih ke 1
+        activeIds.forEach(uid => {
+          const list = this._itemizedState.participantAssignments[uid] || [];
+          const found = list.find(a => a.itemId === itemId);
+          if (found) found.qty = 1;
+        });
+      }
+
+      this.renderMenuAllocationCards();
+      this.renderParticipantCards();
+      this.calculateItemizedLivePreview();
+      this.initLucide();
+    },
+
+    setMenuUnitTotal(itemId, val) {
+      const item = (this._itemizedState.items || []).find(it => it.id === itemId);
+      if (!item) return;
+      const parsed = Math.max(1, Math.round(Number(val) || 1));
+      item.allocMode = 'UNIT';
+      item.isSharing = false;
+      item.unitTotal = parsed;
+      this.renderMenuAllocationCards();
+      this.calculateItemizedLivePreview();
+      this.initLucide();
+    },
+
+    stepMenuParticipantUnit(itemId, userId, delta) {
+      const item = (this._itemizedState.items || []).find(it => it.id === itemId);
+      if (!item) return;
+      item.allocMode = 'UNIT';
+      item.isSharing = false;
+      const maxUnits = Math.max(1, Number(item.unitTotal) || Number(item.qty) || 1);
+
+      if (!this._itemizedState.participantAssignments) this._itemizedState.participantAssignments = {};
+      if (!this._itemizedState.participantAssignments[userId]) this._itemizedState.participantAssignments[userId] = [];
+
+      const activeIds = this._itemizedState.participantIds || [];
+      let totalAssigned = 0;
+      activeIds.forEach(uid => {
+        const entry = (this._itemizedState.participantAssignments[uid] || []).find(a => a.itemId === itemId);
+        if (entry && entry.qty > 0) totalAssigned += entry.qty;
+      });
+
+      const list = this._itemizedState.participantAssignments[userId];
+      const existing = list.find(a => a.itemId === itemId);
+      const currentQty = existing ? existing.qty : 0;
+
+      if (delta > 0) {
+        if (totalAssigned >= maxUnits) {
+          API.showToast(`Seluruh ${maxUnits} unit "${item.name || 'Item'}" sudah terbagi.`, 'info');
+          return;
+        }
+        if (existing) {
+          existing.qty += 1;
+        } else {
+          list.push({ itemId, qty: 1 });
+        }
+      } else if (delta < 0 && currentQty > 0) {
+        existing.qty -= 1;
+        if (existing.qty <= 0) {
+          this._itemizedState.participantAssignments[userId] = list.filter(a => a.itemId !== itemId);
+        }
+      }
+
+      this.renderMenuAllocationCards();
+      this.renderParticipantCards();
+      this.calculateItemizedLivePreview();
+      this.initLucide();
+    },
+
     renderMenuAllocationCards() {
       const listEl = document.getElementById('split-menu-allocation-list');
       if (!listEl) return;
@@ -2451,6 +2724,7 @@
             </button>
           </div>
         `;
+        this.renderOptionalFeeTargets();
         return;
       }
 
@@ -2461,14 +2735,18 @@
       if (items.length === 0 && customEligible.length === 0) {
         listEl.innerHTML = `
           <div class="text-center py-6 px-4 rounded-xl border border-dashed border-divider bg-surface">
-            <p class="text-xs text-muted">Belum ada menu valid. Kembali ke Langkah 1 untuk mengisi daftar menu.</p>
+            <p class="text-xs text-muted">Belum ada item valid. Kembali ke Langkah 1 untuk mengisi daftar item.</p>
           </div>
         `;
+        this.renderOptionalFeeTargets();
         return;
       }
 
       const menuCardsHtml = items.map((it, idx) => {
         const itemTotal = !it.isSharing ? ((it.price || 0) * (it.qty || 1)) : (it.price || 0);
+        const isUnitMode = (it.allocMode === 'UNIT') || (!it.isSharing && (it.qty || 1) > 1);
+        const unitTotal = isUnitMode ? Math.max(1, Number(it.unitTotal) || Number(it.qty) || 1) : 1;
+
         let assignedQty = 0;
         const takers = [];
 
@@ -2481,86 +2759,119 @@
         });
 
         let statusBadgeHtml = '';
-        if (it.isSharing) {
-          if (takers.length > 0) {
-            const perOrg = Math.floor(itemTotal / takers.length);
-            statusBadgeHtml = `<span class="px-2 py-0.5 rounded-md text-[10px] font-mono-num font-bold bg-emerald-50 text-emerald-700 border border-emerald-200 shrink-0">Sharing ${takers.length} org &middot; ${State.formatCurrency(perOrg)}</span>`;
+        if (isUnitMode) {
+          if (assignedQty === unitTotal) {
+            statusBadgeHtml = `<span class="px-2 py-0.5 rounded-md text-[10px] font-mono-num font-bold bg-emerald-500/15 text-emerald-600 border border-emerald-500/30 shrink-0">${assignedQty}/${unitTotal} Unit</span>`;
+          } else if (assignedQty < unitTotal) {
+            statusBadgeHtml = `<span class="px-2 py-0.5 rounded-md text-[10px] font-mono-num font-bold bg-amber-500/15 text-amber-600 border border-amber-500/30 shrink-0">Sisa ${unitTotal - assignedQty} dari ${unitTotal} unit</span>`;
           } else {
-            statusBadgeHtml = `<span class="px-2 py-0.5 rounded-md text-[10px] font-bold bg-amber-50 text-amber-700 border border-amber-200 shrink-0">Pilih teman</span>`;
+            statusBadgeHtml = `<span class="px-2 py-0.5 rounded-md text-[10px] font-mono-num font-bold bg-rose-500/15 text-rose-600 border border-rose-500/30 shrink-0">Lebih ${assignedQty - unitTotal} unit</span>`;
           }
+        } else if (takers.length > 0) {
+          const perOrg = Math.floor(itemTotal / takers.length);
+          const label = takers.length > 1 ? `Patungan ${takers.length} org · ${State.formatCurrency(perOrg)}` : `1 org · ${State.formatCurrency(itemTotal)}`;
+          statusBadgeHtml = `<span class="px-2 py-0.5 rounded-md text-[10px] font-mono-num font-bold bg-emerald-500/15 text-emerald-600 border border-emerald-500/30 shrink-0">${label}</span>`;
         } else {
-          const targetQty = it.qty || 1;
-          if (assignedQty === targetQty) {
-            statusBadgeHtml = `<span class="px-2 py-0.5 rounded-md text-[10px] font-mono-num font-bold bg-emerald-50 text-emerald-700 border border-emerald-200 shrink-0">${assignedQty}/${targetQty} Porsi</span>`;
-          } else if (assignedQty < targetQty) {
-            statusBadgeHtml = `<span class="px-2 py-0.5 rounded-md text-[10px] font-mono-num font-bold bg-amber-50 text-amber-700 border border-amber-200 shrink-0">Sisa ${targetQty - assignedQty} dari ${targetQty}</span>`;
-          } else {
-            statusBadgeHtml = `<span class="px-2 py-0.5 rounded-md text-[10px] font-mono-num font-bold bg-rose-50 text-rose-700 border border-rose-200 shrink-0">Lebih ${assignedQty - targetQty}</span>`;
-          }
+          statusBadgeHtml = `<span class="px-2 py-0.5 rounded-md text-[10px] font-bold bg-amber-500/15 text-amber-600 border border-amber-500/30 shrink-0">Pilih teman</span>`;
         }
 
-        const isAllSelected = Boolean(it.isSharing && takers.length === allParticipants.length && allParticipants.length > 0);
-        const allPillHtml = `
-          <button
-            type="button"
-            onclick="UI.toggleMenuAllParticipants('${it.id}')"
-            class="px-2.5 py-1.5 rounded-lg text-xs font-bold transition-all-fast inline-flex items-center gap-1 cursor-pointer ${isAllSelected ? 'bg-papaya-light text-papaya border border-papaya' : 'bg-canvas hover:bg-papaya-light text-muted hover:text-ink border border-divider'}"
-            title="Bagi rata menu ini ke semua teman"
-          >
-            <i data-lucide="users" class="w-3 h-3"></i>
-            <span>Semua</span>
-          </button>
+        const modeToggleHtml = `
+          <div class="p-0.5 rounded-lg bg-canvas border border-divider inline-flex items-center gap-0.5 text-[10px] shrink-0">
+            <button type="button" onclick="UI.setMenuAllocationMode('${it.id}', 'EQUAL')" class="px-2 py-0.5 rounded-md font-bold cursor-pointer transition-all-fast ${!isUnitMode ? 'bg-papaya-light text-papaya' : 'text-muted hover:text-ink'}">Bagi Rata</button>
+            <button type="button" onclick="UI.setMenuAllocationMode('${it.id}', 'UNIT')" class="px-2 py-0.5 rounded-md font-bold cursor-pointer transition-all-fast ${isUnitMode ? 'bg-papaya-light text-papaya' : 'text-muted hover:text-ink'}">Per Unit</button>
+          </div>
         `;
 
-        const friendPillsHtml = allParticipants.map(p => {
-          const entry = (this._itemizedState.participantAssignments[p.user_id] || []).find(a => a.itemId === it.id);
-          const isSelected = Boolean(entry && entry.qty > 0);
-          const showQtyControls = Boolean(isSelected && !it.isSharing && (it.qty || 1) > 1);
+        let allocationBodyHtml = '';
+        if (isUnitMode) {
+          const perUnitApprox = Math.round(itemTotal / unitTotal);
+          allocationBodyHtml = `
+            <div class="flex flex-wrap items-center justify-between gap-2 pt-2 border-t border-divider text-[11px]">
+              <div class="flex items-center gap-1.5">
+                <span class="font-semibold text-muted">Total Unit:</span>
+                <input
+                  type="number"
+                  min="1"
+                  max="999"
+                  value="${unitTotal}"
+                  onchange="UI.setMenuUnitTotal('${it.id}', this.value)"
+                  class="w-16 px-2 py-1 text-xs font-bold font-mono-num text-center rounded-lg border border-divider bg-canvas text-ink focus:outline-none focus:border-papaya"
+                />
+                <span class="text-muted font-mono-num">(${State.formatCurrency(perUnitApprox)}/unit)</span>
+              </div>
+              <span class="text-muted">Atur jumlah unit per teman</span>
+            </div>
+            <div class="flex flex-wrap items-center gap-1.5 pt-1">
+              ${allParticipants.map(p => {
+                const entry = (this._itemizedState.participantAssignments[p.user_id] || []).find(a => a.itemId === it.id);
+                const myUnits = entry ? entry.qty : 0;
+                const isSelected = myUnits > 0;
+                return `
+                  <div class="inline-flex items-center rounded-lg border overflow-hidden transition-all-fast ${isSelected ? 'border-papaya bg-papaya-light' : 'border-divider bg-canvas'}">
+                    <button type="button" onclick="UI.stepMenuParticipantUnit('${it.id}', '${p.user_id}', -1)" class="px-2 py-1.5 text-xs font-bold text-muted hover:text-ink hover:bg-surface cursor-pointer" aria-label="Kurangi unit">−</button>
+                    <span class="px-2 py-1 text-xs font-bold text-ink inline-flex items-center gap-1">
+                      <span class="truncate max-w-[90px]">${p.display_name}</span>
+                      <span class="px-1.5 py-0.2 rounded font-mono-num text-[10px] ${isSelected ? 'btn-primary-ember text-white' : 'bg-surface text-muted'}">${myUnits}</span>
+                    </span>
+                    <button type="button" onclick="UI.stepMenuParticipantUnit('${it.id}', '${p.user_id}', 1)" class="px-2 py-1.5 text-xs font-bold text-papaya hover:bg-surface cursor-pointer" aria-label="Tambah unit">+</button>
+                  </div>
+                `;
+              }).join('')}
+            </div>
+          `;
+        } else {
+          const isAllSelected = Boolean(it.isSharing && takers.length === allParticipants.length && allParticipants.length > 0);
+          const allPillHtml = `
+            <button
+              type="button"
+              onclick="UI.toggleMenuAllParticipants('${it.id}')"
+              class="px-2.5 py-1.5 rounded-lg text-xs font-bold transition-all-fast inline-flex items-center gap-1 cursor-pointer ${isAllSelected ? 'bg-papaya-light text-papaya border border-papaya' : 'bg-canvas hover:bg-papaya-light text-muted hover:text-ink border border-divider'}"
+              title="Bagi rata item ini ke semua teman"
+            >
+              <i data-lucide="users" class="w-3 h-3"></i>
+              <span>Semua</span>
+            </button>
+          `;
 
-          return `
-            <div class="inline-flex items-center rounded-lg overflow-hidden ${isSelected ? 'btn-primary-ember' : 'bg-canvas hover:bg-papaya-light border border-divider hover:border-papaya'} transition-all-fast">
+          const friendPillsHtml = allParticipants.map(p => {
+            const entry = (this._itemizedState.participantAssignments[p.user_id] || []).find(a => a.itemId === it.id);
+            const isSelected = Boolean(entry && entry.qty > 0);
+            return `
               <button
                 type="button"
                 onclick="UI.toggleMenuParticipantPill('${it.id}', '${p.user_id}')"
-                class="px-2.5 py-1.5 text-xs font-bold inline-flex items-center gap-1.5 cursor-pointer ${isSelected ? 'text-white' : 'text-ink'}"
+                class="px-2.5 py-1.5 rounded-lg text-xs font-bold inline-flex items-center gap-1.5 cursor-pointer transition-all-fast ${isSelected ? 'btn-primary-ember text-white' : 'bg-canvas hover:bg-papaya-light border border-divider hover:border-papaya text-ink'}"
               >
                 <span class="w-4 h-4 rounded-full text-[9px] font-bold flex items-center justify-center shrink-0 ${isSelected ? 'bg-white/20 text-white' : 'bg-surface text-muted'}">${(p.display_name || 'P').charAt(0).toUpperCase()}</span>
                 <span class="truncate max-w-[110px]">${p.display_name}${p.is_me ? ' (Saya)' : ''}</span>
-                ${showQtyControls ? `<span class="px-1 py-0.2 rounded bg-white/20 font-mono-num text-[10px]">${entry.qty}x</span>` : ''}
               </button>
-              ${showQtyControls ? `
-                <button
-                  type="button"
-                  onclick="UI.decrementMenuParticipantPill('${it.id}', '${p.user_id}', event)"
-                  class="px-1.5 py-1.5 border-l border-white/20 hover:bg-black/15 text-white cursor-pointer"
-                  title="Kurangi 1 porsi"
-                >
-                  <i data-lucide="minus" class="w-3 h-3"></i>
-                </button>
-              ` : ''}
-            </div>
-          `;
-        }).join('');
+            `;
+          }).join('');
 
-        return `
-          <div class="p-3.5 rounded-xl border border-divider bg-surface space-y-2.5 transition-all-fast">
-            <div class="flex items-start justify-between gap-2">
-              <div class="min-w-0">
-                <div class="text-xs sm:text-sm font-bold text-ink flex items-center gap-1.5">
-                  <span class="text-[10px] font-mono-num font-bold text-papaya bg-papaya-light border border-papaya px-1.5 py-0.2 rounded shrink-0">#${idx + 1}</span>
-                  <span class="truncate">${!it.isSharing && (it.qty || 1) > 1 ? `${it.qty}x ` : ''}${it.name || 'Menu Struk'}</span>
-                </div>
-                <div class="text-[11px] font-mono-num text-muted mt-0.5">
-                  ${!it.isSharing && (it.qty || 1) > 1 ? `@${State.formatCurrency(it.price)} &middot; ` : ''}Total ${State.formatCurrency(itemTotal)}
-                </div>
-              </div>
-              ${statusBadgeHtml}
-            </div>
-
+          allocationBodyHtml = `
             <div class="flex flex-wrap items-center gap-1.5 pt-2 border-t border-divider">
               ${allPillHtml}
               ${friendPillsHtml}
             </div>
+          `;
+        }
+
+        return `
+          <div class="p-3.5 rounded-xl border border-divider bg-surface space-y-2.5 transition-all-fast">
+            <div class="flex flex-wrap items-start justify-between gap-2">
+              <div class="min-w-0 flex-1">
+                <div class="text-xs sm:text-sm font-bold text-ink flex items-center gap-1.5">
+                  <span class="text-[10px] font-mono-num font-bold text-papaya bg-papaya-light border border-papaya px-1.5 py-0.2 rounded shrink-0">#${idx + 1}</span>
+                  <span class="truncate">${it.name || 'Item'}</span>
+                </div>
+                <div class="text-[11px] font-mono-num text-muted mt-0.5 flex items-center gap-2 flex-wrap">
+                  <span>Total ${State.formatCurrency(itemTotal)}</span>
+                  ${statusBadgeHtml}
+                </div>
+              </div>
+              ${modeToggleHtml}
+            </div>
+            ${allocationBodyHtml}
           </div>
         `;
       }).join('');
@@ -2600,6 +2911,7 @@
       }).join('');
 
       listEl.innerHTML = menuCardsHtml + customCardsHtml;
+      this.renderOptionalFeeTargets();
     },
 
     renderItemizedParticipantsSummary(allParticipants, participantShares, payerId) {
@@ -3003,14 +3315,15 @@
       const isFoodActive = activeCats.includes('Makan & Minum');
       const customExpenses = (this._itemizedState.customExpenses || []).filter(e => activeCats.includes(e.category));
 
-      const taxRatePercent = Number(document.getElementById('split-tax-rate-percent')?.value) || 0;
-      const serviceAmount = Math.max(0, Math.round(Number(document.getElementById('split-service-amount')?.value) || 0));
-      const rawDiscount = Math.max(0, Math.round(Number(document.getElementById('split-discount-amount')?.value) || 0));
+      const feeCfg = this._ensureFeeConfig();
+      const taxRatePercent = feeCfg.tax.enabled ? (Number(document.getElementById('split-tax-rate-percent')?.value) || 0) : 0;
+      const serviceAmount = feeCfg.service.enabled ? Math.max(0, Math.round(Number(document.getElementById('split-service-amount')?.value) || 0)) : 0;
+      const rawDiscount = feeCfg.discount.enabled ? Math.max(0, Math.round(Number(document.getElementById('split-discount-amount')?.value) || 0)) : 0;
       this._itemizedState.taxRatePercent = taxRatePercent;
       this._itemizedState.serviceAmount = serviceAmount;
       const payerId = document.getElementById('split-item-payer')?.value || State.get().currentUser?.user_id;
 
-      // 1. Subtotal Menu Struk (Makan & Minum)
+      // 1. Subtotal Item
       const subtotalFood = isFoodActive
         ? items.reduce((sum, itemDef) => {
             const totalItemPrice = !itemDef.isSharing ? ((itemDef.price || 0) * (itemDef.qty || 1)) : (itemDef.price || 0);
@@ -3021,7 +3334,7 @@
       this._itemizedState.discountAmount = discountAmount;
       const discountDisplayEl = document.getElementById('split-discount-display');
       if (discountDisplayEl) {
-        discountDisplayEl.innerText = discountAmount > 0 ? `-${State.formatCurrency(discountAmount)}` : '-Rp0';
+        discountDisplayEl.innerText = !feeCfg.discount.enabled ? 'Nonaktif' : (discountAmount > 0 ? `-${State.formatCurrency(discountAmount)}` : '-Rp0');
       }
 
       // 2. Subtotal Kategori Custom Expenses
@@ -3237,7 +3550,11 @@
       });
 
       const allItemsAllocated = !isFoodActive || ((items.length > 0) && items.every(it => {
-        if (it.isSharing) {
+        const isUnitMode = (it.allocMode === 'UNIT') || (!it.isSharing && (it.qty || 1) > 1);
+        if (isUnitMode) {
+          const unitTotal = Math.max(1, Number(it.unitTotal) || Number(it.qty) || 1);
+          return (assignedQtyMap[it.id] || 0) === unitTotal;
+        } else if (it.isSharing) {
           const takers = activeUids.filter(uid => (this._itemizedState.participantAssignments[uid] || []).some(a => a.itemId === it.id));
           return takers.length >= 1;
         } else {
@@ -3245,7 +3562,7 @@
         }
       }));
 
-      // Eaters: Peserta yang telah mengambil minimal 1 menu makanan (atau semua peserta jika tidak ada kategori makanan)
+      // Eaters: Peserta yang telah mengambil minimal 1 item
       const eaters = isFoodActive 
         ? activeUids.filter(uid => {
             const uItems = this._itemizedState.participantAssignments[uid] || [];
@@ -3255,10 +3572,24 @@
       const eatersCount = eaters.length;
       const primaryFoodTargetUid = eaters.includes(payerId) ? payerId : eaters[0];
 
-      // Service charge dibagi rata ke eaters (hanya jika makanan aktif)
-      const serviceTargetCount = eatersCount > 0 ? eatersCount : totalActiveCount;
+      // Target peserta per biaya opsional (Semua Pemesan vs Pilih Teman)
+      const resolveFeeTargets = (feeKey) => {
+        const fc = feeCfg[feeKey];
+        if (!fc || !fc.enabled) return [];
+        if (fc.mode === 'CUSTOM') {
+          const customList = (fc.participantIds || []).filter(id => activeUids.includes(id));
+          return customList.length > 0 ? customList : (eatersCount > 0 ? eaters : activeUids);
+        }
+        return eatersCount > 0 ? eaters : activeUids;
+      };
+      const serviceTargets = resolveFeeTargets('service');
+      const discountTargets = resolveFeeTargets('discount');
+      const taxTargets = resolveFeeTargets('tax');
+
+      const serviceTargetCount = serviceTargets.length;
       const servicePerPerson = serviceTargetCount > 0 ? Math.floor(effectiveServiceAmount / serviceTargetCount) : 0;
       const serviceRemainder = serviceTargetCount > 0 ? (effectiveServiceAmount - (servicePerPerson * serviceTargetCount)) : 0;
+      const serviceRemTarget = serviceTargets.includes(payerId) ? payerId : serviceTargets[0];
 
       // 7. Hitung Porsi dan Breakdown Tiap Peserta
       this._itemizedState.userBreakdowns = {};
@@ -3273,15 +3604,36 @@
         const isEater = eaters.includes(uid);
 
         const detailedItems = userItems.map(a => {
-          const itemDef = items.find(it => it.id === a.itemId) || { name: 'Menu', price: 0 };
-          if (itemDef.isSharing) {
+          const itemDef = items.find(it => it.id === a.itemId) || { name: 'Item', price: 0 };
+          const isUnitMode = (itemDef.allocMode === 'UNIT') || (!itemDef.isSharing && (itemDef.qty || 1) > 1);
+          if (isUnitMode) {
+            const itemTotal = !itemDef.isSharing ? ((itemDef.price || 0) * (itemDef.qty || 1)) : (itemDef.price || 0);
+            const unitTotal = Math.max(1, Number(itemDef.unitTotal) || Number(itemDef.qty) || 1);
+            const takers = activeUids.filter(tUid => (this._itemizedState.participantAssignments[tUid] || []).some(x => x.itemId === a.itemId && x.qty > 0));
+            const sumFloor = takers.reduce((acc, tUid) => {
+              const tEntry = (this._itemizedState.participantAssignments[tUid] || []).find(x => x.itemId === a.itemId);
+              return acc + Math.floor(((tEntry ? tEntry.qty : 0) / unitTotal) * itemTotal);
+            }, 0);
+            const remTargetUid = takers.includes(payerId) ? payerId : takers[0];
+            const rem = (assignedQtyMap[a.itemId] === unitTotal) ? (itemTotal - sumFloor) : 0;
+            const myShare = Math.floor((a.qty / unitTotal) * itemTotal) + (uid === remTargetUid ? rem : 0);
+            return {
+              id: a.itemId,
+              name: itemDef.name || 'Item',
+              price: Math.round(itemTotal / unitTotal),
+              qty: a.qty,
+              unitTotal: unitTotal,
+              subtotal: myShare,
+              isSharing: false
+            };
+          } else if (itemDef.isSharing) {
             const takers = activeUids.filter(tUid => (this._itemizedState.participantAssignments[tUid] || []).some(x => x.itemId === a.itemId));
             const baseShare = takers.length > 0 ? Math.floor((itemDef.price || 0) / takers.length) : (itemDef.price || 0);
             const rem = takers.length > 0 ? ((itemDef.price || 0) - (baseShare * takers.length)) : 0;
             const myShare = baseShare + ((uid === payerId || (takers.includes(payerId) ? false : uid === takers[0])) ? rem : 0);
             return {
               id: a.itemId,
-              name: itemDef.name || 'Menu',
+              name: itemDef.name || 'Item',
               price: myShare,
               qty: 1,
               subtotal: myShare,
@@ -3290,7 +3642,7 @@
           } else {
             return {
               id: a.itemId,
-              name: itemDef.name || 'Menu',
+              name: itemDef.name || 'Item',
               price: itemDef.price || 0,
               qty: a.qty,
               subtotal: (itemDef.price || 0) * a.qty,
@@ -3301,28 +3653,17 @@
 
         const itemSubtotal = detailedItems.reduce((sum, it) => sum + it.subtotal, 0);
 
-        let myDiscountShare = 0;
         let myServiceShare = 0;
-
-        if (isFoodActive && isEater && itemSubtotal > 0) {
-          if (discountAmount > 0 && subtotalFood > 0) {
-            myDiscountShare = Math.min(itemSubtotal, Math.floor((itemSubtotal / subtotalFood) * discountAmount));
-            calculatedDiscountSum += myDiscountShare;
-          }
-          myServiceShare = servicePerPerson;
-          if (uid === primaryFoodTargetUid && serviceRemainder > 0) {
-            myServiceShare += serviceRemainder;
-          }
-        } else if (isFoodActive && isEater && effectiveServiceAmount > 0 && subtotalFood === 0) {
-          myServiceShare = servicePerPerson + (uid === primaryFoodTargetUid ? serviceRemainder : 0);
+        if (isFoodActive && effectiveServiceAmount > 0 && serviceTargets.includes(uid)) {
+          myServiceShare = servicePerPerson + (uid === serviceRemTarget ? serviceRemainder : 0);
         }
 
         participantShares[uid] = {
           userName: pObj.display_name,
           items: detailedItems,
           itemSubtotal: itemSubtotal,
-          discountShare: myDiscountShare,
-          netItemSubtotal: Math.max(0, itemSubtotal - myDiscountShare),
+          discountShare: 0,
+          netItemSubtotal: itemSubtotal,
           taxShare: 0,
           taxRatePercent: taxRatePercent,
           serviceShare: myServiceShare,
@@ -3333,42 +3674,57 @@
         };
       });
 
-      // Discount rounding adjustment agar total diskon tepat == discountAmount saat menu sudah teralokasi penuh
-      if (isFoodActive && allItemsAllocated && eatersCount > 0 && discountAmount > 0) {
-        let discountRem = discountAmount - calculatedDiscountSum;
-        const orderedEaters = primaryFoodTargetUid
-          ? [primaryFoodTargetUid, ...eaters.filter(id => id !== primaryFoodTargetUid)]
-          : [...eaters];
-        for (const eUid of orderedEaters) {
-          if (discountRem <= 0) break;
-          const ps = participantShares[eUid];
-          if (!ps) continue;
-          const room = Math.max(0, ps.itemSubtotal - ps.discountShare);
-          const addDisc = Math.min(room, discountRem);
-          if (addDisc > 0) {
-            ps.discountShare += addDisc;
-            ps.netItemSubtotal = Math.max(0, ps.itemSubtotal - ps.discountShare);
-            discountRem -= addDisc;
+      // Hitung Diskon Proporsional pada discountTargets
+      if (isFoodActive && discountAmount > 0 && discountTargets.length > 0) {
+        const discountBaseSum = discountTargets.reduce((s, uid) => s + (participantShares[uid]?.itemSubtotal || 0), 0);
+        discountTargets.forEach(uid => {
+          const ps = participantShares[uid];
+          if (!ps) return;
+          const myDisc = discountBaseSum > 0
+            ? Math.min(ps.itemSubtotal, Math.floor((ps.itemSubtotal / discountBaseSum) * discountAmount))
+            : Math.floor(discountAmount / discountTargets.length);
+          ps.discountShare = myDisc;
+          ps.netItemSubtotal = Math.max(0, ps.itemSubtotal - myDisc);
+          calculatedDiscountSum += myDisc;
+        });
+
+        if (allItemsAllocated) {
+          let discountRem = discountAmount - calculatedDiscountSum;
+          const discPrimary = discountTargets.includes(payerId) ? payerId : discountTargets[0];
+          const orderedDisc = discPrimary ? [discPrimary, ...discountTargets.filter(id => id !== discPrimary)] : [...discountTargets];
+          for (const dUid of orderedDisc) {
+            if (discountRem <= 0) break;
+            const ps = participantShares[dUid];
+            if (!ps) continue;
+            const room = Math.max(0, ps.itemSubtotal - ps.discountShare);
+            const addDisc = Math.min(room, discountRem);
+            if (addDisc > 0) {
+              ps.discountShare += addDisc;
+              ps.netItemSubtotal = Math.max(0, ps.itemSubtotal - ps.discountShare);
+              discountRem -= addDisc;
+            }
           }
         }
       }
 
-      // Hitung Pajak Proporsional dari netItemSubtotal (setelah diskon)
-      if (isFoodActive && totalTaxAmount > 0) {
-        eaters.forEach(uid => {
+      // Hitung Pajak Proporsional pada taxTargets
+      if (isFoodActive && totalTaxAmount > 0 && taxTargets.length > 0) {
+        const taxBaseSum = taxTargets.reduce((s, uid) => s + (participantShares[uid]?.netItemSubtotal || 0), 0);
+        taxTargets.forEach(uid => {
           const ps = participantShares[uid];
-          if (!ps || ps.netItemSubtotal <= 0) return;
-          const myTax = netFoodAfterDiscount > 0
-            ? Math.round((ps.netItemSubtotal / netFoodAfterDiscount) * totalTaxAmount)
-            : 0;
+          if (!ps) return;
+          const myTax = taxBaseSum > 0
+            ? Math.round((ps.netItemSubtotal / taxBaseSum) * totalTaxAmount)
+            : Math.floor(totalTaxAmount / taxTargets.length);
           ps.taxShare = myTax;
           calculatedTaxSum += myTax;
         });
 
-        if (allItemsAllocated && eatersCount > 0) {
+        if (allItemsAllocated) {
+          const taxPrimary = taxTargets.includes(payerId) ? payerId : taxTargets[0];
           const taxRoundingDiff = totalTaxAmount - calculatedTaxSum;
-          if (taxRoundingDiff !== 0 && primaryFoodTargetUid && participantShares[primaryFoodTargetUid]) {
-            participantShares[primaryFoodTargetUid].taxShare += taxRoundingDiff;
+          if (taxRoundingDiff !== 0 && taxPrimary && participantShares[taxPrimary]) {
+            participantShares[taxPrimary].taxShare += taxRoundingDiff;
             calculatedTaxSum += taxRoundingDiff;
           }
         }
@@ -3458,8 +3814,8 @@
       const saveBtn = document.getElementById('btn-save-itemized-expense');
       const inlineSaveBtn = document.getElementById('btn-step3-inline-save');
 
-      if (taxBadgeEl) taxBadgeEl.innerText = State.formatCurrency(totalTaxAmount);
-      if (serviceDisplayEl) serviceDisplayEl.innerText = serviceTargetCount > 0 ? `${State.formatCurrency(servicePerPerson)} / orang (${serviceTargetCount} org)` : 'Rp0';
+      if (taxBadgeEl) taxBadgeEl.innerText = feeCfg.tax.enabled ? State.formatCurrency(totalTaxAmount) : 'Nonaktif';
+      if (serviceDisplayEl) serviceDisplayEl.innerText = !feeCfg.service.enabled ? 'Nonaktif' : (serviceTargetCount > 0 ? `${State.formatCurrency(servicePerPerson)} / orang (${serviceTargetCount} org)` : 'Rp0');
       if (stickyGrandTotalEl) stickyGrandTotalEl.innerText = State.formatCurrency(grandTotal);
 
       // Status Validasi Keseluruhan
@@ -3541,7 +3897,7 @@
       const payerId = document.getElementById('split-item-payer')?.value || State.get().currentUser?.user_id;
       const activeCats = this._itemizedState.activeCategories || ['Makan & Minum'];
       const isFoodActive = activeCats.includes('Makan & Minum');
-      const categoryStr = activeCats.join(', ');
+      const categoryStr = this._itemizedState.selectedCategory || activeCats.join(', ');
 
       if (!title) {
         API.showToast('Judul / acara bon wajib diisi', 'error');

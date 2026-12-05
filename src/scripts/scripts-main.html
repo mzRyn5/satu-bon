@@ -783,8 +783,9 @@
             resizeObserver: true,
             watchOverflow: true,
             autoplay: {
-              delay: 5000,
+              delay: 4500,
               disableOnInteraction: false,
+              pauseOnMouseEnter: true,
             },
             pagination: {
               el: '.guide-swiper .swiper-pagination',
@@ -794,7 +795,7 @@
               nextEl: '.guide-swiper .swiper-button-next',
               prevEl: '.guide-swiper .swiper-button-prev',
             },
-            speed: 500,
+            speed: 550,
             effect: 'slide'
           });
 
@@ -827,6 +828,7 @@
         currentIdx = (idx + slides.length) % slides.length;
         slides.forEach((s, i) => {
           s.style.display = i === currentIdx ? 'block' : 'none';
+          s.classList.toggle('sb-guide-slide-anim', i === currentIdx);
         });
         if (pagination) {
           pagination.innerHTML = '';

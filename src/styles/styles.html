@@ -685,6 +685,42 @@
     font-weight: 700;
   }
 
+  /* Guide Slider Motion — Smooth Solar Ember Reveal & Pill Pagination */
+  @keyframes sbGuideSlideIn {
+    0% {
+      opacity: 0.45;
+      transform: translateY(6px) scale(0.99);
+    }
+    100% {
+      opacity: 1;
+      transform: translateY(0) scale(1);
+    }
+  }
+
+  .guide-swiper .swiper-slide {
+    transition: opacity 280ms var(--ease-out-expo), transform 280ms var(--ease-out-expo);
+  }
+
+  .guide-swiper .swiper-slide-active,
+  .guide-swiper .sb-guide-slide-anim {
+    animation: sbGuideSlideIn 340ms var(--ease-out-expo) both;
+  }
+
+  .guide-swiper .swiper-pagination-bullet {
+    width: 6px;
+    height: 6px;
+    border-radius: 999px;
+    background: var(--border-strong);
+    opacity: 0.7;
+    transition: width 260ms var(--ease-out-expo), background 220ms ease, opacity 220ms ease;
+  }
+
+  .guide-swiper .swiper-pagination-bullet-active {
+    width: 22px;
+    opacity: 1;
+    background: var(--brand-gradient) !important;
+  }
+
   /* Hide Scrollbar Utility */
   .no-scrollbar::-webkit-scrollbar {
     display: none;

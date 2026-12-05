@@ -267,60 +267,69 @@
           </div>
         </div>
 
-        <!-- Compact Segmented Pill: Menu Struk vs Nominal Langsung -->
+        <!-- Chip Kategori Universal -->
+        <div class="flex items-center gap-1.5 overflow-x-auto no-scrollbar pb-0.5" id="split-category-pills">
+          <button type="button" data-split-cat="Makan & Minum" onclick="UI.selectSplitCategory('Makan & Minum')" class="px-2.5 py-1 rounded-lg text-[11px] font-bold bg-papaya-light text-papaya border border-papaya shrink-0 cursor-pointer transition-all-fast">Makan &amp; Minum</button>
+          <button type="button" data-split-cat="Transportasi" onclick="UI.selectSplitCategory('Transportasi')" class="px-2.5 py-1 rounded-lg text-[11px] font-semibold bg-surface text-muted border border-divider hover:text-ink shrink-0 cursor-pointer transition-all-fast">Transportasi</button>
+          <button type="button" data-split-cat="Hiburan" onclick="UI.selectSplitCategory('Hiburan')" class="px-2.5 py-1 rounded-lg text-[11px] font-semibold bg-surface text-muted border border-divider hover:text-ink shrink-0 cursor-pointer transition-all-fast">Hiburan</button>
+          <button type="button" data-split-cat="Belanja" onclick="UI.selectSplitCategory('Belanja')" class="px-2.5 py-1 rounded-lg text-[11px] font-semibold bg-surface text-muted border border-divider hover:text-ink shrink-0 cursor-pointer transition-all-fast">Belanja</button>
+          <button type="button" data-split-cat="Lainnya" onclick="UI.selectSplitCategory('Lainnya')" class="px-2.5 py-1 rounded-lg text-[11px] font-semibold bg-surface text-muted border border-divider hover:text-ink shrink-0 cursor-pointer transition-all-fast">Lainnya</button>
+        </div>
+
+        <!-- Compact Segmented Pill: Bagi Per Item vs Bagi Rata -->
         <div class="p-1 rounded-xl bg-surface border border-divider grid grid-cols-2 gap-1">
           <label id="card-type-food" role="button" onclick="UI.setExpenseType('FOOD')" class="py-2 px-3 rounded-lg text-xs font-bold bg-canvas text-ink border border-divider shadow-xs flex items-center justify-center gap-1.5 cursor-pointer transition-all-fast select-none">
             <input type="radio" name="expense_type_radio" value="FOOD" checked class="hidden" />
-            <i data-lucide="utensils" class="w-3.5 h-3.5 text-papaya shrink-0"></i>
-            <span>Menu Struk</span>
+            <i data-lucide="list-checks" class="w-3.5 h-3.5 text-papaya shrink-0"></i>
+            <span>Bagi Per Item</span>
           </label>
           <label id="card-type-custom" role="button" onclick="UI.setExpenseType('CUSTOM')" class="py-2 px-3 rounded-lg text-xs font-semibold text-muted hover:text-ink border border-transparent flex items-center justify-center gap-1.5 cursor-pointer transition-all-fast select-none">
             <input type="radio" name="expense_type_radio" value="CUSTOM" class="hidden" />
-            <i data-lucide="zap" class="w-3.5 h-3.5 shrink-0"></i>
-            <span>Nominal Langsung</span>
+            <i data-lucide="users" class="w-3.5 h-3.5 shrink-0"></i>
+            <span>Bagi Rata</span>
           </label>
         </div>
 
-        <!-- KARTU MENU STRUK (FOOD) -->
+        <!-- KARTU DAFTAR ITEM (BAGI PER ITEM) -->
         <div id="section-category-food" class="space-y-3.5 pt-2">
           <div class="flex items-center justify-between">
-            <h3 class="text-xs font-bold text-ink uppercase tracking-wider">Daftar Menu</h3>
-            <span id="split-items-count-badge" class="px-2 py-0.5 rounded-md text-[11px] font-mono-num font-bold bg-surface border border-divider text-muted">0 Menu</span>
+            <h3 class="text-xs font-bold text-ink uppercase tracking-wider">Daftar Item</h3>
+            <span id="split-items-count-badge" class="px-2 py-0.5 rounded-md text-[11px] font-mono-num font-bold bg-surface border border-divider text-muted">0 Item</span>
           </div>
 
-          <!-- Baris Menu Struk -->
+          <!-- Baris Item -->
           <div id="split-bill-items-list" class="space-y-2.5">
             <!-- Diisi dinamis via UI.renderBillItems() -->
           </div>
 
-          <!-- Tombol Tambah Baris Menu -->
+          <!-- Tombol Tambah Baris Item -->
           <button
             type="button"
             onclick="UI.addBillItem()"
             class="w-full py-2.5 rounded-xl border border-dashed border-divider hover:border-papaya bg-surface hover:bg-papaya-light text-ink text-xs font-bold transition-all-fast flex items-center justify-center gap-1.5 cursor-pointer touch-target"
           >
             <i data-lucide="plus-circle" class="w-4 h-4 text-papaya"></i>
-            <span>Tambah Menu</span>
+            <span>Tambah Item</span>
           </button>
 
-          <!-- Subtotal Menu -->
+          <!-- Subtotal -->
           <div class="flex items-center justify-between p-3 rounded-xl bg-surface border border-divider text-xs">
-            <span class="font-semibold text-muted">Subtotal Menu</span>
+            <span class="font-semibold text-muted">Subtotal</span>
             <span id="split-subtotal-items" class="font-bold font-mono-num text-ink text-sm">Rp0</span>
           </div>
 
-          <!-- Accordion Pajak, Service & Diskon (Wajib berada di dalam #section-category-food) -->
+          <!-- Accordion Pajak, Service & Diskon (Opsional — Default OFF, tidak otomatis membebani) -->
           <div class="border-t border-divider pt-3 space-y-3">
             <div
               role="button"
               onclick="UI.toggleOptionalFeesAccordion()"
               class="flex items-center justify-between cursor-pointer select-none group"
-              title="Buka / tutup rincian pajak, service & diskon"
+              title="Buka / tutup pengaturan pajak, service & diskon opsional"
             >
               <div class="flex items-center gap-2">
                 <i data-lucide="percent" class="w-3.5 h-3.5 text-papaya"></i>
-                <h4 class="text-xs font-bold text-ink leading-tight">Pajak, Service & Diskon</h4>
-                <span class="px-1.5 py-0.5 rounded text-[10px] font-semibold bg-surface text-muted border border-divider">Opsional</span>
+                <h4 class="text-xs font-bold text-ink leading-tight">Pajak, Service &amp; Diskon</h4>
+                <span id="optional-fees-active-badge" class="px-1.5 py-0.5 rounded text-[10px] font-semibold bg-surface text-muted border border-divider">Nonaktif</span>
               </div>
 
               <div class="p-1 rounded-lg border border-divider bg-surface text-muted group-hover:text-ink transition-all-fast">
@@ -329,15 +338,18 @@
             </div>
 
             <!-- Accordion Body -->
-            <div id="optional-fees-body" class="space-y-3 hidden border-t border-divider pt-3">
-              <!-- Pajak % Proporsional -->
-              <div class="p-3 rounded-xl bg-surface border border-divider space-y-2">
-                <div class="flex items-center justify-between">
-                  <label for="split-tax-rate-percent" class="text-xs font-bold text-ink">Pajak Restoran / PPN</label>
-                  <span id="split-tax-calculated-badge" class="text-xs font-bold font-mono-num text-ink">Rp0</span>
+            <div id="optional-fees-body" class="space-y-2.5 hidden border-t border-divider pt-3">
+              <!-- Pajak % Opsional -->
+              <div class="p-3 rounded-xl bg-surface border border-divider space-y-2.5">
+                <div class="flex items-center justify-between gap-2">
+                  <label class="flex items-center gap-2 cursor-pointer select-none">
+                    <input type="checkbox" id="toggle-fee-tax" onchange="UI.toggleOptionalFee('tax', this.checked)" class="w-4 h-4 rounded accent-[#F25C19] cursor-pointer" />
+                    <span class="text-xs font-bold text-ink">Pajak / PPN</span>
+                  </label>
+                  <span id="split-tax-calculated-badge" class="text-xs font-bold font-mono-num text-muted">Nonaktif</span>
                 </div>
 
-                <div class="flex items-center gap-2">
+                <div id="fee-input-wrap-tax" class="hidden flex items-center gap-2">
                   <div class="relative flex-1">
                     <input
                       type="number"
@@ -345,7 +357,7 @@
                       min="0"
                       max="100"
                       step="0.5"
-                      placeholder="0"
+                      placeholder="10"
                       value="0"
                       oninput="UI.calculateItemizedLivePreview()"
                       class="w-full pl-3 pr-8 py-2 text-xs sm:text-sm font-bold font-mono-num rounded-xl border border-divider focus:outline-none focus:border-papaya bg-canvas transition-all-fast"
@@ -354,21 +366,23 @@
                   </div>
 
                   <div class="flex items-center gap-1">
-                    <button type="button" onclick="UI.applyTaxRate(0)" class="px-2.5 py-1.5 text-xs font-mono-num font-semibold rounded-lg btn-secondary-carbon cursor-pointer">0%</button>
                     <button type="button" onclick="UI.applyTaxRate(10)" class="px-2.5 py-1.5 text-xs font-mono-num font-semibold rounded-lg btn-secondary-carbon cursor-pointer">10%</button>
                     <button type="button" onclick="UI.applyTaxRate(11)" class="px-2.5 py-1.5 text-xs font-mono-num font-semibold rounded-lg btn-secondary-carbon cursor-pointer">11%</button>
                   </div>
                 </div>
               </div>
 
-              <!-- Service Charge -->
-              <div class="p-3 rounded-xl bg-surface border border-divider space-y-2">
-                <div class="flex items-center justify-between">
-                  <label for="split-service-amount" class="text-xs font-bold text-ink">Service Charge</label>
-                  <span id="split-service-per-person-display" class="text-[11px] font-mono-num text-muted font-semibold">Rp0 / orang</span>
+              <!-- Service Charge Opsional -->
+              <div class="p-3 rounded-xl bg-surface border border-divider space-y-2.5">
+                <div class="flex items-center justify-between gap-2">
+                  <label class="flex items-center gap-2 cursor-pointer select-none">
+                    <input type="checkbox" id="toggle-fee-service" onchange="UI.toggleOptionalFee('service', this.checked)" class="w-4 h-4 rounded accent-[#F25C19] cursor-pointer" />
+                    <span class="text-xs font-bold text-ink">Service Charge</span>
+                  </label>
+                  <span id="split-service-per-person-display" class="text-[11px] font-mono-num text-muted font-semibold">Nonaktif</span>
                 </div>
 
-                <div class="relative">
+                <div id="fee-input-wrap-service" class="hidden relative">
                   <span class="text-xs font-bold text-muted absolute left-3 top-1/2 -translate-y-1/2">Rp</span>
                   <input
                     type="number"
@@ -383,14 +397,17 @@
                 </div>
               </div>
 
-              <!-- Diskon / Potongan Struk -->
-              <div class="p-3 rounded-xl bg-surface border border-divider space-y-2">
-                <div class="flex items-center justify-between">
-                  <label for="split-discount-amount" class="text-xs font-bold text-ink">Diskon / Promo</label>
-                  <span id="split-discount-display" class="text-[11px] font-mono-num text-muted font-semibold">-Rp0</span>
+              <!-- Diskon / Promo Opsional -->
+              <div class="p-3 rounded-xl bg-surface border border-divider space-y-2.5">
+                <div class="flex items-center justify-between gap-2">
+                  <label class="flex items-center gap-2 cursor-pointer select-none">
+                    <input type="checkbox" id="toggle-fee-discount" onchange="UI.toggleOptionalFee('discount', this.checked)" class="w-4 h-4 rounded accent-[#F25C19] cursor-pointer" />
+                    <span class="text-xs font-bold text-ink">Diskon / Promo</span>
+                  </label>
+                  <span id="split-discount-display" class="text-[11px] font-mono-num text-muted font-semibold">Nonaktif</span>
                 </div>
 
-                <div class="relative">
+                <div id="fee-input-wrap-discount" class="hidden relative">
                   <span class="text-xs font-bold text-muted absolute left-3 top-1/2 -translate-y-1/2">Rp</span>
                   <input
                     type="number"
@@ -609,6 +626,11 @@
 
         <div id="split-menu-allocation-list" class="space-y-3">
           <!-- Diisi dinamis via UI.renderMenuAllocationCards() -->
+        </div>
+
+        <!-- Target Pembebanan Pajak, Service & Diskon (Hanya tampil bila ada biaya opsional yang ON) -->
+        <div id="split-optional-fees-target-box" class="hidden pt-3 border-t border-divider space-y-2.5">
+          <!-- Diisi dinamis via UI.renderOptionalFeeTargets() -->
         </div>
 
         <!-- Ringkasan Tagihan Per Peserta (Live Breakdown) -->

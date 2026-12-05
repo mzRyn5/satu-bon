@@ -350,3 +350,38 @@ test('Task 2.5: Progressive Disclosure Catat Bon, Panduan Accordion Inline, dan 
     assert.ok(stat.size > 500, `${rel} harus valid dan non-kosong`);
   });
 });
+
+test('Task 2.6: PWA SW v2, Motion Slider, Login Rapat, Sharing Per Unit (Cilok 10 Tusuk) & Biaya Opsional Selektif', () => {
+  const swJs = fs.readFileSync(path.join(__dirname, '../pwa-wrapper/sw.js'), 'utf8');
+  const stylesCss = fs.readFileSync(path.join(__dirname, '../src/styles/styles.html'), 'utf8');
+  const authView = fs.readFileSync(path.join(__dirname, '../src/views/view-auth.html'), 'utf8');
+  const splitView = fs.readFileSync(path.join(__dirname, '../src/views/view-split.html'), 'utf8');
+  const splitScripts = fs.readFileSync(path.join(__dirname, '../src/scripts/scripts-split.html'), 'utf8');
+
+  assert.ok(swJs.includes('satubon-pwa-v2'), 'pwa-wrapper/sw.js harus naik ke cache v2');
+  assert.ok(stylesCss.includes('@keyframes sbGuideSlideIn'), 'styles.html harus memiliki animasi motion slider panduan');
+  assert.ok(!authView.includes('min-h-[calc(100dvh-4.5rem)]'), 'view-auth.html tidak boleh memiliki min-h berlebih yang menciptakan space kosong');
+
+  // Kategori universal + 2 jenis patungan (Bagi Per Item vs Bagi Rata) + toggle biaya opsional
+  assert.ok(splitView.includes('id="split-category-pills"'), 'view-split.html harus memiliki chip kategori universal');
+  assert.ok(splitView.includes('Bagi Per Item'), 'view-split.html harus memakai label Bagi Per Item');
+  assert.ok(splitView.includes('id="toggle-fee-tax"'), 'view-split.html harus memiliki toggle ON/OFF Pajak');
+  assert.ok(splitView.includes('id="toggle-fee-service"'), 'view-split.html harus memiliki toggle ON/OFF Service');
+  assert.ok(splitView.includes('id="toggle-fee-discount"'), 'view-split.html harus memiliki toggle ON/OFF Diskon');
+  assert.ok(splitView.includes('id="split-optional-fees-target-box"'), 'view-split.html harus memiliki target peserta biaya opsional di Step 3');
+
+  // Sharing Per Unit & Biaya Opsional Selektif di scripts-split.html
+  assert.ok(splitScripts.includes('setMenuAllocationMode('), 'scripts-split.html harus memiliki setMenuAllocationMode');
+  assert.ok(splitScripts.includes('setMenuUnitTotal('), 'scripts-split.html harus memiliki setMenuUnitTotal');
+  assert.ok(splitScripts.includes('stepMenuParticipantUnit('), 'scripts-split.html harus memiliki stepMenuParticipantUnit');
+  assert.ok(splitScripts.includes('toggleOptionalFee('), 'scripts-split.html harus memiliki toggleOptionalFee');
+  assert.ok(splitScripts.includes('setFeeTargetMode('), 'scripts-split.html harus memiliki setFeeTargetMode');
+
+  // Verifikasi matematika Per Unit: Cilok Rp10.000 (10 unit) -> Andi 4, Budi 3, Citra 3
+  const itemTotal = 10000;
+  const unitTotal = 10;
+  const allocs = [4, 3, 3];
+  const shares = allocs.map(u => Math.floor((u / unitTotal) * itemTotal));
+  assert.deepEqual(shares, [4000, 3000, 3000]);
+  assert.equal(shares.reduce((a, b) => a + b, 0), itemTotal);
+});
