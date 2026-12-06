@@ -398,7 +398,7 @@ test('Task 2.6: PWA SW v2, Motion Slider, Login Rapat, Sharing Per Unit (Cilok 1
   const splitView = fs.readFileSync(path.join(__dirname, '../src/views/view-split.html'), 'utf8');
   const splitScripts = fs.readFileSync(path.join(__dirname, '../src/scripts/scripts-split.html'), 'utf8');
 
-  assert.ok(swJs.includes('satubon-pwa-v2'), 'pwa-wrapper/sw.js harus naik ke cache v2');
+  assert.ok(swJs.includes('satubon-pwa-v3'), 'pwa-wrapper/sw.js harus naik ke cache v3');
   assert.ok(stylesCss.includes('@keyframes sbGuideSlideIn'), 'styles.html harus memiliki animasi motion slider panduan');
   assert.ok(stylesCss.includes('@keyframes sbMockupFloat') && stylesCss.includes('@keyframes sbMockupScan') && stylesCss.includes('@keyframes sbMockupFill'), 'styles.html harus memiliki keyframe animasi mockup panduan');
   const homeView = fs.readFileSync(path.join(__dirname, '../src/views/view-home.html'), 'utf8');
@@ -495,5 +495,26 @@ test('Task 2.7: PDF Khusus Admin, Leading Zero Rekening, Login Username/Biometri
   assert.ok(homeView.includes('id="btn-home-export-pdf"'), 'Tombol Ekspor PDF di view-home.html harus memiliki id="btn-home-export-pdf" yang tersembunyi untuk non-admin');
   assert.ok(adminView.includes('id="admin-panel-overview"') && adminView.includes('id="admin-chart-monthly-trend"'), 'view-admin.html harus memiliki KPI Cards & Grafik Analitik');
   assert.ok(authView.includes('Username atau Email') && authView.includes('id="btn-biometric-login"') && authView.includes('id="reg-group"'), 'view-auth.html harus mendukung login username/email, biometrik, dan input kelompok');
+  assert.ok(authView.includes('id="reg-username" required') && authView.includes('id="reg-username-feedback"'), 'view-auth.html harus mewajibkan username & menampilkan feedback rekomendasi');
+  assert.ok(authView.includes('id="reg-group-dropdown"') && authView.includes('max-w-[calc(100vw-3rem)]'), 'view-auth.html harus memakai custom dropdown kelompok & popover anti-terpotong di mobile');
   assert.ok(dbJs.includes("setNumberFormat('@')"), 'Database.js harus memformat kolom account_number sebagai Plain Text (@) agar leading zero tidak hilang');
+
+  // 8. Cek validasi username (boleh huruf saja) & rekomendasi otomatis saat duplikat / tidak valid
+  const unLettersOnly = handleLocalApi('checkUsernameAvailability', { username: 'sari', displayName: 'Sari Dewi' });
+  assert.equal(unLettersOnly.valid, true);
+  assert.equal(unLettersOnly.available, true);
+
+  const unDuplicate = handleLocalApi('checkUsernameAvailability', { username: 'andi_dp3', displayName: 'Andi Pratama' });
+  assert.equal(unDuplicate.available, false);
+  assert.equal(unDuplicate.suggestions.length, 3);
+
+  const unInvalid = handleLocalApi('checkUsernameAvailability', { username: 'di mas!', displayName: 'Dimas Aditya' });
+  assert.equal(unInvalid.valid, false);
+  assert.equal(unInvalid.suggestions.length, 3);
+
+  // 9. Guardrail hapus badge PWA di modal panduan & Biometric Bridge di pwa-wrapper/index.html
+  const pwaGuideModal = fs.readFileSync(path.join(__dirname, '../src/modals/modal-pwa-guide.html'), 'utf8');
+  const pwaIndexHtml = fs.readFileSync(path.join(__dirname, '../pwa-wrapper/index.html'), 'utf8');
+  assert.ok(!pwaGuideModal.includes('>PWA</span>'), 'modal-pwa-guide.html tidak boleh menampilkan badge PWA');
+  assert.ok(pwaIndexHtml.includes('SATUBON_BIO_REGISTER') && pwaIndexHtml.includes('SATUBON_BIO_AUTH'), 'pwa-wrapper/index.html harus memiliki postMessage Biometric Bridge');
 });

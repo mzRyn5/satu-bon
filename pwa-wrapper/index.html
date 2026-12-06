@@ -274,7 +274,7 @@
     id="app-frame"
     src="https://script.google.com/macros/s/AKfycbya7WbI8x_yDD3vNJEIbBqF_IdJa5c3BSZUpbLcHAf8-hVl0ih-BsGCa75XQtLiRASy/exec"
     title="Satu Bon Application"
-    allow="geolocation; camera; clipboard-read; clipboard-write;"
+    allow="geolocation; camera; clipboard-read; clipboard-write; publickey-credentials-get *; publickey-credentials-create *;"
   ></iframe>
 
   <!-- Install PWA Floating Banner (Solar Ember on Carbon) -->
@@ -308,14 +308,92 @@
       setTimeout(hideSplash, 6000);
     }
 
-    // Sinkronisasi tema Light/Dark dari iframe Satu Bon
-    window.addEventListener('message', (event) => {
-      if (!event || !event.data || event.data.type !== 'SATUBON_THEME') return;
-      const theme = event.data.theme === 'dark' ? 'dark' : 'light';
-      document.documentElement.dataset.theme = theme;
-      try { localStorage.setItem('sb_pwa_theme', theme); } catch (e) {}
-      const meta = document.getElementById('pwa-meta-theme');
-      if (meta) meta.setAttribute('content', theme === 'dark' ? '#0B0D11' : '#F7F8FA');
+    // Sinkronisasi tema Light/Dark & postMessage Biometric Bridge (WebAuthn Top-Level Origin untuk PWA)
+    window.addEventListener('message', async (event) => {
+      if (!event || !event.data || !event.data.type) return;
+      const msg = event.data;
+
+      if (msg.type === 'SATUBON_THEME') {
+        const theme = msg.theme === 'dark' ? 'dark' : 'light';
+        document.documentElement.dataset.theme = theme;
+        try { localStorage.setItem('sb_pwa_theme', theme); } catch (e) {}
+        const meta = document.getElementById('pwa-meta-theme');
+        if (meta) meta.setAttribute('content', theme === 'dark' ? '#0B0D11' : '#F7F8FA');
+        return;
+      }
+
+      const reply = (payload) => {
+        try {
+          if (event.source && typeof event.source.postMessage === 'function') {
+            event.source.postMessage(Object.assign({ requestId: msg.requestId }, payload), '*');
+          }
+        } catch (e) {}
+      };
+
+      if (msg.type === 'SATUBON_BIO_PING') {
+        let supported = false;
+        try {
+          supported = Boolean(window.PublicKeyCredential && navigator.credentials);
+          if (supported && typeof PublicKeyCredential.isUserVerifyingPlatformAuthenticatorAvailable === 'function') {
+            supported = await PublicKeyCredential.isUserVerifyingPlatformAuthenticatorAvailable();
+          }
+        } catch (e) {}
+        reply({ type: 'SATUBON_BIO_PONG', supported: supported });
+        return;
+      }
+
+      if (msg.type === 'SATUBON_BIO_REGISTER') {
+        try {
+          if (!window.PublicKeyCredential || !navigator.credentials) {
+            throw new Error('Perangkat tidak mendukung autentikasi biometrik.');
+          }
+          const challenge = new Uint8Array(32);
+          window.crypto.getRandomValues(challenge);
+          const cred = await navigator.credentials.create({
+            publicKey: {
+              challenge: challenge,
+              rp: { name: 'Satu Bon' },
+              user: {
+                id: new TextEncoder().encode(String(msg.userId || 'satubon_user')),
+                name: String(msg.email || 'user@satubon'),
+                displayName: String(msg.displayName || 'Pengguna Satu Bon')
+              },
+              pubKeyCredParams: [{ type: 'public-key', alg: -7 }, { type: 'public-key', alg: -257 }],
+              authenticatorSelection: { authenticatorAttachment: 'platform', userVerification: 'required' },
+              timeout: 60000
+            }
+          });
+          if (!cred || !cred.rawId) throw new Error('Registrasi biometrik dibatalkan.');
+          const credIdB64 = btoa(String.fromCharCode(...new Uint8Array(cred.rawId)));
+          reply({ type: 'SATUBON_BIO_RESULT', ok: true, credentialId: credIdB64 });
+        } catch (err) {
+          reply({ type: 'SATUBON_BIO_RESULT', ok: false, error: (err && err.message) || 'Gagal mengaktifkan sidik jari.' });
+        }
+        return;
+      }
+
+      if (msg.type === 'SATUBON_BIO_AUTH') {
+        try {
+          if (!window.PublicKeyCredential || !navigator.credentials) {
+            throw new Error('Perangkat tidak mendukung autentikasi biometrik.');
+          }
+          const challenge = new Uint8Array(32);
+          window.crypto.getRandomValues(challenge);
+          const rawIdBytes = Uint8Array.from(atob(String(msg.credentialId || '')), c => c.charCodeAt(0));
+          const assertion = await navigator.credentials.get({
+            publicKey: {
+              challenge: challenge,
+              allowCredentials: [{ type: 'public-key', id: rawIdBytes }],
+              userVerification: 'required',
+              timeout: 60000
+            }
+          });
+          if (!assertion) throw new Error('Verifikasi sidik jari dibatalkan.');
+          reply({ type: 'SATUBON_BIO_RESULT', ok: true });
+        } catch (err) {
+          reply({ type: 'SATUBON_BIO_RESULT', ok: false, error: (err && err.message) || 'Verifikasi sidik jari gagal.' });
+        }
+      }
     });
 
     if ('serviceWorker' in navigator) {

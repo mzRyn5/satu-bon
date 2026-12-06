@@ -100,12 +100,31 @@ const AuthService = {
       throw new Error('Email sudah terdaftar. Silakan login.');
     }
 
-    const cleanUsername = this.normalizeUsername(username || cleanEmail.split('@')[0]);
-    if (username && !cleanUsername) {
-      throw new Error('Username hanya boleh huruf, angka, titik, garis bawah, atau tanda hubung (min. 3 karakter).');
-    }
-    if (cleanUsername && allUsers.some(u => String(u.username || '').toLowerCase() === cleanUsername)) {
-      throw new Error('Username sudah digunakan. Silakan pilih username lain.');
+    const rawUserInput = username !== undefined && username !== null ? String(username).trim() : '';
+    const existingUsersSet = {};
+    allUsers.forEach(u => {
+      const un = String(u.username || '').trim().toLowerCase();
+      if (un) existingUsersSet[un] = true;
+    });
+
+    let cleanUsername = '';
+    if (rawUserInput) {
+      const check = this.validateUsernameFormat(rawUserInput);
+      if (!check.valid) {
+        const recs = this.generateUsernameSuggestions(rawUserInput, displayName, existingUsersSet);
+        throw new Error(check.reason + (recs.length ? ' Rekomendasi: ' + recs.join(', ') : ''));
+      }
+      cleanUsername = check.normalized;
+      if (existingUsersSet[cleanUsername]) {
+        const recs = this.generateUsernameSuggestions(cleanUsername, displayName, existingUsersSet);
+        throw new Error('Username "' + cleanUsername + '" sudah digunakan.' + (recs.length ? ' Coba: ' + recs.join(', ') : ''));
+      }
+    } else {
+      cleanUsername = this.normalizeUsername(cleanEmail.split('@')[0]);
+      if (cleanUsername && existingUsersSet[cleanUsername]) {
+        const recs = this.generateUsernameSuggestions(cleanUsername, displayName, existingUsersSet);
+        cleanUsername = recs[0] || (cleanUsername + Math.floor(10 + Math.random() * 89));
+      }
     }
 
     const cleanGroup = String(groupName || '').trim().replace(/\s+/g, ' ').slice(0, 80);
@@ -307,6 +326,97 @@ const AuthService = {
   normalizeUsername(raw) {
     const cleaned = String(raw || '').trim().toLowerCase().replace(/^@+/, '').replace(/[^a-z0-9._-]/g, '');
     return cleaned.length >= 3 ? cleaned.slice(0, 32) : '';
+  },
+
+  validateUsernameFormat(raw) {
+    const trimmed = String(raw || '').trim().replace(/^@+/, '');
+    if (!trimmed) {
+      return { valid: false, normalized: '', reason: 'Username wajib diisi.' };
+    }
+    const lower = trimmed.toLowerCase();
+    if (/\s/.test(lower)) {
+      return { valid: false, normalized: '', reason: 'Username tidak boleh mengandung spasi.' };
+    }
+    if (!/^[a-z0-9._-]+$/.test(lower)) {
+      return { valid: false, normalized: '', reason: 'Username hanya boleh huruf (tanpa angka/simbol juga boleh), angka, titik, garis bawah, atau strip.' };
+    }
+    if (lower.length < 3 || lower.length > 32) {
+      return { valid: false, normalized: '', reason: 'Username minimal 3 karakter dan maksimal 32 karakter.' };
+    }
+    return { valid: true, normalized: lower, reason: '' };
+  },
+
+  generateUsernameSuggestions(rawInput, displayName, existingSet) {
+    const taken = existingSet || {};
+    const rawClean = String(rawInput || '').toLowerCase().replace(/^@+/, '').replace(/[^a-z0-9._-]/g, '');
+    const nameClean = String(displayName || '').toLowerCase().replace(/[^a-z0-9]+/g, '');
+    const nameParts = String(displayName || '').toLowerCase().trim().split(/\s+/).map(p => p.replace(/[^a-z0-9]/g, '')).filter(Boolean);
+
+    let base = rawClean.length >= 3 ? rawClean.slice(0, 20) : (nameClean.length >= 3 ? nameClean.slice(0, 20) : 'user');
+    if (base.length < 3) base = (base + 'bon').slice(0, 12);
+
+    const pool = [];
+    if (rawClean.length >= 3 && !taken[rawClean]) pool.push(rawClean);
+    if (nameParts.length >= 2) {
+      pool.push((nameParts[0] + nameParts[1]).slice(0, 24));
+      pool.push((nameParts[0] + '.' + nameParts[1]).slice(0, 24));
+      pool.push((nameParts[0] + '_' + nameParts[1]).slice(0, 24));
+    }
+    pool.push(base + 'id');
+    pool.push(base + '_bon');
+    pool.push(base + '26');
+    pool.push(base + '99');
+    pool.push(base + '_01');
+    for (let n = 1; n <= 20; n++) {
+      pool.push(base + n);
+    }
+
+    const suggestions = [];
+    for (let i = 0; i < pool.length && suggestions.length < 3; i++) {
+      const cand = pool[i].slice(0, 32);
+      if (cand.length >= 3 && /^[a-z0-9._-]+$/.test(cand) && !taken[cand] && suggestions.indexOf(cand) === -1) {
+        suggestions.push(cand);
+      }
+    }
+    return suggestions;
+  },
+
+  checkUsernameAvailability(rawUsername, displayName) {
+    const allUsers = Database.queryRows(CONFIG.TABLES.USERS.name, () => true);
+    const existingSet = {};
+    allUsers.forEach(u => {
+      const un = String(u.username || '').trim().toLowerCase();
+      if (un) existingSet[un] = true;
+    });
+
+    const fmt = this.validateUsernameFormat(rawUsername);
+    if (!fmt.valid) {
+      return {
+        valid: false,
+        available: false,
+        normalized: '',
+        reason: fmt.reason,
+        suggestions: this.generateUsernameSuggestions(rawUsername, displayName, existingSet)
+      };
+    }
+
+    if (existingSet[fmt.normalized]) {
+      return {
+        valid: true,
+        available: false,
+        normalized: fmt.normalized,
+        reason: 'Username "' + fmt.normalized + '" sudah digunakan.',
+        suggestions: this.generateUsernameSuggestions(fmt.normalized, displayName, existingSet)
+      };
+    }
+
+    return {
+      valid: true,
+      available: true,
+      normalized: fmt.normalized,
+      reason: '',
+      suggestions: []
+    };
   },
 
   pendingSignupKey(email) {

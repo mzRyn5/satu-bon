@@ -76,6 +76,10 @@ function apiHandler(action, payload, sessionToken) {
       result = AuthService.getPublicGroups();
       return { success: true, data: result };
     }
+    if (action === 'checkUsernameAvailability') {
+      result = AuthService.checkUsernameAvailability(payload.username, payload.displayName);
+      return { success: true, data: result };
+    }
     if (action === 'beginRegistration') {
       result = AuthService.beginRegistration(payload.email, payload.password, payload.displayName, payload.username, payload.groupName);
       return { success: true, data: result };

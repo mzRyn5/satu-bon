@@ -213,6 +213,45 @@ function handleLocalApi(action, payload, token) {
     return Object.keys(map).map(k => map[k]).sort();
   }
 
+  if (action === 'checkUsernameAvailability') {
+    const existingSet = {};
+    (db.users || []).forEach(u => {
+      const un = String(u.username || '').trim().toLowerCase();
+      if (un) existingSet[un] = true;
+    });
+    const raw = String(payload.username || '').trim().replace(/^@+/, '');
+    const lower = raw.toLowerCase();
+    const displayName = String(payload.displayName || '').trim();
+
+    const makeSuggestions = (baseRaw) => {
+      const clean = String(baseRaw || '').toLowerCase().replace(/[^a-z0-9._-]/g, '');
+      const nameParts = displayName.toLowerCase().split(/\s+/).map(p => p.replace(/[^a-z0-9]/g, '')).filter(Boolean);
+      let base = clean.length >= 3 ? clean.slice(0, 20) : (nameParts.join('').length >= 3 ? nameParts.join('').slice(0, 20) : 'user');
+      if (base.length < 3) base = (base + 'bon').slice(0, 12);
+      const pool = [];
+      if (clean.length >= 3 && !existingSet[clean]) pool.push(clean);
+      if (nameParts.length >= 2) {
+        pool.push((nameParts[0] + nameParts[1]).slice(0, 24));
+        pool.push((nameParts[0] + '.' + nameParts[1]).slice(0, 24));
+      }
+      pool.push(base + 'id', base + '_bon', base + '26', base + '99', base + '_01', base + '1', base + '2', base + '3');
+      const out = [];
+      for (const c of pool) {
+        if (out.length >= 3) break;
+        if (c.length >= 3 && /^[a-z0-9._-]+$/.test(c) && !existingSet[c] && !out.includes(c)) out.push(c);
+      }
+      return out;
+    };
+
+    if (!lower || /\s/.test(lower) || !/^[a-z0-9._-]+$/.test(lower) || lower.length < 3 || lower.length > 32) {
+      return { valid: false, available: false, normalized: '', reason: 'Username minimal 3 karakter (boleh huruf saja, tanpa spasi/simbol ilegal).', suggestions: makeSuggestions(lower) };
+    }
+    if (existingSet[lower]) {
+      return { valid: true, available: false, normalized: lower, reason: `Username "${lower}" sudah digunakan.`, suggestions: makeSuggestions(lower) };
+    }
+    return { valid: true, available: true, normalized: lower, reason: '', suggestions: [] };
+  }
+
   if (action === 'login') {
     const cleanId = String(payload.identifier || payload.email || '').trim().toLowerCase().replace(/^@+/, '');
     let user = db.users.find(u =>

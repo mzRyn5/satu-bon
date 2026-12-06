@@ -1197,166 +1197,7 @@
       }
     },
 
-    // --- Kelompok Publik, Simpan Profil & Login Biometrik (Sidik Jari / Face ID) ---
-    async loadPublicGroupsForDatalists() {
-      try {
-        const groups = await API.call('getPublicGroups');
-        if (!Array.isArray(groups)) return;
-        const optsHtml = groups.map(g => `<option value="${String(g).replace(/"/g, '&quot;')}"></option>`).join('');
-        const authDl = document.getElementById('auth-group-datalist');
-        const settingsDl = document.getElementById('settings-group-datalist');
-        if (authDl) authDl.innerHTML = optsHtml;
-        if (settingsDl) settingsDl.innerHTML = optsHtml;
-      } catch (e) {}
-    },
-
-    async handleSaveProfile(e) {
-      e.preventDefault();
-      const btn = document.getElementById('btn-save-profile');
-      const username = (document.getElementById('settings-username-input')?.value || '').trim();
-      const groupName = (document.getElementById('settings-group-input')?.value || '').trim();
-      this.setButtonLoading(btn, true, 'Menyimpan...');
-      try {
-        const updatedUser = await API.call('updateProfile', { username, groupName });
-        if (updatedUser) {
-          const token = State.get().sessionToken;
-          State.setSession(updatedUser, token, true);
-          await this.loadSettingsData();
-          API.showToast('Profil & kelompok berhasil diperbarui!', 'success');
-        }
-      } catch (err) {
-        API.showToast(err.message || 'Gagal memperbarui profil', 'error');
-      } finally {
-        this.setButtonLoading(btn, false);
-      }
-    },
-
-    isBiometricAvailable() {
-      try {
-        return Boolean(window.PublicKeyCredential && navigator.credentials && window.top === window);
-      } catch (e) {
-        return false;
-      }
-    },
-
-    refreshBiometricUI() {
-      const loginBtn = document.getElementById('btn-biometric-login');
-      const settingsLabel = document.getElementById('settings-biometric-label');
-      let savedBio = null;
-      try {
-        const raw = localStorage.getItem('satubon_biometric_v1');
-        if (raw) savedBio = JSON.parse(raw);
-      } catch (e) {}
-
-      if (loginBtn) {
-        const showLoginBio = Boolean(savedBio && savedBio.enabled && savedBio.credentialId && this.isBiometricAvailable());
-        loginBtn.classList.toggle('hidden', !showLoginBio);
-      }
-      if (settingsLabel) {
-        settingsLabel.innerText = (savedBio && savedBio.enabled) ? 'Nonaktifkan Sidik Jari' : 'Aktifkan Sidik Jari';
-      }
-    },
-
-    async toggleBiometricSetup() {
-      let existing = null;
-      try {
-        const raw = localStorage.getItem('satubon_biometric_v1');
-        if (raw) existing = JSON.parse(raw);
-      } catch (e) {}
-
-      if (existing && existing.enabled) {
-        localStorage.removeItem('satubon_biometric_v1');
-        this.refreshBiometricUI();
-        API.showToast('Login sidik jari dinonaktifkan di perangkat ini.', 'info');
-        return;
-      }
-
-      if (!this.isBiometricAvailable()) {
-        API.showToast('Sidik jari langsung aktif saat aplikasi dibuka lewat PWA di HP (browser memblokir WebAuthn di dalam iframe Google Apps Script).', 'info');
-        return;
-      }
-
-      try {
-        const u = State.get().currentUser;
-        if (!u) return;
-        const challenge = new Uint8Array(32);
-        window.crypto.getRandomValues(challenge);
-        const cred = await navigator.credentials.create({
-          publicKey: {
-            challenge,
-            rp: { name: 'Satu Bon' },
-            user: {
-              id: new TextEncoder().encode(u.user_id),
-              name: u.email,
-              displayName: u.display_name
-            },
-            pubKeyCredParams: [{ type: 'public-key', alg: -7 }, { type: 'public-key', alg: -257 }],
-            authenticatorSelection: { authenticatorAttachment: 'platform', userVerification: 'required' },
-            timeout: 60000
-          }
-        });
-        if (cred && cred.rawId) {
-          const credIdB64 = btoa(String.fromCharCode(...new Uint8Array(cred.rawId)));
-          localStorage.setItem('satubon_biometric_v1', JSON.stringify({
-            enabled: true,
-            credentialId: credIdB64,
-            email: u.email,
-            identifier: (u.username || u.email).toLowerCase(),
-            sessionToken: State.get().sessionToken,
-            user: u
-          }));
-          this.refreshBiometricUI();
-          API.showToast('Login Sidik Jari / Face ID berhasil diaktifkan di perangkat ini!', 'success');
-        }
-      } catch (err) {
-        API.showToast('Gagal mengaktifkan biometrik: ' + (err.message || 'dibatalkan'), 'error');
-      }
-    },
-
-    async handleBiometricLogin() {
-      if (!this.isBiometricAvailable()) {
-        API.showToast('Biometrik tidak didukung pada mode iframe ini.', 'info');
-        return;
-      }
-      try {
-        const raw = localStorage.getItem('satubon_biometric_v1');
-        if (!raw) throw new Error('Biometrik belum diaktifkan.');
-        const saved = JSON.parse(raw);
-        const challenge = new Uint8Array(32);
-        window.crypto.getRandomValues(challenge);
-        const rawIdBytes = Uint8Array.from(atob(saved.credentialId), c => c.charCodeAt(0));
-
-        const assertion = await navigator.credentials.get({
-          publicKey: {
-            challenge,
-            allowCredentials: [{ type: 'public-key', id: rawIdBytes }],
-            userVerification: 'required',
-            timeout: 60000
-          }
-        });
-        if (!assertion) throw new Error('Verifikasi sidik jari dibatalkan.');
-
-        if (saved.sessionToken && saved.user) {
-          State.setSession(saved.user, saved.sessionToken, true);
-          try {
-            const verifiedUser = await API.call('verifySession');
-            if (verifiedUser) {
-              State.setSession(verifiedUser, saved.sessionToken, true);
-              API.showToast(`Selamat datang kembali, ${verifiedUser.display_name}!`, 'success');
-              this.navigate('home');
-              return;
-            }
-          } catch (sessErr) {
-            State.clearSession();
-          }
-        }
-        const loginInput = document.getElementById('login-email');
-        if (loginInput && saved.identifier) loginInput.value = saved.identifier;
-        API.showToast('Sesi biometrik kedaluwarsa. Masukkan kata sandi sekali lagi untuk memperbarui sesi.', 'info');
-      } catch (err) {
-        API.showToast(err.message || 'Verifikasi sidik jari gagal.', 'error');
-      }
-    },
+    // Modul Combobox Kelompok, Validasi Username & Biometrik PWA Bridge dipisahkan ke scripts/scripts-auth-extra.html
 
     closeModal(id) {
       const el = document.getElementById(id);
@@ -1608,6 +1449,25 @@
       const username = (document.getElementById('reg-username')?.value || '').trim();
       const groupName = (document.getElementById('reg-group')?.value || '').trim();
       const pass = document.getElementById('reg-password').value;
+
+      if (!username) {
+        API.showToast('Username wajib diisi.', 'error');
+        const unInput = document.getElementById('reg-username');
+        if (unInput) unInput.focus();
+        return;
+      }
+
+      // Cek validitas & ketersediaan username sebelum submit pendaftaran
+      try {
+        const unCheck = await API.call('checkUsernameAvailability', { username, displayName: name });
+        if (unCheck && (!unCheck.valid || !unCheck.available)) {
+          this._renderUsernameFeedback(unCheck);
+          API.showToast(unCheck.reason || 'Username tidak tersedia. Pilih salah satu rekomendasi.', 'error');
+          const unInput = document.getElementById('reg-username');
+          if (unInput) unInput.focus();
+          return;
+        }
+      } catch (checkErr) {}
 
       const cleanEmail = String(email || '').trim().toLowerCase();
       if (!cleanEmail.endsWith('@gmail.com')) {
