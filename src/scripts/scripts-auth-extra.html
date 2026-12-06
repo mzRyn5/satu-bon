@@ -12,34 +12,44 @@
     _pwaBioPending: {},
     _bioBusy: false,
 
-    // --- Ingat Saya: Hanya Prefill Username & Password (Tanpa Auto-Login Sesi) ---
-    saveRememberedLogin(identifier, password) {
+    // --- Ingat Saya: Hanya Simpan Identifier/Email (TIDAK PERNAH menyimpan kata sandi di localStorage) ---
+    saveRememberedLogin(identifier) {
       try {
-        const payload = JSON.stringify({ id: String(identifier || ''), pw: String(password || '') });
-        const encoded = btoa(unescape(encodeURIComponent(payload)));
-        localStorage.setItem('sb_remembered_cred_v1', encoded);
+        localStorage.removeItem('sb_remembered_cred_v1'); // Hapus sisa kredensial plaintext lama jika ada
+        const cleanId = String(identifier || '').trim();
+        if (cleanId) {
+          localStorage.setItem('sb_remember_email', cleanId);
+        }
       } catch (e) {}
     },
 
     clearRememberedLogin() {
       try {
         localStorage.removeItem('sb_remembered_cred_v1');
+        localStorage.removeItem('sb_remember_email');
       } catch (e) {}
     },
 
     restoreRememberedLogin() {
       try {
-        const encoded = localStorage.getItem('sb_remembered_cred_v1');
+        // Bersihkan sisa penyimpanan kata sandi plaintext legacy jika masih ada
+        if (localStorage.getItem('sb_remembered_cred_v1')) {
+          try {
+            const legacy = JSON.parse(decodeURIComponent(escape(atob(localStorage.getItem('sb_remembered_cred_v1')))));
+            if (legacy && legacy.id && !localStorage.getItem('sb_remember_email')) {
+              localStorage.setItem('sb_remember_email', String(legacy.id).trim());
+            }
+          } catch (e) {}
+          localStorage.removeItem('sb_remembered_cred_v1');
+        }
+        const savedId = localStorage.getItem('sb_remember_email');
         const idEl = document.getElementById('login-email');
-        const pwEl = document.getElementById('login-password');
         const cbEl = document.getElementById('login-remember-me');
-        if (!encoded) {
+        if (!savedId) {
           if (cbEl) cbEl.checked = false;
           return;
         }
-        const decoded = JSON.parse(decodeURIComponent(escape(atob(encoded))));
-        if (idEl && decoded && decoded.id && !idEl.value) idEl.value = decoded.id;
-        if (pwEl && decoded && decoded.pw && !pwEl.value) pwEl.value = decoded.pw;
+        if (idEl && !idEl.value) idEl.value = savedId;
         if (cbEl) cbEl.checked = true;
       } catch (e) {}
     },
@@ -171,12 +181,12 @@
       }
       const recs = Array.isArray(res.suggestions) ? res.suggestions : [];
       const chips = recs.map(s => `
-        <button type="button" onclick="UI.applySuggestedUsername('${s}')" class="px-2 py-0.5 rounded-md bg-papaya-light text-papaya border border-papaya/50 hover:border-papaya font-mono font-bold text-[10px] cursor-pointer transition-colors">
-          @${s}
+        <button type="button" onclick="UI.applySuggestedUsername('${State.escapeJsAttr(s)}')" class="px-2 py-0.5 rounded-md bg-papaya-light text-papaya border border-papaya/50 hover:border-papaya font-mono font-bold text-[10px] cursor-pointer transition-colors">
+          @${State.escapeHtml(s)}
         </button>
       `).join('');
       box.innerHTML = `
-        <div class="text-rose-600 font-semibold leading-snug">${res.reason || 'Username tidak valid.'}</div>
+        <div class="text-rose-600 font-semibold leading-snug">${State.escapeHtml(res.reason || 'Username tidak valid.')}</div>
         ${recs.length > 0 ? `<div class="flex flex-wrap items-center gap-1 pt-0.5"><span class="text-muted text-[10px]">Rekomendasi:</span>${chips}</div>` : ''}
       `;
     },
@@ -225,8 +235,27 @@
         });
       });
 
+      const isTrustedBridgeOrigin = (origin) => {
+        if (!origin) return false;
+        if (origin === window.location.origin) return true;
+        if (/^https:\/\/([a-z0-9-]+\.)?(vercel\.app|pages\.dev|netlify\.app|script\.google\.com|script\.googleusercontent\.com)$/i.test(origin)) {
+          return true;
+        }
+        if (/^http:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/i.test(origin)) {
+          return true;
+        }
+        // Dukung custom domain HTTPS yang resmi membungkus iframe (cocok dengan document.referrer)
+        try {
+          if (document.referrer && origin.startsWith('https://')) {
+            return new URL(document.referrer).origin === origin;
+          }
+        } catch (e) {}
+        return false;
+      };
+
       window.addEventListener('message', (event) => {
-        const msg = event && event.data;
+        if (!event || !isTrustedBridgeOrigin(event.origin)) return;
+        const msg = event.data;
         if (!msg || !msg.type) return;
         if (msg.type === 'SATUBON_BIO_PONG') {
           this._pwaBioBridgeSupported = Boolean(msg.supported);

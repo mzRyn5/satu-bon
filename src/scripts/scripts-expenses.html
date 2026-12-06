@@ -523,7 +523,7 @@
             <div class="min-w-0">
               <div class="flex flex-wrap items-center gap-2">
                 <span class="w-2 h-2 rounded-full ${isUrgent ? 'bg-rose-500 animate-pulse' : 'bg-papaya'} inline-block shrink-0"></span>
-                <h4 class="text-sm font-bold text-ink truncate">${cleanTitle || 'Patungan Bon'}</h4>
+                <h4 class="text-sm font-bold text-ink truncate">${State.escapeHtml(cleanTitle || 'Patungan Bon')}</h4>
                 ${isUrgent ? `
                   <span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-rose-50 text-rose-700 border border-rose-200 inline-flex items-center gap-1">
                     <i data-lucide="alert-triangle" class="w-3 h-3"></i>
@@ -540,19 +540,19 @@
                 `)}
               </div>
               <div class="text-xs text-muted mt-1">
-                Bayar ke: <strong class="text-ink">${item.to_name}</strong>
+                Bayar ke: <strong class="text-ink">${State.escapeHtml(item.to_name)}</strong>
               </div>
-              <div class="text-sm font-bold font-mono-num text-rose-600 mt-1">${item.formatted_amount}</div>
+              <div class="text-sm font-bold font-mono-num text-rose-600 mt-1">${State.escapeHtml(item.formatted_amount)}</div>
             </div>
 
             <div class="flex items-center gap-2 w-full sm:w-auto pt-2 sm:pt-0 border-t sm:border-0 border-divider">
               ${item.receiver_banks && item.receiver_banks.length > 0 ? `
-                <button type="button" onclick="UI.copyBankInfo('${item.receiver_banks[0].bank_name}', '${item.receiver_banks[0].account_number}', '${item.receiver_banks[0].account_holder}', this)" class="flex-1 sm:flex-initial px-3 py-1.5 text-xs font-semibold rounded-lg btn-secondary-carbon inline-flex items-center justify-center gap-1.5 whitespace-nowrap cursor-pointer">
+                <button type="button" onclick="UI.copyBankInfo('${State.escapeJsAttr(item.receiver_banks[0].bank_name)}', '${State.escapeJsAttr(item.receiver_banks[0].account_number)}', '${State.escapeJsAttr(item.receiver_banks[0].account_holder)}', this)" class="flex-1 sm:flex-initial px-3 py-1.5 text-xs font-semibold rounded-lg btn-secondary-carbon inline-flex items-center justify-center gap-1.5 whitespace-nowrap cursor-pointer">
                   <i data-lucide="copy" class="w-3.5 h-3.5 text-muted shrink-0"></i>
                   <span>Salin Rekening</span>
                 </button>
               ` : ''}
-              <button type="button" onclick="UI.closeUnpaidModal(); UI.openConfirmPaymentModalFromUnpaid('${item.reimbursement_id}', '${item.to_name}', ${item.amount}, '${encodeURIComponent(JSON.stringify(item.receiver_banks || []))}')" class="flex-1 sm:flex-initial px-3.5 py-1.5 text-xs font-bold rounded-lg btn-primary-ember inline-flex items-center justify-center gap-1.5 whitespace-nowrap cursor-pointer">
+              <button type="button" onclick="UI.closeUnpaidModal(); UI.openConfirmPaymentModalFromUnpaid('${State.escapeJsAttr(item.reimbursement_id)}', '${State.escapeJsAttr(item.to_name)}', ${Number(item.amount) || 0}, '${encodeURIComponent(JSON.stringify(item.receiver_banks || []))}')" class="flex-1 sm:flex-initial px-3.5 py-1.5 text-xs font-bold rounded-lg btn-primary-ember inline-flex items-center justify-center gap-1.5 whitespace-nowrap cursor-pointer">
                 <span>Bayar Sekarang</span>
                 <i data-lucide="arrow-right" class="w-3.5 h-3.5 text-white shrink-0"></i>
               </button>
@@ -696,20 +696,24 @@
         const isPayer = exp.payer_user_id === myId;
         const catLower = String(exp.category || '').toLowerCase();
         const catIcon = catLower.includes('transport') ? 'car' : (catLower.includes('hiburan') ? 'ticket' : (catLower.includes('makan') ? 'utensils' : 'receipt'));
+        const safeId = State.escapeJsAttr(exp.expense_id);
+        const safeTitle = State.escapeHtml(exp.title);
+        const safePayer = State.escapeHtml(exp.payer_name);
+        const safeCat = State.escapeHtml(exp.category || 'Makan & Minum');
 
         return `
-          <div onclick="UI.selectExpense('${exp.expense_id}')" class="px-4 py-3.5 hover:bg-surface cursor-pointer transition-all-fast flex items-center justify-between gap-3 ${isSelected ? 'expense-row-selected' : ''}">
+          <div role="button" tabindex="0" aria-pressed="${isSelected ? 'true' : 'false'}" onclick="UI.selectExpense('${safeId}')" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();UI.selectExpense('${safeId}');}" class="px-4 py-3.5 hover:bg-surface cursor-pointer transition-all-fast flex items-center justify-between gap-3 ${isSelected ? 'expense-row-selected' : ''}">
             <div class="flex items-center gap-3 flex-1 min-w-0">
               <div class="w-9 h-9 rounded-xl ${isSelected ? 'bg-papaya-light border border-papaya text-papaya' : 'bg-surface border border-divider text-muted'} flex items-center justify-center shrink-0">
                 <i data-lucide="${catIcon}" class="w-4 h-4"></i>
               </div>
               <div class="pr-2 flex-1 min-w-0">
-                <h4 class="text-sm font-bold text-ink leading-snug truncate" title="${exp.title}">${exp.title}</h4>
+                <h4 class="text-sm font-bold text-ink leading-snug truncate" title="${safeTitle}">${safeTitle}</h4>
                 <p class="text-xs text-muted mt-0.5 truncate">
-                  ${isPayer ? '<strong class="text-emerald-600 font-semibold">Anda membayar</strong>' : 'Oleh <strong class="text-ink">' + exp.payer_name + '</strong>'} &middot; ${State.formatDisplayDate(exp.expense_date)}
+                  ${isPayer ? '<strong class="text-emerald-600 font-semibold">Anda membayar</strong>' : 'Oleh <strong class="text-ink">' + safePayer + '</strong>'} &middot; ${State.formatDisplayDate(exp.expense_date)}
                 </p>
                 <div class="flex items-center gap-1.5 mt-1.5 flex-wrap">
-                  <span class="text-[10px] px-2 py-0.5 rounded-md bg-surface text-muted border border-divider font-medium">${exp.category || 'Makan & Minum'}</span>
+                  <span class="text-[10px] px-2 py-0.5 rounded-md bg-surface text-muted border border-divider font-medium">${safeCat}</span>
                   ${exp.my_payment_status === 'PAID' ? '<span class="text-[10px] px-2 py-0.5 rounded-md bg-emerald-50 text-emerald-700 border border-emerald-200 font-bold">Lunas</span>' : ''}
                   ${exp.my_payment_status === 'PENDING' ? '<span class="text-[10px] px-2 py-0.5 rounded-md bg-papaya-light text-papaya font-bold border border-papaya">Belum Lunas</span>' : ''}
                 </div>
@@ -847,7 +851,7 @@
             if (parsedBreakdown.items && parsedBreakdown.items.length > 0) {
               const itemsListHtml = parsedBreakdown.items.map(it => `
                 <div class="flex items-center justify-between text-xs py-1 border-b border-divider/60">
-                  <span class="text-ink font-medium">${it.qty}x ${it.name} <span class="text-muted text-[10px]">@${State.formatCurrency(it.price)}</span></span>
+                  <span class="text-ink font-medium">${Number(it.qty) || 1}x ${State.escapeHtml(it.name)} <span class="text-muted text-[10px]">@${State.formatCurrency(it.price)}</span></span>
                   <span class="font-bold text-coffee tabular-nums">${State.formatCurrency(it.subtotal || (it.price * it.qty))}</span>
                 </div>
               `).join('');
@@ -880,7 +884,7 @@
                     ` : ''}
                     ${(parsedBreakdown.other_expenses && parsedBreakdown.other_expenses.length > 0) ? parsedBreakdown.other_expenses.map(o => `
                       <div class="flex items-center justify-between text-xs pt-1 font-semibold text-muted">
-                        <span>${o.name || 'Biaya Lainnya'}:</span>
+                        <span>${State.escapeHtml(o.name || 'Biaya Lainnya')}:</span>
                         <span class="text-coffee tabular-nums">${State.formatCurrency(o.amount)}</span>
                       </div>
                     `).join('') : ''}
@@ -928,14 +932,14 @@
             statusBadge = `<span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-amber-100 text-amber-800 border border-amber-300 inline-flex items-center gap-1"><i data-lucide="crown" class="w-3 h-3 text-amber-600"></i> Pembayar</span>`;
           } else if (isPaid) {
             const hasAttachment = Boolean(s.proof_attachment);
-            const safeDisplayName = (s.display_name || 'Peserta').replace(/'/g, "\\'");
+            const safeDisplayName = State.escapeJsAttr(s.display_name || 'Peserta');
             if (hasAttachment) {
               statusBadge = `
                 <button 
                   type="button" 
-                  onclick="UI.downloadPaymentProof('${s.reimbursement_id || ''}', '${safeDisplayName}', true)" 
+                  onclick="UI.downloadPaymentProof('${State.escapeJsAttr(s.reimbursement_id || '')}', '${safeDisplayName}', true)" 
                   class="px-2.5 py-0.5 rounded-full text-[10px] font-bold bg-emerald-100 hover:bg-emerald-200 text-emerald-800 border border-emerald-300 inline-flex items-center gap-1.5 transition-all shadow-xs cursor-pointer group" 
-                  title="Klik untuk mengunduh bukti transfer (${s.proof_attachment.file_name || 'Lampiran'})"
+                  title="Klik untuk mengunduh bukti transfer (${State.escapeHtml(s.proof_attachment.file_name || 'Lampiran')})"
                 >
                   <i data-lucide="check-circle" class="w-3 h-3 text-emerald-600"></i>
                   <span>Lunas</span>
@@ -947,7 +951,7 @@
               statusBadge = `
                 <button 
                   type="button" 
-                  onclick="UI.downloadPaymentProof('${s.reimbursement_id || ''}', '${safeDisplayName}', false)" 
+                  onclick="UI.downloadPaymentProof('${State.escapeJsAttr(s.reimbursement_id || '')}', '${safeDisplayName}', false)" 
                   class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-emerald-50 hover:bg-emerald-100 text-emerald-700 border border-emerald-200 inline-flex items-center gap-1 cursor-pointer transition-all" 
                   title="Lunas (Ditandai lunas manual, tanpa lampiran bukti transfer)"
                 >
@@ -1003,7 +1007,7 @@
               const extraStr = extraParts.length > 0 ? ` &bull; ${extraParts.join(' &bull; ')}` : '';
               participantItemsInfo = `
                 <div class="text-[10px] text-muted font-normal mt-1">
-                  ${pData.items.map(it => `${it.qty}x ${it.name}`).join(', ')}${extraStr}
+                  ${pData.items.map(it => `${Number(it.qty) || 1}x ${State.escapeHtml(it.name)}`).join(', ')}${extraStr}
                 </div>
               `;
             }
@@ -1014,7 +1018,7 @@
               <!-- Baris Utama: Nama Peserta di kiri, Nominal Tagihan di kanan -->
               <div class="flex items-center justify-between gap-2">
                 <div class="flex items-center gap-1.5 min-w-0">
-                  <span class="font-bold text-coffee truncate">${s.display_name}</span>
+                  <span class="font-bold text-coffee truncate">${State.escapeHtml(s.display_name)}</span>
                   ${isMe ? '<span class="text-[10px] px-1.5 py-0.2 rounded bg-papaya-light text-coffee font-extrabold shrink-0">(Kamu)</span>' : ''}
                   <!-- Di desktop, status badge berdampingan dengan nama -->
                   <div class="hidden sm:inline-block ml-1">
@@ -1045,7 +1049,7 @@
           `;
         }).join('');
 
-        // Rekening Pembayar (dengan state morph "Tersalin")
+        // Rekening Pembayar (dengan state morph "Tersalin" & escaping aman)
         let payerBankHtml = '';
         if (detail.payer_banks && detail.payer_banks.length > 0) {
           const b = detail.payer_banks[0];
@@ -1054,12 +1058,12 @@
               <div class="min-w-0">
                 <div class="font-bold text-ink flex items-center gap-1.5">
                   <i data-lucide="credit-card" class="w-3.5 h-3.5 text-papaya shrink-0"></i>
-                  <span class="truncate">${b.bank_name}</span>
+                  <span class="truncate">${State.escapeHtml(b.bank_name)}</span>
                 </div>
-                <div class="font-mono-num text-ink font-semibold mt-0.5">${b.account_number}</div>
-                <div class="text-[11px] text-muted truncate">a.n. ${b.account_holder}</div>
+                <div class="font-mono-num text-ink font-semibold mt-0.5">${State.escapeHtml(b.account_number)}</div>
+                <div class="text-[11px] text-muted truncate">a.n. ${State.escapeHtml(b.account_holder)}</div>
               </div>
-              <button type="button" onclick="UI.copyBankInfo('${b.bank_name}', '${b.account_number}', '${b.account_holder}', this)" class="px-3 py-1.5 text-xs font-bold rounded-lg btn-primary-ember inline-flex items-center gap-1.5 shrink-0 cursor-pointer">
+              <button type="button" onclick="UI.copyBankInfo('${State.escapeJsAttr(b.bank_name)}', '${State.escapeJsAttr(b.account_number)}', '${State.escapeJsAttr(b.account_holder)}', this)" class="px-3 py-1.5 text-xs font-bold rounded-lg btn-primary-ember inline-flex items-center gap-1.5 shrink-0 cursor-pointer">
                 <i data-lucide="copy" class="w-3.5 h-3.5 text-white"></i>
                 <span>Salin</span>
               </button>
@@ -1076,7 +1080,7 @@
             <div class="flex items-center justify-between pb-3 mb-3 border-b border-divider">
               <div class="flex items-center gap-2">
                 <span class="text-[10px] uppercase tracking-wider font-bold text-ink bg-surface px-2.5 py-0.5 rounded-md border border-divider">
-                  ${exp.category || 'Transaksi'}
+                  ${State.escapeHtml(exp.category || 'Transaksi')}
                 </span>
                 <span class="text-xs font-mono-num text-muted">${State.formatDisplayDate(exp.expense_date)}</span>
               </div>
@@ -1088,8 +1092,8 @@
             <!-- Judul Bon & Total Monospace -->
             <div class="flex items-start justify-between gap-3 mb-3">
               <div class="min-w-0">
-                <h3 class="text-base sm:text-lg font-extrabold text-ink leading-snug">${exp.title}</h3>
-                <p class="text-xs text-muted mt-0.5">Pembayar: <strong class="text-ink">${detail.payer_name}</strong></p>
+                <h3 class="text-base sm:text-lg font-extrabold text-ink leading-snug">${State.escapeHtml(exp.title)}</h3>
+                <p class="text-xs text-muted mt-0.5">Pembayar: <strong class="text-ink">${State.escapeHtml(detail.payer_name)}</strong></p>
               </div>
               <div class="text-right shrink-0">
                 <span class="text-[11px] text-muted block">Total Struk</span>

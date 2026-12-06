@@ -173,6 +173,24 @@
         return `${day}-${month}-${year}`;
       }
       return str;
+    },
+
+    escapeHtml(value) {
+      return String(value === undefined || value === null ? '' : value)
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;')
+        .replace(/'/g, '&#39;');
+    },
+
+    escapeJsAttr(value) {
+      return String(value === undefined || value === null ? '' : value)
+        .replace(/\\/g, '\\\\')
+        .replace(/'/g, "\\'")
+        .replace(/"/g, '&quot;')
+        .replace(/\r/g, '')
+        .replace(/\n/g, ' ');
     }
   });
   window.State = State;

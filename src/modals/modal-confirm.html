@@ -1,0 +1,47 @@
+<!-- Modal Konfirmasi Universal (Pengganti confirm() / prompt() Native — PWA & Dark Mode Ready) -->
+<div id="modal-confirm" role="dialog" aria-modal="true" aria-labelledby="confirm-modal-title" onclick="if(event.target===this) UI.resolveConfirmModal(false)" class="fixed inset-0 modal-backdrop z-[55] flex items-center justify-center p-4 hidden">
+  <div class="bg-canvas rounded-2xl border border-divider w-full max-w-sm p-5 sm:p-6 shadow-2xl space-y-4">
+    <div class="flex items-start gap-3">
+      <div id="confirm-modal-icon-wrap" class="w-10 h-10 rounded-xl bg-papaya-light border border-papaya text-papaya flex items-center justify-center shrink-0">
+        <i id="confirm-modal-icon" data-lucide="alert-triangle" class="w-5 h-5"></i>
+      </div>
+      <div class="min-w-0 flex-1">
+        <h3 id="confirm-modal-title" class="text-sm sm:text-base font-extrabold text-ink leading-snug">Konfirmasi Tindakan</h3>
+        <p id="confirm-modal-message" class="text-xs text-muted mt-1 leading-relaxed whitespace-pre-line">Apakah Anda yakin ingin melanjutkan?</p>
+      </div>
+    </div>
+
+    <!-- Input Konfirmasi Teks (Hanya muncul untuk aksi destruktif seperti Reset Tabel) -->
+    <div id="confirm-modal-type-wrap" class="hidden space-y-1.5">
+      <label for="confirm-modal-type-input" class="block text-xs font-semibold text-ink">
+        Ketik <code id="confirm-modal-expected-text" class="font-mono-num px-1.5 py-0.5 rounded bg-surface border border-divider text-papaya"></code> untuk konfirmasi:
+      </label>
+      <input
+        type="text"
+        id="confirm-modal-type-input"
+        autocomplete="off"
+        placeholder="Ketik kata konfirmasi..."
+        class="w-full px-3 py-2 text-xs font-mono-num rounded-xl border border-divider bg-surface focus:bg-canvas focus:outline-none focus:border-papaya"
+      />
+    </div>
+
+    <div class="flex items-center justify-end gap-2 pt-2 border-t border-divider">
+      <button
+        type="button"
+        id="confirm-modal-cancel-btn"
+        onclick="UI.resolveConfirmModal(false)"
+        class="px-4 py-2 text-xs font-semibold rounded-xl btn-secondary-carbon text-muted cursor-pointer touch-target"
+      >
+        Batal
+      </button>
+      <button
+        type="button"
+        id="confirm-modal-ok-btn"
+        onclick="UI.resolveConfirmModal(true)"
+        class="px-4 py-2 text-xs font-bold rounded-xl btn-primary-ember cursor-pointer touch-target"
+      >
+        Lanjutkan
+      </button>
+    </div>
+  </div>
+</div>

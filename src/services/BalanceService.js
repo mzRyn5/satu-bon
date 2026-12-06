@@ -10,23 +10,19 @@ const BalanceService = {
    * @returns {Object} { totalReceivable, totalPayable, netBalance, formattedReceivable, formattedPayable, formattedNet }
    */
   getUserOverallBalances(userId) {
-    const allExpenses = Database.queryRows(CONFIG.TABLES.EXPENSES.name, e => e.status === CONFIG.EXPENSE_STATUS.ACTIVE);
-    const allShares = Database.getTableRows(CONFIG.TABLES.EXPENSE_SHARES.name);
+    // Hanya baca tabel REIMBURSEMENTS (menghapus dead reads EXPENSES & EXPENSE_SHARES)
     const allReimbursements = Database.getTableRows(CONFIG.TABLES.REIMBURSEMENTS.name);
 
     let totalReceivable = 0; // Uang yang harus orang lain bayar ke saya
     let totalPayable = 0;    // Uang yang harus saya bayar ke orang lain
 
-    // 1. Cek dari tagihan REIMBURSEMENTS yang statusnya RECORDED (belum lunas)
-    const unpaidToMe = allReimbursements.filter(r => r.to_user_id === userId && r.status === CONFIG.REIMBURSEMENT_STATUS.RECORDED);
-    unpaidToMe.forEach(r => {
-      totalReceivable += Number(r.amount) || 0;
-    });
-
-    const unpaidByMe = allReimbursements.filter(r => r.from_user_id === userId && r.status === CONFIG.REIMBURSEMENT_STATUS.RECORDED);
-    unpaidByMe.forEach(r => {
-      totalPayable += Number(r.amount) || 0;
-    });
+    for (let i = 0; i < allReimbursements.length; i++) {
+      const r = allReimbursements[i];
+      if (r.status !== CONFIG.REIMBURSEMENT_STATUS.RECORDED) continue;
+      const amt = Number(r.amount) || 0;
+      if (r.to_user_id === userId) totalReceivable += amt;
+      if (r.from_user_id === userId) totalPayable += amt;
+    }
 
     const net = totalReceivable - totalPayable;
 

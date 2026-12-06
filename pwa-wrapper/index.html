@@ -2,8 +2,9 @@
 <html lang="id" data-theme="light">
 <head>
   <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
-  <title>Satu Bon — Split Bon DP3</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+  <meta id="pwa-meta-color-scheme" name="color-scheme" content="light">
+  <title>Satu Bon v1.0 — Split Bon Cepat & Transparan</title>
 
   <!-- PWA & Mobile Web App Meta Tags -->
   <meta id="pwa-meta-theme" name="theme-color" content="#F7F8FA">
@@ -22,12 +23,13 @@
   <script>
     (function() {
       try {
-        var prefersDark = window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches;
         var saved = localStorage.getItem('sb_pwa_theme');
-        var theme = (saved === 'dark' || saved === 'light') ? saved : (prefersDark ? 'dark' : 'light');
+        var theme = (saved === 'dark' || saved === 'light') ? saved : 'light';
         document.documentElement.dataset.theme = theme;
         var meta = document.getElementById('pwa-meta-theme');
         if (meta) meta.setAttribute('content', theme === 'dark' ? '#0B0D11' : '#F7F8FA');
+        var csMeta = document.getElementById('pwa-meta-color-scheme');
+        if (csMeta) csMeta.setAttribute('content', theme === 'dark' ? 'dark' : 'light');
       } catch (e) {}
     })();
   </script>
@@ -458,6 +460,14 @@
     <div class="splash-shimmer-track"><div class="splash-shimmer-bar"></div></div>
   </div>
 
+  <!-- Offline Fallback Overlay (Mencegah error iframe native browser saat PWA dibuka offline) -->
+  <div id="pwa-offline-overlay" role="alert" aria-live="polite" style="display:none;position:fixed;inset:0;z-index:9500;background:#0B0D11;color:#F8FAFC;flex-direction:column;align-items:center;justify-content:center;padding:24px;text-align:center;font-family:-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,sans-serif;">
+    <div style="width:56px;height:56px;border-radius:16px;background:rgba(242,78,30,0.16);border:1px solid rgba(255,122,24,0.35);display:flex;align-items:center;justify-content:center;margin-bottom:16px;font-size:24px;">📡</div>
+    <h2 style="margin:0 0 8px;font-size:18px;font-weight:800;letter-spacing:-0.01em;">Anda Sedang Offline</h2>
+    <p style="margin:0 0 20px;max-width:300px;font-size:13px;line-height:1.5;color:#94A3B8;">Satu Bon membutuhkan koneksi internet untuk menyinkronkan data bon secara real-time.</p>
+    <button id="btn-pwa-offline-retry" type="button" style="background:linear-gradient(135deg,#FF7A18 0%,#E13E12 100%);color:#FFFFFF;border:none;border-radius:12px;padding:10px 22px;font-size:13px;font-weight:700;cursor:pointer;box-shadow:0 8px 20px rgba(242,78,30,0.3);">Coba Lagi</button>
+  </div>
+
   <!-- Fullscreen Edge-to-Edge Application Iframe (Google Apps Script Backend) -->
   <iframe
     id="app-frame"
@@ -519,13 +529,42 @@
   <script>
     const appFrame = document.getElementById('app-frame');
     const splashEl = document.getElementById('pwa-splash-premium');
+    const offlineOverlayEl = document.getElementById('pwa-offline-overlay');
+    const offlineRetryBtn = document.getElementById('btn-pwa-offline-retry');
+    let iframeLoadedOnce = false;
+
+    function syncPwaOfflineOverlay(forceReload) {
+      const isOffline = (typeof navigator !== 'undefined' && navigator.onLine === false);
+      if (offlineOverlayEl) {
+        offlineOverlayEl.style.display = isOffline ? 'flex' : 'none';
+      }
+      if (isOffline) {
+        hidePremiumSplash();
+      } else if (forceReload && !iframeLoadedOnce && appFrame) {
+        appFrame.src = appFrame.src;
+      }
+    }
 
     function hidePremiumSplash() {
       if (splashEl) splashEl.classList.add('hidden-splash');
     }
 
+    if (offlineRetryBtn) {
+      offlineRetryBtn.addEventListener('click', () => {
+        if (typeof navigator !== 'undefined' && navigator.onLine === false) return;
+        syncPwaOfflineOverlay(true);
+        if (appFrame) appFrame.src = appFrame.src;
+      });
+    }
+    window.addEventListener('offline', () => syncPwaOfflineOverlay(false));
+    window.addEventListener('online', () => syncPwaOfflineOverlay(true));
+    syncPwaOfflineOverlay(false);
+
     if (appFrame) {
-      appFrame.addEventListener('load', () => setTimeout(hidePremiumSplash, 220));
+      appFrame.addEventListener('load', () => {
+        iframeLoadedOnce = true;
+        setTimeout(hidePremiumSplash, 220);
+      });
       setTimeout(hidePremiumSplash, 5500);
     }
 
@@ -544,10 +583,19 @@
       } catch (e) {}
     }
 
+    const isTrustedIframeOrigin = (origin) => {
+      if (!origin) return false;
+      if (origin === window.location.origin) return true;
+      return /^https:\/\/([a-z0-9-]+\.)?(script\.google\.com|googleusercontent\.com)$/i.test(origin) ||
+             /^http:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/i.test(origin);
+    };
+
     // Sinkronisasi tema Light/Dark, postMessage Biometric Bridge (AbortController) & PWA Install Bridge
     window.addEventListener('message', async (event) => {
-      if (!event || !event.data || !event.data.type) return;
+      if (!event || !isTrustedIframeOrigin(event.origin)) return;
+      if (!event.data || !event.data.type) return;
       const msg = event.data;
+      const safeTargetOrigin = (event.origin && event.origin !== 'null') ? event.origin : '*';
       if (event.source) lastIframeSource = event.source;
 
       if (msg.type === 'SATUBON_THEME') {
@@ -556,13 +604,15 @@
         try { localStorage.setItem('sb_pwa_theme', theme); } catch (e) {}
         const meta = document.getElementById('pwa-meta-theme');
         if (meta) meta.setAttribute('content', theme === 'dark' ? '#0B0D11' : '#F7F8FA');
+        const csMeta = document.getElementById('pwa-meta-color-scheme');
+        if (csMeta) csMeta.setAttribute('content', theme === 'dark' ? 'dark' : 'light');
         return;
       }
 
       const reply = (payload) => {
         try {
           if (event.source && typeof event.source.postMessage === 'function') {
-            event.source.postMessage(Object.assign({ requestId: msg.requestId }, payload), '*');
+            event.source.postMessage(Object.assign({ requestId: msg.requestId }, payload), safeTargetOrigin);
           }
         } catch (e) {}
       };

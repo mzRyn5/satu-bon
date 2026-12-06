@@ -145,7 +145,7 @@ const MathParser = {
     const baseShare = Math.floor(total / count);
     let remainder = total - (baseShare * count);
 
-    return participantUserIds.map(uid => {
+    const results = participantUserIds.map(uid => {
       let share = baseShare;
       // Berikan selisih sisa rupiah ke pembayar (payer) agar total 100% klop
       if (uid === payerUserId && remainder > 0) {
@@ -154,6 +154,14 @@ const MathParser = {
       }
       return { user_id: uid, input_value: 1, share_amount: share };
     });
+
+    // Fallback: jika payer bukan termasuk peserta, alokasikan sisa rupiah ke peserta pertama agar total tetap 100% klop
+    if (remainder > 0 && results.length > 0) {
+      results[0].share_amount += remainder;
+      remainder = 0;
+    }
+
+    return results;
   },
 
   /**

@@ -1,5 +1,5 @@
 <!-- Modal: PIN Cepat 6 Digit (100% Sistem Satu Bon, 0% Google/Passkey) -->
-<div id="modal-quick-pin" class="fixed inset-0 modal-backdrop z-50 flex items-center justify-center p-4 hidden">
+<div id="modal-quick-pin" role="dialog" aria-modal="true" aria-labelledby="quick-pin-title" onclick="if(event.target===this) UI.closeQuickPinModal()" class="fixed inset-0 modal-backdrop z-50 flex items-center justify-center p-4 hidden">
   <div class="bg-canvas rounded-2xl border border-divider w-full max-w-xs p-5 sm:p-6 shadow-2xl">
     <div class="flex items-center justify-between mb-4">
       <div class="flex items-center gap-2">

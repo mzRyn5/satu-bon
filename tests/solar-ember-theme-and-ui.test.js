@@ -105,3 +105,26 @@ test('Signature Fintech Surfaces: Auth 6-Box OTP, Home SVG Chart & Hero Card, Sp
   const pwaHtml = fs.readFileSync(path.join(process.cwd(), 'pwa-wrapper/index.html'), 'utf8');
   assert.ok(pwaHtml.includes('SATUBON_THEME'), 'PWA wrapper must synchronize theme via postMessage');
 });
+
+
+test('Footer v1.0, Mobile/PWA Login-Only Visibility, and OS Dark Mode Isolation', () => {
+  const indexHtml = fs.readFileSync(path.join(process.cwd(), 'src/index.html'), 'utf8');
+  const mainJs = fs.readFileSync(path.join(process.cwd(), 'src/scripts/scripts-main.html'), 'utf8');
+  const pwaHtml = fs.readFileSync(path.join(process.cwd(), 'pwa-wrapper/index.html'), 'utf8');
+
+  // 1. Footer content
+  assert.ok(indexHtml.includes('id="app-footer"'), 'index.html must include #app-footer');
+  assert.ok(indexHtml.includes('v1.0'), 'Footer must show v1.0 badge');
+  assert.ok(indexHtml.includes('Created by') && indexHtml.includes('mzyan'), 'Footer must credit Created by mzyan');
+  assert.ok(!indexHtml.includes('Privasi &amp; Keamanan Terjaga'), 'Footer must not include Privasi & Keamanan label');
+  assert.ok(!indexHtml.includes('Semua bon, beres bareng.'), 'Footer must not include old tagline');
+
+  // 2. Mobile/PWA footer hiding outside auth view
+  assert.ok(mainJs.includes("document.getElementById('app-footer')") && mainJs.includes("state.currentView === 'auth'"), 'onStateChange must toggle #app-footer visibility based on auth view');
+
+  // 3. Default Light theme (OS Dark Mode must not auto-override app)
+  assert.ok(indexHtml.includes("localStorage.getItem('sb_theme') || 'light'"), 'index.html must default theme to light');
+  assert.ok(indexHtml.includes('name="color-scheme" content="light"'), 'index.html must declare color-scheme light');
+  assert.ok(pwaHtml.includes("saved : 'light'"), 'pwa-wrapper must default theme to light');
+  assert.ok(pwaHtml.includes('name="color-scheme" content="light"'), 'pwa-wrapper must declare color-scheme light');
+});

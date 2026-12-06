@@ -6,13 +6,126 @@
 const Database = {
   _activeRequestEnv: null,
   _cachedSpreadsheet: null,
+  _memCache: {},
 
   _cacheKey(tableName) {
     return `sb_rows_${this.getEnvironment()}_${String(tableName).replace(/[^a-zA-Z0-9_-]/g, '_')}`;
   },
 
   _invalidateTableCache(tableName) {
-    try { CacheService.getScriptCache().remove(this._cacheKey(tableName)); } catch (e) {}
+    const key = this._cacheKey(tableName);
+    delete this._memCache[key];
+    this._removeChunkedCache(key);
+  },
+
+  /**
+   * Chunked CacheService: Memecah JSON besar (> 80 KB) menjadi beberapa key (maks 6 chunk ≈ 480 KB)
+   * agar tabel besar tetap menikmati cache hit tinggi tanpa gagal di batas keras 100 KB GAS.
+   */
+  _putChunkedCache(baseKey, serialized, ttlSeconds = 20) {
+    try {
+      if (typeof CacheService === 'undefined') return;
+      const cache = CacheService.getScriptCache();
+      const CHUNK_SIZE = 80000;
+      const MAX_CHUNKS = 6;
+      if (serialized.length <= CHUNK_SIZE) {
+        cache.put(baseKey, serialized, ttlSeconds);
+        cache.remove(baseKey + ':chunks');
+        return;
+      }
+      const totalChunks = Math.ceil(serialized.length / CHUNK_SIZE);
+      if (totalChunks > MAX_CHUNKS) return; // Terlalu besar untuk CacheService, andalkan _memCache
+      const batch = {};
+      batch[baseKey + ':chunks'] = String(totalChunks);
+      for (let i = 0; i < totalChunks; i++) {
+        batch[baseKey + ':c' + i] = serialized.slice(i * CHUNK_SIZE, (i + 1) * CHUNK_SIZE);
+      }
+      cache.remove(baseKey);
+      if (typeof cache.putAll === 'function') {
+        cache.putAll(batch, ttlSeconds);
+      } else {
+        Object.keys(batch).forEach(k => cache.put(k, batch[k], ttlSeconds));
+      }
+    } catch (e) {}
+  },
+
+  _getChunkedCache(baseKey) {
+    try {
+      if (typeof CacheService === 'undefined') return null;
+      const cache = CacheService.getScriptCache();
+      const direct = cache.get(baseKey);
+      if (direct) return direct;
+      const chunkCountRaw = cache.get(baseKey + ':chunks');
+      const totalChunks = Number(chunkCountRaw || 0);
+      if (!totalChunks || totalChunks < 2) return null;
+      const keys = [];
+      for (let i = 0; i < totalChunks; i++) keys.push(baseKey + ':c' + i);
+      const partsMap = (typeof cache.getAll === 'function') ? cache.getAll(keys) : null;
+      let joined = '';
+      for (let i = 0; i < totalChunks; i++) {
+        const part = partsMap ? partsMap[keys[i]] : cache.get(keys[i]);
+        if (part === null || part === undefined) return null;
+        joined += part;
+      }
+      return joined;
+    } catch (e) {
+      return null;
+    }
+  },
+
+  _removeChunkedCache(baseKey) {
+    try {
+      if (typeof CacheService === 'undefined') return;
+      const cache = CacheService.getScriptCache();
+      const keys = [baseKey, baseKey + ':chunks'];
+      for (let i = 0; i < 6; i++) keys.push(baseKey + ':c' + i);
+      if (typeof cache.removeAll === 'function') {
+        cache.removeAll(keys);
+      } else {
+        keys.forEach(k => cache.remove(k));
+      }
+    } catch (e) {}
+  },
+
+  clearMemoryCache() {
+    this._memCache = {};
+  },
+
+  /**
+   * Menjalankan fungsi mutasi di dalam Script Lock agar aman dari race condition antar pengguna konkuren.
+   * Re-entrant safe untuk satu eksekusi yang sama.
+   */
+  withWriteLock(fn, timeoutMs = 15000) {
+    if (this._holdingWriteLock || typeof LockService === 'undefined') {
+      return fn();
+    }
+    const lock = LockService.getScriptLock();
+    const acquired = lock.tryLock(timeoutMs);
+    if (!acquired) {
+      throw new Error('Server sedang sibuk memproses transaksi lain. Silakan coba lagi dalam beberapa detik.');
+    }
+    this._holdingWriteLock = true;
+    try {
+      return fn();
+    } finally {
+      this._holdingWriteLock = false;
+      try { lock.releaseLock(); } catch (e) {}
+    }
+  },
+
+  /**
+   * Memastikan sheet tabel tersedia (lazy creation untuk tabel tambahan seperti DEVICE_CREDENTIALS)
+   */
+  ensureTableExists(tableName) {
+    const ss = this.getSpreadsheet();
+    let sheet = ss.getSheetByName(tableName);
+    if (sheet) return sheet;
+    const schema = Object.values(CONFIG.TABLES || {}).find(t => t.name === tableName);
+    if (!schema) throw new Error('Tabel ' + tableName + ' tidak terdaftar di CONFIG.TABLES');
+    sheet = ss.insertSheet(tableName);
+    sheet.getRange(1, 1, 1, schema.columns.length).setValues([schema.columns]).setFontWeight('bold');
+    sheet.setFrozenRows(1);
+    return sheet;
   },
 
   /**
@@ -461,6 +574,7 @@ const Database = {
     // Konsolidasi hanya untuk setup database aktif yang dijalankan manual.
     // Provisioning production mengirim spreadsheet baru secara eksplisit.
     if (!spreadsheet) this.consolidateDriveFiles();
+    this._invalidateTableCache();
 
     return {
       success: true,
@@ -494,6 +608,20 @@ const Database = {
    * @param {Object} rowData
    * @returns {Object}
    */
+  /**
+   * Mencegah Google Sheets Formula Injection pada nilai teks dari pengguna
+   * @param {string} str
+   * @returns {string}
+   */
+  _neutralizeSheetFormula(str) {
+    if (typeof str !== 'string' || !str) return str;
+    if (/^-\d+(\.\d+)?$/.test(str)) return str;
+    if (/^[=+\-@\t\r]/.test(str)) {
+      return "'" + str;
+    }
+    return str;
+  },
+
   normalizeRowData(tableName, rowData) {
     if (!rowData || typeof rowData !== 'object') return rowData;
     const normalized = Object.assign({}, rowData);
@@ -508,6 +636,11 @@ const Database = {
       'label',
       'description'
     ];
+    const formulaSafeSkipCols = new Set([
+      'password_hash', 'formula_snapshot', 'formula_inputs_json',
+      'before_json', 'after_json', 'payload_json',
+      'created_at', 'updated_at', 'cancelled_at', 'paid_at', 'expense_date'
+    ]);
 
     Object.keys(normalized).forEach(col => {
       let val = normalized[col];
@@ -516,11 +649,13 @@ const Database = {
         const colLower = col.toLowerCase();
 
         if (colLower === 'email') {
-          normalized[col] = trimmed.toLowerCase();
+          normalized[col] = this._neutralizeSheetFormula(trimmed.toLowerCase());
         } else if (['status', 'role', 'currency', 'split_method', 'visibility', 'event_type'].includes(colLower)) {
           normalized[col] = trimmed.toUpperCase();
         } else if (titleCaseFields.includes(colLower)) {
-          normalized[col] = this.toTitleCase(trimmed);
+          normalized[col] = this._neutralizeSheetFormula(this.toTitleCase(trimmed));
+        } else if (!formulaSafeSkipCols.has(colLower) && !colLower.endsWith('_id') && !colLower.endsWith('_json')) {
+          normalized[col] = this._neutralizeSheetFormula(trimmed);
         }
       }
     });
@@ -658,11 +793,14 @@ const Database = {
 
       this.setupDatabase(prodSs);
 
-      // Siapkan Akun Super Admin Bootstrap di Prod
-      const email = (adminEmail || props.getProperty(CONFIG.PROPERTIES.INITIAL_ADMIN_EMAIL) || 'admin@gmail.com').trim().toLowerCase();
-      const password = adminPassword || props.getProperty(CONFIG.PROPERTIES.INITIAL_ADMIN_PASSWORD) || 'admin340';
+      // Siapkan Akun Super Admin Bootstrap di Prod (wajib dari parameter atau ScriptProperties, tanpa hardcoded password)
+      const email = String(adminEmail || props.getProperty(CONFIG.PROPERTIES.INITIAL_ADMIN_EMAIL) || '').trim().toLowerCase();
+      const password = String(adminPassword || props.getProperty(CONFIG.PROPERTIES.INITIAL_ADMIN_PASSWORD) || '');
       const usersSheet = prodSs.getSheetByName(CONFIG.TABLES.USERS.name);
       if (usersSheet && usersSheet.getLastRow() <= 1) {
+        if (!email || password.length < 8) {
+          throw new Error('Kredensial Super Admin awal wajib diset via parameter atau Script Properties (SATU_BON_INITIAL_ADMIN_EMAIL & SATU_BON_INITIAL_ADMIN_PASSWORD min. 8 karakter).');
+        }
         const account = AuthService.createUserRecord({
           email: email,
           passwordHash: AuthService.hashPassword(password),
@@ -860,6 +998,7 @@ const Database = {
     });
 
     SpreadsheetApp.flush();
+    this._invalidateTableCache();
     Logger.log('✅ Pembersihan total database selesai. Tab yang dibersihkan: ' + cleanedTabs.join(', '));
     return {
       success: true,
@@ -891,18 +1030,35 @@ const Database = {
    * @param {string} tableName
    * @returns {Array<Object>}
    */
-  getTableRows(tableName) {
-    try {
-      const cached = CacheService.getScriptCache().get(this._cacheKey(tableName));
-      if (cached) return JSON.parse(cached);
-    } catch (e) {}
+  getTableRows(tableName, options) {
+    const bypassCache = Boolean(options && options.bypassCache);
+    const cacheKey = this._cacheKey(tableName);
+
+    if (!bypassCache && Object.prototype.hasOwnProperty.call(this._memCache, cacheKey)) {
+      return this._memCache[cacheKey].map(r => Object.assign({}, r));
+    }
+
+    if (!bypassCache) {
+      try {
+        const cached = this._getChunkedCache(cacheKey);
+        if (cached) {
+          const parsed = JSON.parse(cached);
+          this._memCache[cacheKey] = parsed;
+          return parsed.map(r => Object.assign({}, r));
+        }
+      } catch (e) {}
+    }
+
     const ss = this.getSpreadsheet();
     const sheet = ss.getSheetByName(tableName);
     if (!sheet) return [];
 
     const lastRow = sheet.getLastRow();
     const lastCol = sheet.getLastColumn();
-    if (lastRow < 2 || lastCol < 1) return [];
+    if (lastRow < 2 || lastCol < 1) {
+      this._memCache[cacheKey] = [];
+      return [];
+    }
 
     const data = sheet.getRange(1, 1, lastRow, lastCol).getValues();
     const headers = data[0];
@@ -924,8 +1080,15 @@ const Database = {
       }
       rows.push(row);
     }
-    try { CacheService.getScriptCache().put(this._cacheKey(tableName), JSON.stringify(rows), 20); } catch (e) {}
-    return rows;
+
+    this._memCache[cacheKey] = rows;
+
+    // Chunked CacheService (mendukung hingga ~480 KB per tabel tanpa gagal di limit 100 KB GAS)
+    try {
+      const serialized = JSON.stringify(rows);
+      this._putChunkedCache(cacheKey, serialized, 20);
+    } catch (e) {}
+    return rows.map(r => Object.assign({}, r));
   },
 
   /**
@@ -973,23 +1136,25 @@ const Database = {
    * @returns {Object} rowObject yang tersimpan
    */
   insertRow(tableName, rowObject) {
-    const ss = this.getSpreadsheet();
-    const sheet = ss.getSheetByName(tableName);
-    if (!sheet) throw new Error('Tabel ' + tableName + ' tidak ditemukan');
+    return this.withWriteLock(() => {
+      const ss = this.getSpreadsheet();
+      const sheet = ss.getSheetByName(tableName);
+      if (!sheet) throw new Error('Tabel ' + tableName + ' tidak ditemukan');
 
-    const cleanRow = this.normalizeRowData(tableName, rowObject);
-    let headers = sheet.getRange(1, 1, 1, sheet.getLastColumn()).getValues()[0];
-    headers = this._ensureSheetHeaders(sheet, tableName, headers);
-    const rowValues = headers.map(header => {
-      const val = cleanRow[header];
-      return val !== undefined && val !== null ? val : '';
+      const cleanRow = this.normalizeRowData(tableName, rowObject);
+      let headers = sheet.getRange(1, 1, 1, sheet.getLastColumn()).getValues()[0];
+      headers = this._ensureSheetHeaders(sheet, tableName, headers);
+      const rowValues = headers.map(header => {
+        const val = cleanRow[header];
+        return val !== undefined && val !== null ? val : '';
+      });
+
+      const targetRow = sheet.getLastRow() + 1;
+      this._applyPlainTextColumns(sheet, targetRow, 1, headers);
+      sheet.getRange(targetRow, 1, 1, rowValues.length).setValues([rowValues]);
+      this._invalidateTableCache(tableName);
+      return cleanRow;
     });
-
-    const targetRow = sheet.getLastRow() + 1;
-    this._applyPlainTextColumns(sheet, targetRow, 1, headers);
-    sheet.getRange(targetRow, 1, 1, rowValues.length).setValues([rowValues]);
-    this._invalidateTableCache(tableName);
-    return cleanRow;
   },
 
   /**
@@ -1000,25 +1165,27 @@ const Database = {
    */
   insertRows(tableName, rowsArray) {
     if (!rowsArray || rowsArray.length === 0) return 0;
-    const ss = this.getSpreadsheet();
-    const sheet = ss.getSheetByName(tableName);
-    if (!sheet) throw new Error('Tabel ' + tableName + ' tidak ditemukan');
+    return this.withWriteLock(() => {
+      const ss = this.getSpreadsheet();
+      const sheet = ss.getSheetByName(tableName);
+      if (!sheet) throw new Error('Tabel ' + tableName + ' tidak ditemukan');
 
-    const cleanRows = rowsArray.map(r => this.normalizeRowData(tableName, r));
-    let headers = sheet.getRange(1, 1, 1, sheet.getLastColumn()).getValues()[0];
-    headers = this._ensureSheetHeaders(sheet, tableName, headers);
-    const matrix = cleanRows.map(obj => {
-      return headers.map(header => {
-        const val = obj[header];
-        return val !== undefined && val !== null ? val : '';
+      const cleanRows = rowsArray.map(r => this.normalizeRowData(tableName, r));
+      let headers = sheet.getRange(1, 1, 1, sheet.getLastColumn()).getValues()[0];
+      headers = this._ensureSheetHeaders(sheet, tableName, headers);
+      const matrix = cleanRows.map(obj => {
+        return headers.map(header => {
+          const val = obj[header];
+          return val !== undefined && val !== null ? val : '';
+        });
       });
-    });
 
-    const startRow = sheet.getLastRow() + 1;
-    this._applyPlainTextColumns(sheet, startRow, matrix.length, headers);
-    sheet.getRange(startRow, 1, matrix.length, headers.length).setValues(matrix);
-    this._invalidateTableCache(tableName);
-    return matrix.length;
+      const startRow = sheet.getLastRow() + 1;
+      this._applyPlainTextColumns(sheet, startRow, matrix.length, headers);
+      sheet.getRange(startRow, 1, matrix.length, headers.length).setValues(matrix);
+      this._invalidateTableCache(tableName);
+      return matrix.length;
+    });
   },
 
   /**
@@ -1028,42 +1195,44 @@ const Database = {
    * @returns {number}
    */
   setTableRows(tableName, rowsArray) {
-    const ss = this.getSpreadsheet();
-    const sheet = ss.getSheetByName(tableName);
-    if (!sheet) throw new Error('Tabel ' + tableName + ' tidak ditemukan');
+    return this.withWriteLock(() => {
+      const ss = this.getSpreadsheet();
+      const sheet = ss.getSheetByName(tableName);
+      if (!sheet) throw new Error('Tabel ' + tableName + ' tidak ditemukan');
 
-    const lastRow = sheet.getLastRow();
-    const lastCol = sheet.getLastColumn();
+      const lastRow = sheet.getLastRow();
+      const lastCol = sheet.getLastColumn();
 
-    // 1. Bersihkan seluruh data lama dari baris 2 ke bawah
-    if (lastRow >= 2 && lastCol >= 1) {
-      sheet.getRange(2, 1, lastRow - 1, lastCol).clearContent();
-    }
+      // 1. Bersihkan seluruh data lama dari baris 2 ke bawah
+      if (lastRow >= 2 && lastCol >= 1) {
+        sheet.getRange(2, 1, lastRow - 1, lastCol).clearContent();
+      }
 
-    if (!rowsArray || rowsArray.length === 0) {
-      this._invalidateTableCache(tableName);
-      return 0;
-    }
+      if (!rowsArray || rowsArray.length === 0) {
+        this._invalidateTableCache(tableName);
+        return 0;
+      }
 
-    // 2. Tulis data baru secara batch
-    const cleanRows = rowsArray.map(r => this.normalizeRowData(tableName, r));
-    let headers = sheet.getRange(1, 1, 1, Math.max(lastCol, 1)).getValues()[0];
-    headers = this._ensureSheetHeaders(sheet, tableName, headers);
-    const matrix = cleanRows.map(obj => {
-      return headers.map(header => {
-        const val = obj[header];
-        return val !== undefined && val !== null ? val : '';
+      // 2. Tulis data baru secara batch
+      const cleanRows = rowsArray.map(r => this.normalizeRowData(tableName, r));
+      let headers = sheet.getRange(1, 1, 1, Math.max(lastCol, 1)).getValues()[0];
+      headers = this._ensureSheetHeaders(sheet, tableName, headers);
+      const matrix = cleanRows.map(obj => {
+        return headers.map(header => {
+          const val = obj[header];
+          return val !== undefined && val !== null ? val : '';
+        });
       });
-    });
 
-    this._applyPlainTextColumns(sheet, 2, matrix.length, headers);
-    sheet.getRange(2, 1, matrix.length, headers.length).setValues(matrix);
-    this._invalidateTableCache(tableName);
-    return matrix.length;
+      this._applyPlainTextColumns(sheet, 2, matrix.length, headers);
+      sheet.getRange(2, 1, matrix.length, headers.length).setValues(matrix);
+      this._invalidateTableCache(tableName);
+      return matrix.length;
+    });
   },
 
   /**
-   * Memperbarui baris berdasarkan ID kolom tertentu (dengan normalisasi otomatis)
+   * Memperbarui baris berdasarkan ID kolom tertentu (single-read + write lock)
    * @param {string} tableName
    * @param {string} idColumn
    * @param {string|number} idValue
@@ -1071,66 +1240,229 @@ const Database = {
    * @returns {boolean}
    */
   updateRowById(tableName, idColumn, idValue, updateFields) {
-    const ss = this.getSpreadsheet();
-    const sheet = ss.getSheetByName(tableName);
-    if (!sheet) return false;
+    return this.withWriteLock(() => {
+      const ss = this.getSpreadsheet();
+      const sheet = ss.getSheetByName(tableName);
+      if (!sheet) return false;
 
-    let headers = sheet.getRange(1, 1, 1, Math.max(sheet.getLastColumn(), 1)).getValues()[0];
-    headers = this._ensureSheetHeaders(sheet, tableName, headers);
+      const data = sheet.getDataRange().getValues();
+      if (data.length < 2) return false;
 
-    const data = sheet.getDataRange().getValues();
-    if (data.length < 2) return false;
+      let headers = this._ensureSheetHeaders(sheet, tableName, data[0]);
+      const idColIdx = headers.indexOf(idColumn);
+      if (idColIdx === -1) return false;
 
-    const idColIdx = headers.indexOf(idColumn);
-    if (idColIdx === -1) return false;
+      const cleanUpdates = this.normalizeRowData(tableName, updateFields);
 
-    const cleanUpdates = this.normalizeRowData(tableName, updateFields);
-
-    for (let r = 1; r < data.length; r++) {
-      if (String(data[r][idColIdx]) === String(idValue)) {
-        const updated = headers.map((_, idx) => (data[r][idx] !== undefined ? data[r][idx] : ''));
-        Object.keys(cleanUpdates).forEach(field => {
-          const colIdx = headers.indexOf(field);
-          if (colIdx !== -1) {
-            updated[colIdx] = cleanUpdates[field];
-          }
-        });
-        this._applyPlainTextColumns(sheet, r + 1, 1, headers);
-        sheet.getRange(r + 1, 1, 1, headers.length).setValues([updated]);
-        this._invalidateTableCache(tableName);
-        return true;
+      for (let r = 1; r < data.length; r++) {
+        if (String(data[r][idColIdx]) === String(idValue)) {
+          const updated = headers.map((_, idx) => (data[r][idx] !== undefined ? data[r][idx] : ''));
+          Object.keys(cleanUpdates).forEach(field => {
+            const colIdx = headers.indexOf(field);
+            if (colIdx !== -1) {
+              updated[colIdx] = cleanUpdates[field];
+            }
+          });
+          this._applyPlainTextColumns(sheet, r + 1, 1, headers);
+          sheet.getRange(r + 1, 1, 1, headers.length).setValues([updated]);
+          this._invalidateTableCache(tableName);
+          return true;
+        }
       }
-    }
-    return false;
+      return false;
+    });
   },
 
   /**
-   * Menghapus baris berdasarkan ID kolom tertentu
+   * Menghapus baris berdasarkan ID kolom tertentu (dengan write lock)
    * @param {string} tableName
    * @param {string} idColumn
    * @param {string|number} idValue
    * @returns {boolean}
    */
   deleteRowById(tableName, idColumn, idValue) {
-    const ss = this.getSpreadsheet();
-    const sheet = ss.getSheetByName(tableName);
-    if (!sheet) return false;
+    return this.withWriteLock(() => {
+      const ss = this.getSpreadsheet();
+      const sheet = ss.getSheetByName(tableName);
+      if (!sheet) return false;
 
-    const data = sheet.getDataRange().getValues();
-    if (data.length < 2) return false;
+      const data = sheet.getDataRange().getValues();
+      if (data.length < 2) return false;
 
-    const headers = data[0];
-    const idColIdx = headers.indexOf(idColumn);
-    if (idColIdx === -1) return false;
+      const headers = data[0];
+      const idColIdx = headers.indexOf(idColumn);
+      if (idColIdx === -1) return false;
 
-    for (let r = 1; r < data.length; r++) {
-      if (String(data[r][idColIdx]) === String(idValue)) {
-        sheet.deleteRow(r + 1);
+      for (let r = 1; r < data.length; r++) {
+        if (String(data[r][idColIdx]) === String(idValue)) {
+          sheet.deleteRow(r + 1);
+          this._invalidateTableCache(tableName);
+          return true;
+        }
+      }
+      return false;
+    });
+  },
+
+  /**
+   * Memperbarui baris-baris yang cocok secara in-place (NON-DESTRUKTIF, tanpa clearContent seluruh tabel)
+   * @param {string} tableName
+   * @param {Function} predicate (rowObj) => boolean
+   * @param {Function} updaterFn (rowObj) => Object (fields to update)
+   * @returns {number} Jumlah baris yang diperbarui
+   */
+  updateRowsWhere(tableName, predicate, updaterFn) {
+    return this.withWriteLock(() => {
+      const ss = this.getSpreadsheet();
+      const sheet = ss.getSheetByName(tableName);
+      if (!sheet) return 0;
+
+      const data = sheet.getDataRange().getValues();
+      if (data.length < 2) return 0;
+
+      const headers = this._ensureSheetHeaders(sheet, tableName, data[0]);
+      let updatedCount = 0;
+
+      for (let r = 1; r < data.length; r++) {
+        const rowObj = {};
+        for (let c = 0; c < headers.length; c++) {
+          let val = data[r][c];
+          if (val instanceof Date) val = val.toISOString();
+          else if (val === undefined) val = '';
+          rowObj[headers[c]] = val;
+        }
+        if (predicate(rowObj)) {
+          const patch = updaterFn(rowObj) || {};
+          const cleanUpdates = this.normalizeRowData(tableName, patch);
+          const updatedRow = headers.map((_, idx) => (data[r][idx] !== undefined ? data[r][idx] : ''));
+          Object.keys(cleanUpdates).forEach(field => {
+            const colIdx = headers.indexOf(field);
+            if (colIdx !== -1) updatedRow[colIdx] = cleanUpdates[field];
+          });
+          this._applyPlainTextColumns(sheet, r + 1, 1, headers);
+          sheet.getRange(r + 1, 1, 1, headers.length).setValues([updatedRow]);
+          updatedCount++;
+        }
+      }
+
+      if (updatedCount > 0) {
         this._invalidateTableCache(tableName);
-        return true;
+      }
+      return updatedCount;
+    });
+  },
+
+  /**
+   * Menghapus baris-baris yang cocok secara in-place dari bawah ke atas (NON-DESTRUKTIF)
+   * @param {string} tableName
+   * @param {Function} predicate (rowObj) => boolean
+   * @returns {number} Jumlah baris yang dihapus
+   */
+  deleteRowsWhere(tableName, predicate) {
+    return this.withWriteLock(() => {
+      const ss = this.getSpreadsheet();
+      const sheet = ss.getSheetByName(tableName);
+      if (!sheet) return 0;
+
+      const data = sheet.getDataRange().getValues();
+      if (data.length < 2) return 0;
+
+      const headers = data[0];
+      const rowsToDelete = [];
+
+      for (let r = 1; r < data.length; r++) {
+        const rowObj = {};
+        for (let c = 0; c < headers.length; c++) {
+          let val = data[r][c];
+          if (val instanceof Date) val = val.toISOString();
+          else if (val === undefined) val = '';
+          rowObj[headers[c]] = val;
+        }
+        if (predicate(rowObj)) {
+          rowsToDelete.push(r + 1);
+        }
+      }
+
+      // Hapus dari indeks baris terbesar ke terkecil agar nomor baris tidak bergeser
+      for (let i = rowsToDelete.length - 1; i >= 0; i--) {
+        sheet.deleteRow(rowsToDelete[i]);
+      }
+
+      if (rowsToDelete.length > 0) {
+        this._invalidateTableCache(tableName);
+      }
+      return rowsToDelete.length;
+    });
+  },
+
+  /**
+   * Backup otomatis Spreadsheet Production ke subfolder 'Backups' di Google Drive dengan rotasi 7 hari
+   * @param {number} [retentionCount=7]
+   * @returns {Object}
+   */
+  backupProductionSpreadsheet(retentionCount = 7) {
+    const ss = this.getSpreadsheet('PROD');
+    const rootFolder = this.getRootDriveFolder();
+    if (!rootFolder) {
+      throw new Error('Folder root Drive tidak tersedia untuk backup otomatis.');
+    }
+
+    let backupFolder = null;
+    const folders = rootFolder.getFoldersByName('Backups');
+    backupFolder = folders.hasNext() ? folders.next() : rootFolder.createFolder('Backups');
+
+    const stamp = new Date().toISOString().replace(/[:.]/g, '-').slice(0, 19);
+    const backupName = `SatuBon_Prod_Backup_${stamp}`;
+    const sourceFile = DriveApp.getFileById(ss.getId());
+    const copied = sourceFile.makeCopy(backupName, backupFolder);
+
+    // Rotasi backup: pertahankan N backup terbaru
+    const existingFiles = [];
+    const iter = backupFolder.getFiles();
+    while (iter.hasNext()) {
+      const f = iter.next();
+      if (f.getName().startsWith('SatuBon_Prod_Backup_')) {
+        existingFiles.push({ file: f, created: f.getDateCreated().getTime() });
       }
     }
-    return false;
+    existingFiles.sort((a, b) => b.created - a.created);
+    let pruned = 0;
+    for (let i = retentionCount; i < existingFiles.length; i++) {
+      try {
+        existingFiles[i].file.setTrashed(true);
+        pruned++;
+      } catch (e) {}
+    }
+
+    return {
+      success: true,
+      backupFileId: copied.getId(),
+      backupFileName: backupName,
+      backupUrl: copied.getUrl(),
+      prunedOldBackups: pruned
+    };
+  },
+
+  /**
+   * Merampingkan tabel AUDIT_LOGS agar tetap cepat (mempertahankan N baris terbaru)
+   * @param {number} [keepCount=2000]
+   * @returns {Object}
+   */
+  pruneAuditLogs(keepCount = 2000) {
+    return this.withWriteLock(() => {
+      const ss = this.getSpreadsheet();
+      const sheet = ss.getSheetByName(CONFIG.TABLES.AUDIT_LOGS.name);
+      if (!sheet) return { pruned: 0, remaining: 0 };
+      const lastRow = sheet.getLastRow();
+      const dataRows = lastRow - 1;
+      if (dataRows <= keepCount) {
+        return { pruned: 0, remaining: Math.max(0, dataRows) };
+      }
+      const toDelete = dataRows - keepCount;
+      sheet.deleteRows(2, toDelete);
+      this._invalidateTableCache(CONFIG.TABLES.AUDIT_LOGS.name);
+      return { pruned: toDelete, remaining: keepCount };
+    });
   },
 
   /**

@@ -6,7 +6,7 @@
 const CONFIG = {
   APP_NAME: 'Satu Bon',
   TAGLINE: 'Semua bon, beres bareng.',
-  VERSION: '2.0.0',
+  VERSION: '1.0.0',
   PUBLIC_APP_URL: 'https://script.google.com/macros/s/AKfycbya7WbI8x_yDD3vNJEIbBqF_IdJa5c3BSZUpbLcHAf8-hVl0ih-BsGCa75XQtLiRASy/exec',
   APP_LOGO_URL: "data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none'%3E%3Crect width='24' height='24' rx='6' fill='%230F141E'/%3E%3Crect x='6.5' y='5' width='12' height='15' rx='2' fill='%23F24E1E'/%3E%3Cpath d='M5 5.5A1.8 1.8 0 0 1 6.8 3.7h8.4A1.8 1.8 0 0 1 17 5.5v12.2l-1.5 1.3-1.5-1.3-1.5 1.3-1.5-1.3-1.5 1.3-1.5-1.3-1.5 1.3-1.5-1.3V5.5Z' fill='%23FFFFFF'/%3E%3Crect x='7.5' y='7.2' width='7' height='1.6' rx='0.8' fill='%230F141E'/%3E%3Crect x='7.5' y='10.4' width='4.8' height='1.6' rx='0.8' fill='%23FF7A18'/%3E%3Ccircle cx='13.6' cy='11.2' r='1' fill='%23F24E1E'/%3E%3C/svg%3E",
 
@@ -20,6 +20,7 @@ const CONFIG = {
     DEV_DRIVE_FOLDER_ID: 'SATU_BON_DEV_DRIVE_FOLDER_ID',
     PROD_DRIVE_FOLDER_ID: 'SATU_BON_PROD_DRIVE_FOLDER_ID',
     ENVIRONMENT: 'SATU_BON_ENVIRONMENT',
+    ENV_PROXY_SECRET: 'SATU_BON_ENV_PROXY_SECRET',
     SALT: 'SATU_BON_SECURITY_SALT',
     PRODUCTION_SETUP_COMPLETE: 'SATU_BON_PRODUCTION_SETUP_COMPLETE',
     PRODUCTION_SPREADSHEET_ID: 'SATU_BON_PRODUCTION_SPREADSHEET_ID',
@@ -27,7 +28,12 @@ const CONFIG = {
     INITIAL_ADMIN_EMAIL: 'SATU_BON_INITIAL_ADMIN_EMAIL',
     INITIAL_ADMIN_PASSWORD: 'SATU_BON_INITIAL_ADMIN_PASSWORD',
     GEMINI_API_KEY: 'GEMINI_API_KEY',
-    GEMINI_MODEL: 'GEMINI_MODEL'
+    GEMINI_MODEL: 'GEMINI_MODEL',
+    EMAIL_PROVIDER: 'SATU_BON_EMAIL_PROVIDER',
+    EMAIL_API_KEY: 'SATU_BON_EMAIL_API_KEY',
+    EMAIL_FROM: 'SATU_BON_EMAIL_FROM',
+    RESTRICT_GMAIL_ONLY: 'SATU_BON_RESTRICT_GMAIL_ONLY',
+    ALLOW_PUBLIC_GROUP_LISTING: 'SATU_BON_ALLOW_PUBLIC_GROUP_LISTING'
   },
 
   // Konfigurasi Drive & Bukti Transaksi
@@ -142,7 +148,7 @@ const CONFIG = {
     },
     REIMBURSEMENTS: {
       name: 'REIMBURSEMENTS',
-      columns: ['reimbursement_id', 'group_id', 'from_user_id', 'to_user_id', 'amount', 'status', 'proof_drive_file_id', 'proof_file_name', 'paid_at', 'recorded_by_user_id', 'note', 'created_at', 'updated_at']
+      columns: ['reimbursement_id', 'group_id', 'from_user_id', 'to_user_id', 'amount', 'status', 'proof_drive_file_id', 'proof_file_name', 'paid_at', 'recorded_by_user_id', 'note', 'created_at', 'updated_at', 'expense_id']
     },
     AUDIT_LOGS: {
       name: 'AUDIT_LOGS',
@@ -151,6 +157,10 @@ const CONFIG = {
     GROUPS: {
       name: 'GROUPS',
       columns: ['group_id', 'name', 'normalized_name', 'status', 'created_by', 'created_at', 'updated_at']
+    },
+    DEVICE_CREDENTIALS: {
+      name: 'DEVICE_CREDENTIALS',
+      columns: ['cred_key', 'cred_type', 'user_id', 'payload_json', 'created_at', 'updated_at']
     }
   }
 };

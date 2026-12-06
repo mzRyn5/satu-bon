@@ -1,8 +1,8 @@
 <!-- Topbar Komponen Satu Bon (Solar Ember on Carbon — Light & Dark Mode) -->
-<header id="app-topbar" class="w-full bg-canvas/90 backdrop-blur-md border-b border-divider sticky top-0 z-30 transition-all-fast">
+<header id="app-topbar" class="w-full bg-canvas/90 backdrop-blur-md border-b border-divider sticky top-0 z-30 transition-all-fast nav-safe-top">
   <div class="max-w-6xl mx-auto px-3 sm:px-6 h-14 flex items-center justify-between gap-3">
     <!-- Brand Mark -->
-    <div class="flex items-center gap-2.5 cursor-pointer select-none" onclick="UI.navigate('home')" role="button" tabindex="0" aria-label="Beranda Satu Bon">
+    <div class="flex items-center gap-2.5 cursor-pointer select-none" onclick="UI.navigate('home')" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();UI.navigate('home');}" role="button" tabindex="0" aria-label="Beranda Satu Bon">
       <div class="w-8 h-8 rounded-xl flex items-center justify-center shrink-0 bg-[#0F141E] border border-white/15" style="box-shadow: 0 6px 14px rgba(242,78,30,0.25), inset 0 1px 1px rgba(255,255,255,0.24);">
         <svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" aria-hidden="true" style="filter: drop-shadow(0 2px 3px rgba(0,0,0,0.45));">
           <rect x="6" y="4.5" width="13.5" height="16.5" rx="2.8" fill="url(#sb-ember-top)"/>

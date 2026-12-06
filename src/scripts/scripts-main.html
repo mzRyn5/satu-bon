@@ -157,19 +157,35 @@
       return fallbackVal;
     },
 
-    initLucide() {
-      if (window.lucide && typeof window.lucide.createIcons === 'function') {
-        window.lucide.createIcons();
+    _lucideRafId: null,
+    initLucide(rootEl) {
+      if (!window.lucide || typeof window.lucide.createIcons !== 'function') return;
+      if (rootEl && rootEl.nodeType === 1) {
+        window.lucide.createIcons({ nodes: [rootEl] });
+        return;
+      }
+      // Coalesce multiple global initLucide() calls within the same animation frame
+      if (this._lucideRafId) return;
+      const run = () => {
+        this._lucideRafId = null;
+        if (window.lucide && typeof window.lucide.createIcons === 'function') {
+          window.lucide.createIcons();
+        }
+      };
+      if (typeof window.requestAnimationFrame === 'function') {
+        this._lucideRafId = window.requestAnimationFrame(run);
+      } else {
+        run();
       }
     },
 
-    // --- Theme Engine: Solar Ember on Carbon (System / Light / Dark) ---
+    // --- Theme Engine: Solar Ember on Carbon (Default Light — bebas pengaruh Dark Mode OS) ---
     getThemePreference() {
       try {
         const pref = localStorage.getItem('sb_theme');
         if (pref === 'light' || pref === 'dark' || pref === 'system') return pref;
       } catch (e) {}
-      return 'system';
+      return 'light';
     },
 
     resolveTheme(pref) {
@@ -183,8 +199,8 @@
       return 'light';
     },
 
-    setTheme(pref = 'system') {
-      const normalized = (pref === 'light' || pref === 'dark' || pref === 'system') ? pref : 'system';
+    setTheme(pref = 'light') {
+      const normalized = (pref === 'light' || pref === 'dark' || pref === 'system') ? pref : 'light';
       try {
         localStorage.setItem('sb_theme', normalized);
       } catch (e) {}
@@ -200,6 +216,10 @@
         const metaTheme = document.getElementById('meta-theme-color');
         if (metaTheme) {
           metaTheme.setAttribute('content', resolved === 'dark' ? '#0B0D11' : '#F7F8FA');
+        }
+        const metaColorScheme = document.getElementById('meta-color-scheme');
+        if (metaColorScheme) {
+          metaColorScheme.setAttribute('content', resolved === 'dark' ? 'dark' : 'light');
         }
       }
 
@@ -328,11 +348,17 @@
         const isTyping = tag === 'input' || tag === 'textarea' || tag === 'select' || (e.target && e.target.isContentEditable);
 
         if (e.key === 'Escape') {
-          ['modal-guide', 'modal-unpaid-recommendations', 'modal-reimburse', 'modal-bank', 'modal-add-participant', 'modal-proof-preview', 'modal-pwa-guide', 'modal-split-success-wa'].forEach(id => {
+          const confirmModal = document.getElementById('modal-confirm');
+          if (confirmModal && !confirmModal.classList.contains('hidden')) {
+            this.resolveConfirmModal(false);
+            return;
+          }
+          ['modal-guide', 'modal-unpaid-recommendations', 'modal-reimburse', 'modal-bank', 'modal-quick-pin', 'modal-add-participant', 'modal-proof-preview', 'modal-pwa-guide', 'modal-split-success-wa'].forEach(id => {
             const modal = document.getElementById(id);
             if (modal && !modal.classList.contains('hidden')) {
               if (id === 'modal-guide' && typeof this.closeGuideModal === 'function') this.closeGuideModal();
               else if (id === 'modal-unpaid-recommendations' && typeof this.closeUnpaidModal === 'function') this.closeUnpaidModal();
+              else if (id === 'modal-quick-pin' && typeof this.closeQuickPinModal === 'function') this.closeQuickPinModal();
               else modal.classList.add('hidden');
             }
           });
@@ -364,6 +390,9 @@
       State.subscribe(state => this.onStateChange(state));
 
       this.initTheme();
+      if (typeof API !== 'undefined' && typeof API.initOfflineMonitor === 'function') {
+        API.initOfflineMonitor();
+      }
       this.initOtpBoxes('reg-otp-boxes', 'reg-verification-code');
       this.initOtpBoxes('reset-otp-boxes', 'reset-otp-code');
       this.initKeyboardShortcuts();
@@ -515,6 +544,25 @@
         }
       }
 
+      // Visibilitas Footer: di Mobile/PWA hanya tampil di halaman Login ('auth') agar tidak tertutup bottom nav
+      const appFooter = document.getElementById('app-footer');
+      if (appFooter) {
+        const isAuthView = (!state.currentUser || state.currentView === 'auth');
+        const isPwaStandalone = Boolean(
+          this._pwaTopStandalone ||
+          (window.matchMedia && window.matchMedia('(display-mode: standalone)').matches) ||
+          (typeof window.navigator !== 'undefined' && window.navigator.standalone === true)
+        );
+        if (isAuthView) {
+          appFooter.classList.remove('hidden', 'sm:block');
+        } else if (isPwaStandalone) {
+          appFooter.classList.add('hidden');
+          appFooter.classList.remove('sm:block');
+        } else {
+          appFooter.classList.add('hidden', 'sm:block');
+        }
+      }
+
       this.initLucide();
     },
 
@@ -657,6 +705,7 @@
       });
 
       window.addEventListener('message', (event) => {
+        if (typeof this.isTrustedBridgeOrigin === 'function' && !this.isTrustedBridgeOrigin(event && event.origin)) return;
         const msg = event && event.data;
         if (!msg || !msg.type) return;
         if (msg.type === 'SATUBON_PWA_STATUS') {
@@ -895,17 +944,17 @@
       const bankList = document.getElementById('reimb-bank-list');
       if (receiverBanks && receiverBanks.length > 0) {
         bankList.innerHTML = receiverBanks.map(b => `
-          <div class="p-3 rounded-xl border border-divider bg-surface flex items-center justify-between">
-            <div>
-              <div class="font-bold text-coffee text-xs flex items-center gap-1.5">
-                <i data-lucide="credit-card" class="w-3.5 h-3.5 text-papaya"></i>
-                <span>${b.bank_name}</span>
+          <div class="p-3 rounded-xl border border-divider bg-surface flex items-center justify-between gap-2">
+            <div class="min-w-0">
+              <div class="font-bold text-ink text-xs flex items-center gap-1.5">
+                <i data-lucide="credit-card" class="w-3.5 h-3.5 text-papaya shrink-0"></i>
+                <span class="truncate">${State.escapeHtml(b.bank_name)}</span>
               </div>
-              <div class="font-mono text-ink text-xs mt-0.5">${b.account_number}</div>
-              <div class="text-[11px] text-muted">a.n. ${b.account_holder}</div>
+              <div class="font-mono-num text-ink text-xs mt-0.5">${State.escapeHtml(b.account_number)}</div>
+              <div class="text-[11px] text-muted truncate">a.n. ${State.escapeHtml(b.account_holder)}</div>
             </div>
-            <button type="button" onclick="UI.copyBankInfo('${b.bank_name}', '${b.account_number}', '${b.account_holder}')" class="px-3 py-1.5 text-xs font-semibold rounded-lg bg-coffee text-white shadow inline-flex items-center gap-1">
-              <i data-lucide="copy" class="w-3 h-3 text-papaya"></i>
+            <button type="button" onclick="UI.copyBankInfo('${State.escapeJsAttr(b.bank_name)}', '${State.escapeJsAttr(b.account_number)}', '${State.escapeJsAttr(b.account_holder)}', this)" class="px-3 py-1.5 text-xs font-semibold rounded-lg btn-primary-ember inline-flex items-center gap-1 shrink-0 cursor-pointer">
+              <i data-lucide="copy" class="w-3 h-3 text-white"></i>
               <span>Salin</span>
             </button>
           </div>
@@ -1029,21 +1078,21 @@
         }
 
         container.innerHTML = banks.map(b => `
-          <div class="p-3 rounded-xl border border-divider bg-surface flex items-center justify-between text-xs">
-            <div>
-              <div class="font-bold text-coffee flex items-center gap-1.5">
-                <i data-lucide="credit-card" class="w-3.5 h-3.5 text-papaya"></i>
-                <span>${b.bank_name}</span>
-                <span class="text-[10px] px-1.5 py-0.5 rounded ${b.visibility === 'PUBLIC' ? 'bg-emerald-100 text-emerald-800 font-semibold' : 'bg-gray-200 text-muted'}">${b.visibility}</span>
+          <div class="p-3 rounded-xl border border-divider bg-surface flex items-center justify-between text-xs gap-2">
+            <div class="min-w-0">
+              <div class="font-bold text-ink flex items-center gap-1.5">
+                <i data-lucide="credit-card" class="w-3.5 h-3.5 text-papaya shrink-0"></i>
+                <span class="truncate">${State.escapeHtml(b.bank_name)}</span>
+                <span class="text-[10px] px-1.5 py-0.5 rounded shrink-0 ${b.visibility === 'PUBLIC' ? 'bg-emerald-100 text-emerald-800 font-semibold' : 'bg-canvas border border-divider text-muted'}">${State.escapeHtml(b.visibility)}</span>
               </div>
-              <div class="font-mono text-ink mt-0.5">${b.account_number}</div>
-              <div class="text-[11px] text-muted">a.n. ${b.account_holder}</div>
+              <div class="font-mono-num text-ink mt-0.5">${State.escapeHtml(b.account_number)}</div>
+              <div class="text-[11px] text-muted truncate">a.n. ${State.escapeHtml(b.account_holder)}</div>
             </div>
             <div class="flex items-center gap-1.5 shrink-0">
-              <button type="button" onclick="UI.openEditBankModal('${b.bank_account_id}')" class="w-8 h-8 rounded-lg border border-divider bg-canvas hover:border-papaya text-ink inline-flex items-center justify-center cursor-pointer transition-all" title="Edit Rekening" aria-label="Edit Rekening">
+              <button type="button" onclick="UI.openEditBankModal('${State.escapeJsAttr(b.bank_account_id)}')" class="w-8 h-8 rounded-lg border border-divider bg-canvas hover:border-papaya text-ink inline-flex items-center justify-center cursor-pointer transition-all" title="Edit Rekening" aria-label="Edit Rekening">
                 <i data-lucide="pencil" class="w-3.5 h-3.5 text-papaya"></i>
               </button>
-              <button type="button" onclick="UI.handleDeleteBankAccount('${b.bank_account_id}')" class="w-8 h-8 rounded-lg border border-divider bg-canvas hover:border-rose-400 text-error inline-flex items-center justify-center cursor-pointer transition-all" title="Hapus Rekening" aria-label="Hapus Rekening">
+              <button type="button" onclick="UI.handleDeleteBankAccount('${State.escapeJsAttr(b.bank_account_id)}')" class="w-8 h-8 rounded-lg border border-divider bg-canvas hover:border-rose-400 text-error inline-flex items-center justify-center cursor-pointer transition-all" title="Hapus Rekening" aria-label="Hapus Rekening">
                 <i data-lucide="trash-2" class="w-3.5 h-3.5"></i>
               </button>
             </div>
@@ -1120,17 +1169,17 @@
             <div>
               <div class="font-bold text-coffee flex items-center gap-1.5">
                 <i data-lucide="credit-card" class="w-3.5 h-3.5 text-papaya"></i>
-                <span>${b.bank_name}</span>
-                <span class="text-[10px] px-1.5 py-0.5 rounded ${b.visibility === 'PUBLIC' ? 'bg-emerald-100 text-emerald-800' : 'bg-gray-200 text-muted'}">${b.visibility}</span>
+                <span>${State.escapeHtml(b.bank_name)}</span>
+                <span class="text-[10px] px-1.5 py-0.5 rounded ${b.visibility === 'PUBLIC' ? 'bg-emerald-100 text-emerald-800' : 'bg-gray-200 text-muted'}">${State.escapeHtml(b.visibility)}</span>
               </div>
-              <div class="font-mono text-ink mt-0.5">${b.account_number}</div>
-              <div class="text-[11px] text-muted">a.n. ${b.account_holder}</div>
+              <div class="font-mono text-ink mt-0.5">${State.escapeHtml(b.account_number)}</div>
+              <div class="text-[11px] text-muted">a.n. ${State.escapeHtml(b.account_holder)}</div>
             </div>
             <div class="flex items-center gap-1.5 shrink-0">
-              <button type="button" onclick="UI.openEditBankModal('${b.bank_account_id}')" class="w-8 h-8 rounded-lg border border-divider bg-canvas hover:border-papaya text-ink inline-flex items-center justify-center cursor-pointer transition-all" title="Edit Rekening" aria-label="Edit Rekening">
+              <button type="button" onclick="UI.openEditBankModal('${State.escapeJsAttr(b.bank_account_id)}')" class="w-8 h-8 rounded-lg border border-divider bg-canvas hover:border-papaya text-ink inline-flex items-center justify-center cursor-pointer transition-all" title="Edit Rekening" aria-label="Edit Rekening">
                 <i data-lucide="pencil" class="w-3.5 h-3.5 text-papaya"></i>
               </button>
-              <button type="button" onclick="UI.handleDeleteBankAccount('${b.bank_account_id}')" class="w-8 h-8 rounded-lg border border-divider bg-canvas hover:border-rose-400 text-error inline-flex items-center justify-center cursor-pointer transition-all" title="Hapus Rekening" aria-label="Hapus Rekening">
+              <button type="button" onclick="UI.handleDeleteBankAccount('${State.escapeJsAttr(b.bank_account_id)}')" class="w-8 h-8 rounded-lg border border-divider bg-canvas hover:border-rose-400 text-error inline-flex items-center justify-center cursor-pointer transition-all" title="Hapus Rekening" aria-label="Hapus Rekening">
                 <i data-lucide="trash-2" class="w-3.5 h-3.5"></i>
               </button>
             </div>
@@ -1180,8 +1229,99 @@
       }
     },
 
+    _confirmResolver: null,
+    _confirmExpectedText: '',
+    _lastFocusedBeforeModal: null,
+
+    confirmAction(opts = {}) {
+      return new Promise((resolve) => {
+        const modal = document.getElementById('modal-confirm');
+        if (!modal) {
+          resolve(true);
+          return;
+        }
+        this._lastFocusedBeforeModal = document.activeElement || null;
+        this._confirmResolver = resolve;
+        this._confirmExpectedText = String(opts.requireTypedText || '').trim();
+
+        const titleEl = document.getElementById('confirm-modal-title');
+        const msgEl = document.getElementById('confirm-modal-message');
+        const okBtn = document.getElementById('confirm-modal-ok-btn');
+        const cancelBtn = document.getElementById('confirm-modal-cancel-btn');
+        const iconWrap = document.getElementById('confirm-modal-icon-wrap');
+        const typeWrap = document.getElementById('confirm-modal-type-wrap');
+        const typeInput = document.getElementById('confirm-modal-type-input');
+        const expectedEl = document.getElementById('confirm-modal-expected-text');
+
+        if (titleEl) titleEl.innerText = opts.title || 'Konfirmasi Tindakan';
+        if (msgEl) msgEl.innerText = opts.message || 'Apakah Anda yakin ingin melanjutkan?';
+        if (okBtn) {
+          okBtn.innerText = opts.confirmText || 'Lanjutkan';
+          okBtn.className = opts.danger
+            ? 'px-4 py-2 text-xs font-bold rounded-xl bg-rose-600 hover:bg-rose-700 text-white transition-all-fast cursor-pointer touch-target'
+            : 'px-4 py-2 text-xs font-bold rounded-xl btn-primary-ember cursor-pointer touch-target';
+        }
+        if (cancelBtn) cancelBtn.innerText = opts.cancelText || 'Batal';
+        if (iconWrap) {
+          iconWrap.className = opts.danger
+            ? 'w-10 h-10 rounded-xl bg-rose-50 border border-rose-200 text-rose-600 flex items-center justify-center shrink-0'
+            : 'w-10 h-10 rounded-xl bg-papaya-light border border-papaya text-papaya flex items-center justify-center shrink-0';
+        }
+        if (typeWrap && typeInput && expectedEl) {
+          if (this._confirmExpectedText) {
+            expectedEl.innerText = this._confirmExpectedText;
+            typeInput.value = '';
+            typeWrap.classList.remove('hidden');
+          } else {
+            typeWrap.classList.add('hidden');
+            typeInput.value = '';
+          }
+        }
+
+        modal.classList.remove('hidden');
+        this.initLucide();
+        setTimeout(() => {
+          if (this._confirmExpectedText && typeInput) typeInput.focus();
+          else if (okBtn) okBtn.focus();
+        }, 30);
+      });
+    },
+
+    resolveConfirmModal(accepted) {
+      const modal = document.getElementById('modal-confirm');
+      const typeInput = document.getElementById('confirm-modal-type-input');
+      if (accepted && this._confirmExpectedText) {
+        const typed = String(typeInput ? typeInput.value : '').trim().toUpperCase();
+        if (typed !== this._confirmExpectedText.toUpperCase()) {
+          API.showToast(`Konfirmasi tidak cocok. Ketik "${this._confirmExpectedText}" untuk melanjutkan.`, 'warning');
+          if (typeInput) typeInput.focus();
+          return;
+        }
+      }
+      if (modal) modal.classList.add('hidden');
+      const resolver = this._confirmResolver;
+      this._confirmResolver = null;
+      this._confirmExpectedText = '';
+      if (this._lastFocusedBeforeModal && typeof this._lastFocusedBeforeModal.focus === 'function') {
+        try { this._lastFocusedBeforeModal.focus(); } catch (e) {}
+      }
+      this._lastFocusedBeforeModal = null;
+      if (typeof resolver === 'function') resolver(Boolean(accepted));
+    },
+
+    closeQuickPinModal() {
+      const modal = document.getElementById('modal-quick-pin');
+      if (modal) modal.classList.add('hidden');
+    },
+
     async handleDeleteBankAccount(id) {
-      if (!confirm('Hapus rekening ini?')) return;
+      const ok = await this.confirmAction({
+        title: 'Hapus Rekening Bank?',
+        message: 'Rekening ini akan dihapus dari daftar Anda dan tidak lagi tampil di rincian tagihan.',
+        confirmText: 'Ya, Hapus',
+        danger: true
+      });
+      if (!ok) return;
       this.showLoadingOverlay('Menghapus rekening...');
       try {
         await API.call('deleteBankAccount', { bankAccountId: id });
@@ -1507,9 +1647,9 @@
           throw new Error('Data login tidak valid dari server.');
         }
         loginSuccess = true;
-        // "Ingat saya" hanya menyimpan prefill username & password di perangkat ini (bukan auto-login sesi)
+        // "Ingat saya" hanya menyimpan identifier/email di perangkat ini (tanpa menyimpan kata sandi plaintext)
         if (isRemember && typeof this.saveRememberedLogin === 'function') {
-          this.saveRememberedLogin(email, pass);
+          this.saveRememberedLogin(email);
         } else if (!isRemember && typeof this.clearRememberedLogin === 'function') {
           this.clearRememberedLogin();
         }
@@ -1673,6 +1813,7 @@
       const fallbackBtn = document.getElementById('google-active-account-btn');
       const fallbackLabel = document.getElementById('google-active-account-label');
       const help = document.getElementById('google-auth-help');
+      if (!container && !fallbackBtn) return;
 
       this._googleIntent = document.getElementById('form-register') &&
         !document.getElementById('form-register').classList.contains('hidden') ? 'signup' : 'login';

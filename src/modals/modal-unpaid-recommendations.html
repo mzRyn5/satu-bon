@@ -1,5 +1,5 @@
 <!-- Modal: Rekomendasi Tagihan Bon Belum Dibayar (Solar Ember on Carbon + Minimize Pill) -->
-<div id="modal-unpaid-recommendations" class="fixed inset-0 z-40 modal-backdrop flex items-center justify-center p-3 sm:p-4 hidden transition-opacity duration-200">
+<div id="modal-unpaid-recommendations" role="dialog" aria-modal="true" aria-label="Tagihan Belum Dibayar" onclick="if(event.target===this) UI.minimizeUnpaidModal()" class="fixed inset-0 z-40 modal-backdrop flex items-center justify-center p-3 sm:p-4 hidden transition-opacity duration-200">
   <div class="relative w-full max-w-2xl bg-canvas rounded-2xl shadow-2xl overflow-hidden border border-divider flex flex-col max-h-[88vh]">
 
     <!-- Modal Header -->

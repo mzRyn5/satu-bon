@@ -52,22 +52,14 @@ test('E2E Localhost: Proteksi Gagal Login & Password Salah', () => {
 });
 
 test('E2E Localhost: Registrasi & Verifikasi Pengguna Baru', () => {
-  // Verifikasi penolakan email selain @gmail.com
+  // Verifikasi penolakan format email tidak valid
   assert.throws(() => {
     handleLocalApi('beginRegistration', {
-      displayName: 'User Non Gmail',
-      email: 'user@yahoo.com',
+      displayName: 'User Invalid',
+      email: 'bukan-email-valid',
       password: 'password123'
     });
-  }, /@gmail\.com/);
-
-  assert.throws(() => {
-    handleLocalApi('beginRegistration', {
-      displayName: 'User Non Gmail',
-      email: 'user@outlook.com',
-      password: 'password123'
-    });
-  }, /@gmail\.com/);
+  }, /tidak valid/);
 
   // Mulai registrasi dengan @gmail.com
   const beginRes = handleLocalApi('beginRegistration', {
@@ -93,7 +85,8 @@ test('E2E Localhost: Registrasi & Verifikasi Pengguna Baru', () => {
 
   // Pengguna baru muncul di picker bon
   const pickerUsers = handleLocalApi('getAllUsersForPicker', {}, verifyRes.sessionToken);
-  assert.ok(pickerUsers.some(u => u.email === 'budi@gmail.com'));
+  assert.ok(pickerUsers.some(u => u.display_name === 'Budi Santoso'));
+  assert.ok(pickerUsers.every(u => u.email === undefined), 'getAllUsersForPicker tidak boleh membocorkan email');
   // Super Admin tidak boleh muncul di picker
   assert.ok(!pickerUsers.some(u => u.email === 'admin@gmail.com'));
 });

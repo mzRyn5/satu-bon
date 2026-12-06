@@ -49,6 +49,7 @@ const ReimbursementService = {
    * @returns {Object} Data reimburse yang telah PAID
    */
   confirmPayment(userId, reimbursementId, fileData) {
+    const execConfirm = () => {
     const reimbs = Database.queryRows(
       CONFIG.TABLES.REIMBURSEMENTS.name,
       r => r.reimbursement_id === reimbursementId
@@ -65,6 +66,11 @@ const ReimbursementService = {
       throw new Error('Hanya pihak pembayar atau Super Admin yang dapat mengonfirmasi pembayaran ini');
     }
 
+    // Tolak konfirmasi pada tagihan yang sudah dibatalkan
+    if (reimb.status === CONFIG.REIMBURSEMENT_STATUS.CANCELLED) {
+      throw new Error('Tagihan reimburse ini sudah dibatalkan dan tidak dapat dikonfirmasi.');
+    }
+
     // Idempotency: jika sudah lunas, langsung kembalikan data tanpa error
     if (reimb.status === CONFIG.REIMBURSEMENT_STATUS.PAID) {
       return Object.assign({}, reimb, { already_paid: true });
@@ -77,8 +83,11 @@ const ReimbursementService = {
     // 1. Simpan Bukti Transfer ke Google Drive jika ada file terlampir
     if (fileData && fileData.base64 && fileData.fileName) {
       try {
+        const mimeType = String(fileData.mimeType || 'image/jpeg').trim().toLowerCase();
+        if (CONFIG.STORAGE.ALLOWED_MIME_TYPES.indexOf(mimeType) === -1) {
+          throw new Error('Format file bukti tidak diizinkan. Gunakan JPG, PNG, WEBP, atau PDF.');
+        }
         const bytes = Utilities.base64Decode(fileData.base64);
-        const mimeType = fileData.mimeType || 'image/jpeg';
         const blob = Utilities.newBlob(bytes, mimeType, fileData.fileName);
 
         if (blob.getBytes().length > CONFIG.STORAGE.MAX_FILE_SIZE_BYTES) {
@@ -129,6 +138,8 @@ const ReimbursementService = {
       proof_drive_file_id: proofDriveFileId,
       proof_file_name: proofFileName
     });
+    };
+    return (typeof Database.withWriteLock === 'function') ? Database.withWriteLock(execConfirm) : execConfirm();
   },
 
   /**

@@ -1,0 +1,509 @@
+const test = require('node:test');
+const assert = require('node:assert/strict');
+const fs = require('node:fs');
+const path = require('node:path');
+const vm = require('node:vm');
+const crypto = require('node:crypto');
+
+function loadGasSandbox(overrides = {}) {
+  const scriptPropsStore = Object.assign({}, overrides.props || {});
+  const cacheStore = new Map();
+  const urlFetchCalls = [];
+
+  const tablesData = overrides.tables || {
+    USERS: [],
+    BANK_ACCOUNTS: [],
+    EXPENSES: [],
+    EXPENSE_SHARES: [],
+    REIMBURSEMENTS: [],
+    AUDIT_LOGS: [],
+    GROUPS: [],
+    DEVICE_CREDENTIALS: []
+  };
+
+  function makeSheet(name) {
+    const schema = Object.values(ctx.CONFIG.TABLES).find(t => t.name === name);
+    const headers = schema ? [...schema.columns] : [];
+    const getMatrix = () => {
+      const rows = tablesData[name] || [];
+      return [headers, ...rows.map(r => headers.map(h => (r[h] !== undefined ? r[h] : '')))];
+    };
+    return {
+      getName: () => name,
+      getLastRow: () => (tablesData[name] || []).length + 1,
+      getLastColumn: () => headers.length,
+      setFrozenRows: () => {},
+      getDataRange: () => ({ getValues: () => getMatrix() }),
+      getRange: (r, c, nr, nc) => ({
+        getValues: () => getMatrix().slice(r - 1, r - 1 + nr).map(row => row.slice(c - 1, c - 1 + nc)),
+        setValues: (vals) => {
+          if (r === 1) return { setFontWeight: () => ({}) };
+          if (!tablesData[name]) tablesData[name] = [];
+          vals.forEach((rowVals, idx) => {
+            const obj = {};
+            headers.forEach((h, hIdx) => { obj[h] = rowVals[hIdx]; });
+            tablesData[name][r - 2 + idx] = obj;
+          });
+          return { setFontWeight: () => ({}) };
+        },
+        clearContent: () => { tablesData[name] = []; },
+        setNumberFormat: () => {},
+        setFontWeight: () => ({})
+      }),
+      deleteRow: (rowIndex) => {
+        if (tablesData[name]) tablesData[name].splice(rowIndex - 2, 1);
+      }
+    };
+  }
+
+  const ssMock = {
+    getSheetByName: (name) => (tablesData[name] ? makeSheet(name) : null),
+    insertSheet: (name) => {
+      tablesData[name] = [];
+      return makeSheet(name);
+    }
+  };
+
+  const ctx = {
+    console, Date, Math, JSON, Object, Array, String, Number, Boolean, RegExp, Error, Set, Map,
+    parseInt, parseFloat, isNaN, isFinite, encodeURIComponent,
+    Logger: { log: () => {} },
+    Utilities: {
+      getUuid: () => crypto.randomUUID(),
+      computeDigest: (_alg, raw) => Array.from(crypto.createHash('sha256').update(String(raw)).digest()),
+      DigestAlgorithm: { SHA_256: 'SHA_256' },
+      base64Decode: (s) => Buffer.from(String(s), 'base64'),
+      base64Encode: (b) => Buffer.from(b).toString('base64'),
+      newBlob: (bytes, mime, name) => ({
+        getBytes: () => bytes,
+        getContentType: () => mime,
+        getName: () => name
+      })
+    },
+    PropertiesService: {
+      getScriptProperties: () => ({
+        getProperty: (k) => (Object.prototype.hasOwnProperty.call(scriptPropsStore, k) ? scriptPropsStore[k] : null),
+        setProperty: (k, v) => { scriptPropsStore[k] = String(v); },
+        deleteProperty: (k) => { delete scriptPropsStore[k]; },
+        getProperties: () => Object.assign({}, scriptPropsStore)
+      })
+    },
+    CacheService: {
+      getScriptCache: () => ({
+        get: (k) => (cacheStore.has(k) ? cacheStore.get(k) : null),
+        put: (k, v) => { cacheStore.set(k, String(v)); },
+        remove: (k) => { cacheStore.delete(k); },
+        removeAll: (keys) => { keys.forEach(k => cacheStore.delete(k)); }
+      })
+    },
+    LockService: {
+      getScriptLock: () => ({ tryLock: () => true, releaseLock: () => {} })
+    },
+    SpreadsheetApp: {
+      openById: () => ssMock,
+      create: () => ssMock
+    },
+    UrlFetchApp: {
+      fetch: (url, opts) => {
+        urlFetchCalls.push({ url, opts });
+        return {
+          getResponseCode: () => 200,
+          getContentText: () => JSON.stringify({
+            id: 'email_123',
+            candidates: [{ content: { parts: [{ text: '{"title":"Kopi","items":[{"name":"Latte","qty":1,"price":25000}],"grandTotal":25000}' }] } }]
+          })
+        };
+      }
+    },
+    GmailApp: { sendEmail: () => {} },
+    MailApp: { sendEmail: () => {}, getRemainingDailyQuota: () => 100 }
+  };
+
+  vm.createContext(ctx);
+  const files = [
+    'src/core/Config.js',
+    'src/core/Database.js',
+    'src/utils/MathParser.js',
+    'src/services/AuthService.js',
+    'src/services/AdminService.js',
+    'src/services/BalanceService.js',
+    'src/services/ExpenseService.js',
+    'src/services/ReimbursementService.js',
+    'src/services/ExportService.js',
+    'src/Code.js'
+  ];
+  for (const rel of files) {
+    const code = fs.readFileSync(path.join(process.cwd(), rel), 'utf8');
+    vm.runInContext(code, ctx, { filename: rel });
+  }
+  vm.runInContext(
+    'this.CONFIG = CONFIG; this.Database = Database; this.MathParser = MathParser; this.AuthService = AuthService; this.AdminService = AdminService; this.BalanceService = BalanceService; this.ExpenseService = ExpenseService; this.ReimbursementService = ReimbursementService; this.ExportService = ExportService;',
+    ctx
+  );
+  ctx.Database.getSpreadsheet = () => ssMock;
+  return { ctx, tablesData, cacheStore, scriptPropsStore, urlFetchCalls };
+}
+
+test('P0-1 Privacy: getPublicGroups returns [] by default, getAllUsersForPicker omits email, getBankAccounts enforces tenant/tx isolation', () => {
+  const { ctx } = loadGasSandbox({
+    tables: {
+      USERS: [
+        { user_id: 'u1', email: 'alice@company.com', username: 'alice', group_name: 'Tim Alpha', role: 'USER', status: 'ACTIVE', display_name: 'Alice' },
+        { user_id: 'u2', email: 'bob@company.com', username: 'bob', group_name: 'Tim Alpha', role: 'USER', status: 'ACTIVE', display_name: 'Bob' },
+        { user_id: 'u3', email: 'stranger@other.com', username: 'stranger', group_name: 'Tim Beta', role: 'USER', status: 'ACTIVE', display_name: 'Stranger' }
+      ],
+      BANK_ACCOUNTS: [
+        { bank_account_id: 'b1', user_id: 'u1', bank_name: 'BCA', account_holder: 'Alice', account_number: '1234567890', visibility: 'PUBLIC', status: 'ACTIVE' }
+      ],
+      EXPENSES: [],
+      EXPENSE_SHARES: [],
+      REIMBURSEMENTS: [],
+      AUDIT_LOGS: [],
+      GROUPS: [{ group_id: 'g1', name: 'Tim Alpha', normalized_name: 'tim alpha', status: 'ACTIVE' }],
+      DEVICE_CREDENTIALS: []
+    }
+  });
+
+  // 1. Public group listing hidden by default
+  assert.equal(ctx.AuthService.getPublicGroups().length, 0);
+
+  // 2. getAllUsersForPicker omits email field
+  const tok1 = ctx.AuthService.createSessionToken('u1');
+  const pickerRes = ctx.apiHandler('getAllUsersForPicker', {}, tok1);
+  assert.equal(pickerRes.success, true);
+  assert.equal(pickerRes.data.length, 2);
+  pickerRes.data.forEach(u => {
+    assert.equal(u.email, undefined, 'getAllUsersForPicker must NOT expose email');
+  });
+
+  // 3. Unrelated user (u3 in Tim Beta) cannot scrape u1 bank account
+  const strangerBanks = ctx.AuthService.getBankAccounts('u1', 'u3');
+  assert.equal(strangerBanks.length, 0);
+
+  // 4. Same-group peer (u2 in Tim Alpha) CAN view PUBLIC bank account
+  const peerBanks = ctx.AuthService.getBankAccounts('u1', 'u2');
+  assert.equal(peerBanks.length, 1);
+  assert.equal(peerBanks[0].account_number, '1234567890');
+});
+
+test('P0-2 Stored XSS: All client scripts escape dynamic user interpolations in innerHTML', () => {
+  const dir = path.join(process.cwd(), 'src/scripts');
+  const files = ['scripts-admin.html', 'scripts-expenses.html', 'scripts-main.html', 'scripts-auth-extra.html', 'scripts-split.html'];
+  const violations = [];
+  for (const f of files) {
+    const lines = fs.readFileSync(path.join(dir, f), 'utf8').split('\n');
+    lines.forEach((l, i) => {
+      if (/\$\{[^}]*(display_name|title|email|username|group_name|account_holder|account_number|bank_name|payer_name|res\.reason|result\.error|result\.note|breakdown\.userName|bd\.userName)[^}]*\}/i.test(l)) {
+        if (!l.includes('escapeHtml') && !l.includes('escapeJsAttr') && !l.includes('encodeURIComponent') &&
+            !l.includes('Logger') && !l.includes('console.') && !l.includes('throw new Error') &&
+            !l.includes('showToast') && !l.includes('textContent') && !l.includes('innerText') &&
+            !l.includes('msg +=') && !l.includes('message:') && !l.includes('safeTitle') &&
+            !l.includes('disabled title=')) {
+          violations.push(`${f}:L${i + 1}: ${l.trim()}`);
+        }
+      }
+    });
+  }
+  assert.deepEqual(violations, [], `Found unsanitized dynamic HTML interpolations:\n${violations.join('\n')}`);
+});
+
+test('P0-3 & P2-3 Public Email: External Resend provider works via UrlFetchApp & non-Gmail emails accepted by default', () => {
+  const { ctx, urlFetchCalls } = loadGasSandbox({
+    props: {
+      SATU_BON_EMAIL_PROVIDER: 'RESEND',
+      SATU_BON_EMAIL_API_KEY: 're_test_123',
+      SATU_BON_EMAIL_FROM: 'Satu Bon <no-reply@satubon.app>'
+    }
+  });
+
+  const reg = ctx.AuthService.beginRegistration('rina@outlook.com', 'secret123', 'Rina');
+  assert.equal(reg.email, 'rina@outlook.com');
+  assert.equal(urlFetchCalls.length, 1);
+  assert.equal(urlFetchCalls[0].url, 'https://api.resend.com/emails');
+});
+
+test('P1-1 & P1-6 ReimbursementService: Rejects disallowed MIME types and CANCELLED reimbursements', () => {
+  const { ctx } = loadGasSandbox({
+    tables: {
+      USERS: [{ user_id: 'u1', role: 'USER', status: 'ACTIVE', display_name: 'Alice' }],
+      BANK_ACCOUNTS: [],
+      EXPENSES: [],
+      EXPENSE_SHARES: [],
+      REIMBURSEMENTS: [
+        { reimbursement_id: 'r_active', from_user_id: 'u1', to_user_id: 'u2', amount: 50000, status: 'RECORDED' },
+        { reimbursement_id: 'r_cancelled', from_user_id: 'u1', to_user_id: 'u2', amount: 50000, status: 'CANCELLED' }
+      ],
+      AUDIT_LOGS: [],
+      GROUPS: [],
+      DEVICE_CREDENTIALS: []
+    }
+  });
+
+  assert.throws(
+    () => ctx.ReimbursementService.confirmPayment('u1', 'r_cancelled'),
+    /sudah dibatalkan/
+  );
+  assert.throws(
+    () => ctx.ReimbursementService.confirmPayment('u1', 'r_active', {
+      base64: Buffer.from('<script>alert(1)</script>').toString('base64'),
+      fileName: 'evil.html',
+      mimeType: 'text/html'
+    }),
+    /Format file bukti tidak diizinkan/
+  );
+});
+
+test('P1-2 OCR Hardening: Fast-path rejects revoked session & scanReceiptOCR enforces rate limit + MIME check', () => {
+  const { ctx } = loadGasSandbox({
+    props: { GEMINI_API_KEY: 'test_gemini_key' },
+    tables: {
+      USERS: [{ user_id: 'u1', role: 'USER', status: 'ACTIVE', display_name: 'Alice' }],
+      BANK_ACCOUNTS: [], EXPENSES: [], EXPENSE_SHARES: [], REIMBURSEMENTS: [], AUDIT_LOGS: [], GROUPS: [], DEVICE_CREDENTIALS: []
+    }
+  });
+
+  const tok = ctx.AuthService.createSessionToken('u1');
+  ctx.AuthService.revokeUserSessions('u1');
+  const revokedRes = ctx.apiHandler('scanReceiptOCR', { base64Image: 'iVBORw0KGgo=', mimeType: 'image/png' }, tok);
+  assert.equal(revokedRes.success, false);
+  assert.match(revokedRes.error, /dicabut|berakhir/i);
+
+  // Disallowed MIME on OCR
+  assert.throws(
+    () => ctx.ExpenseService.scanReceiptOCR('u1', { base64Image: 'abc', mimeType: 'application/pdf' }),
+    /Format gambar struk tidak didukung/
+  );
+});
+
+test('P1-3 Device Revocation: revokeUserSessions revokes BIOMETRIC and QUICK_PIN credentials', () => {
+  const { ctx } = loadGasSandbox({
+    tables: {
+      USERS: [{ user_id: 'u1', email: 'u1@gmail.com', role: 'USER', status: 'ACTIVE', display_name: 'Alice' }],
+      BANK_ACCOUNTS: [], EXPENSES: [], EXPENSE_SHARES: [], REIMBURSEMENTS: [], AUDIT_LOGS: [], GROUPS: [], DEVICE_CREDENTIALS: []
+    }
+  });
+
+  const pinReg = ctx.AuthService.registerQuickPin('u1', '123456', 'device_abc_12345');
+  const bioReg = ctx.AuthService.registerBiometricDevice('u1', 'cred_xyz_12345');
+  assert.equal(ctx.AuthService.checkQuickPinDevice('u1', 'device_abc_12345', pinReg.pinToken).active, true);
+  assert.equal(ctx.AuthService.checkBiometricDevice('u1', 'cred_xyz_12345', bioReg.biometricToken).active, true);
+
+  ctx.AuthService.revokeUserSessions('u1');
+
+  assert.equal(ctx.AuthService.checkQuickPinDevice('u1', 'device_abc_12345', pinReg.pinToken).active, false);
+  assert.equal(ctx.AuthService.checkBiometricDevice('u1', 'cred_xyz_12345', bioReg.biometricToken).active, false);
+});
+
+test('P1-4 Financial Math: calculateEqualSplit allocates remainder even when payer is NOT a participant', () => {
+  const { ctx } = loadGasSandbox();
+  const shares = ctx.MathParser.calculateEqualSplit(10000, ['u2', 'u3', 'u4'], 'u1');
+  const sum = shares.reduce((acc, s) => acc + s.share_amount, 0);
+  assert.equal(sum, 10000, 'Sum of equal shares must always equal totalAmount');
+});
+
+test('P1-5 & P2-1 Data Integrity: Expense reimbursement matching uses expense_id & CSV neutralizes formula injection', () => {
+  const { ctx } = loadGasSandbox({
+    tables: {
+      USERS: [
+        { user_id: 'u1', display_name: '=CMD|calc', role: 'SUPER_ADMIN', status: 'ACTIVE' },
+        { user_id: 'u2', display_name: 'Bob', role: 'USER', status: 'ACTIVE' }
+      ],
+      BANK_ACCOUNTS: [],
+      EXPENSES: [
+        { expense_id: 'exp_1', title: 'Makan Siang', total_amount: 50000, payer_user_id: 'u1', created_by_user_id: 'u1', status: 'ACTIVE', expense_date: '2026-12-01' },
+        { expense_id: 'exp_2', title: 'Makan Siang', total_amount: 60000, payer_user_id: 'u1', created_by_user_id: 'u1', status: 'ACTIVE', expense_date: '2026-12-02' }
+      ],
+      EXPENSE_SHARES: [
+        { expense_share_id: 's1', expense_id: 'exp_1', user_id: 'u2', share_amount: 50000 },
+        { expense_share_id: 's2', expense_id: 'exp_2', user_id: 'u2', share_amount: 60000 }
+      ],
+      REIMBURSEMENTS: [
+        { reimbursement_id: 'r1', expense_id: 'exp_1', from_user_id: 'u2', to_user_id: 'u1', amount: 50000, status: 'PAID', note: '[exp_1] Bagian bon: Makan Siang' }
+      ],
+      AUDIT_LOGS: [],
+      GROUPS: [],
+      DEVICE_CREDENTIALS: []
+    }
+  });
+
+  // exp_2 must NOT inherit PAID status from exp_1 despite identical title
+  const detail2 = ctx.ExpenseService.getExpenseDetail('exp_2', 'u1');
+  assert.equal(detail2.shares[0].payment_status, 'RECORDED');
+
+  // CSV export must neutralize leading '=' formula injection
+  const csv = ctx.ExportService.generateCsvReport('all', 'u1');
+  assert.ok(csv.includes("\"'=CMD|calc\""), 'CSV must prefix leading = with single quote');
+});
+
+test('P1-8, P2-2 & P2-4 Public Polish: Zero DP3 branding, no localhost in prod CSP, no user-scalable=no, vercel.json removed', () => {
+  const checkedFiles = [
+    'src/Code.js',
+    'src/index.html',
+    'src/services/AuthService.js',
+    'src/views/view-auth.html',
+    'src/views/view-admin.html',
+    'pwa-wrapper/index.html',
+    'pwa-wrapper/manifest.json'
+  ];
+  for (const rel of checkedFiles) {
+    const content = fs.readFileSync(path.join(process.cwd(), rel), 'utf8');
+    assert.ok(!content.includes('DP3'), `${rel} must not contain internal DP3 branding`);
+  }
+
+  const headers = fs.readFileSync(path.join(process.cwd(), 'pwa-wrapper/_headers'), 'utf8');
+  assert.ok(!headers.includes('localhost'), 'Production Cloudflare _headers must not include localhost');
+  assert.ok(!fs.existsSync(path.join(process.cwd(), 'pwa-wrapper/vercel.json')), 'Unused vercel.json must be removed');
+
+  const indexHtml = fs.readFileSync(path.join(process.cwd(), 'src/index.html'), 'utf8');
+  assert.ok(!indexHtml.includes('user-scalable=no'), 'src/index.html must allow pinch-to-zoom (WCAG 1.4.4)');
+  assert.ok(indexHtml.includes('lucide@0.460.0/dist/umd/lucide.min.js" defer'), 'Lucide script must be deferred');
+});
+
+
+test('Audit P0-A Security: createExpense blocks cross-user expense_id IDOR & updateExpense validates cancelled/negative/sum', () => {
+  const { ctx } = loadGasSandbox({
+    tables: {
+      USERS: [
+        { user_id: 'u1', email: 'u1@gmail.com', role: 'USER', status: 'ACTIVE', display_name: 'Alice' },
+        { user_id: 'u2', email: 'u2@gmail.com', role: 'USER', status: 'ACTIVE', display_name: 'Bob' }
+      ],
+      BANK_ACCOUNTS: [],
+      EXPENSES: [
+        { expense_id: 'exp_secret_1', title: 'Bon Rahasia Alice', total_amount: 100000, payer_user_id: 'u1', created_by_user_id: 'u1', status: 'ACTIVE' },
+        { expense_id: 'exp_cancelled_1', title: 'Bon Batal', total_amount: 50000, payer_user_id: 'u1', created_by_user_id: 'u1', status: 'CANCELLED' }
+      ],
+      EXPENSE_SHARES: [
+        { expense_share_id: 's1', expense_id: 'exp_secret_1', user_id: 'u1', share_amount: 100000 }
+      ],
+      REIMBURSEMENTS: [],
+      AUDIT_LOGS: [],
+      GROUPS: [],
+      DEVICE_CREDENTIALS: []
+    }
+  });
+
+  // Cross-user IDOR attempt supplying Alice's expense_id must throw
+  assert.throws(
+    () => ctx.ExpenseService.createExpense('u2', {
+      expense_id: 'exp_secret_1',
+      title: 'Probe',
+      total_amount: 10000,
+      payer_user_id: 'u2',
+      participants: [{ user_id: 'u2', share_amount: 10000 }]
+    }),
+    /Akses ditolak/
+  );
+
+  // updateExpense rejects CANCELLED expense
+  assert.throws(
+    () => ctx.ExpenseService.updateExpense('u1', 'exp_cancelled_1', {
+      title: 'Edit Batal',
+      total_amount: 50000,
+      participants: [{ user_id: 'u1', share_amount: 50000 }]
+    }),
+    /dibatalkan/
+  );
+
+  // updateExpense rejects mismatched share sum & negative shares
+  assert.throws(
+    () => ctx.ExpenseService.updateExpense('u1', 'exp_secret_1', {
+      title: 'Edit Mismatch',
+      total_amount: 100000,
+      participants: [{ user_id: 'u1', share_amount: 80000 }]
+    }),
+    /tidak cocok/
+  );
+  assert.throws(
+    () => ctx.ExpenseService.updateExpense('u1', 'exp_secret_1', {
+      title: 'Edit Negative',
+      total_amount: 100000,
+      participants: [{ user_id: 'u1', share_amount: 120000 }, { user_id: 'u2', share_amount: -20000 }]
+    }),
+    /negatif/
+  );
+});
+
+test('Audit P0-B Injection: Database.normalizeRowData & ExportService.generateExcelReport neutralize formula injection', () => {
+  const { ctx } = loadGasSandbox({
+    tables: {
+      USERS: [
+        { user_id: 'adm', display_name: '=IMPORTDATA("http://evil")', role: 'SUPER_ADMIN', status: 'ACTIVE' },
+        { user_id: 'u2', display_name: 'Bob', role: 'USER', status: 'ACTIVE' }
+      ],
+      BANK_ACCOUNTS: [],
+      EXPENSES: [
+        { expense_id: 'e1', title: '=HYPERLINK("http://evil")', total_amount: 50000, payer_user_id: 'adm', created_by_user_id: 'adm', status: 'ACTIVE', expense_date: '2026-12-01' }
+      ],
+      EXPENSE_SHARES: [
+        { expense_share_id: 's1', expense_id: 'e1', user_id: 'u2', share_amount: 50000 }
+      ],
+      REIMBURSEMENTS: [],
+      AUDIT_LOGS: [],
+      GROUPS: [],
+      DEVICE_CREDENTIALS: []
+    }
+  });
+
+  const normalized = ctx.Database.normalizeRowData('EXPENSES', {
+    title: '=CMD|calc',
+    description: '+SUM(A1:A2)',
+    note: '@evil'
+  });
+  assert.ok(normalized.title.startsWith("'="), 'Sheets title starting with = must be prefixed with apostrophe');
+  assert.ok(normalized.description.startsWith("'+"), 'Sheets description starting with + must be prefixed with apostrophe');
+  assert.ok(normalized.note.startsWith("'@"), 'Sheets note starting with @ must be prefixed with apostrophe');
+
+  const xls = ctx.ExportService.generateExcelReport('adm', {});
+  const decodedHtml = Buffer.from(xls.base64, 'base64').toString('utf8');
+  assert.ok(decodedHtml.includes("&#39;=HYPERLINK") || decodedHtml.includes("'=HYPERLINK"), 'Excel HTML must neutralize leading = formula');
+});
+
+test('Audit P0-C Auth Hardening: Same-ms token issuance after revoke, PROD fail-closed salt, biometric rate limit, and Admin suspend revocation', () => {
+  const { ctx } = loadGasSandbox({
+    props: { SATU_BON_ENVIRONMENT: 'PROD' },
+    tables: {
+      USERS: [
+        { user_id: 'adm', email: 'adm@gmail.com', role: 'SUPER_ADMIN', status: 'ACTIVE', display_name: 'Admin' },
+        { user_id: 'u1', email: 'u1@gmail.com', role: 'USER', status: 'ACTIVE', display_name: 'User 1' }
+      ],
+      BANK_ACCOUNTS: [], EXPENSES: [], EXPENSE_SHARES: [], REIMBURSEMENTS: [], AUDIT_LOGS: [], GROUPS: [], DEVICE_CREDENTIALS: []
+    }
+  });
+
+  // PROD fail-closed salt check
+  assert.throws(() => ctx.AuthService._getPasswordSalt(), /SATU_BON_SECURITY_SALT/);
+
+  // Configure salt and test same-ms revocation + immediate token issuance
+  ctx.PropertiesService.getScriptProperties().setProperty('SATU_BON_SECURITY_SALT', 'super_strong_prod_salt_32_chars_ok');
+  ctx.AuthService.revokeUserSessions('u1');
+  const freshTok = ctx.AuthService.createSessionToken('u1');
+  assert.equal(ctx.AuthService.verifySession(freshTok).user_id, 'u1', 'Token created immediately after revokeUserSessions must remain valid');
+
+  // AdminService.updateUser suspending u1 must revoke u1 sessions
+  ctx.AdminService.updateUser('adm', 'u1', { status: 'SUSPENDED' });
+  assert.throws(() => ctx.AuthService.verifySession(freshTok), /dicabut|ditangguhkan/);
+
+  // Biometric rate limit blocks after 5 failed attempts
+  for (let i = 0; i < 5; i++) {
+    assert.throws(() => ctx.AuthService.loginWithBiometric('cred_brute_test_1', 'bad_tok'), /tidak valid|belum terdaftar/);
+  }
+  assert.throws(() => ctx.AuthService.loginWithBiometric('cred_brute_test_1', 'bad_tok'), /Terlalu banyak percobaan/);
+});
+
+test('Audit P0/P1 Frontend, PWA & Ops: XSS escaping, API timeout, PWA offline overlay, iOS safe-area, and public GAS triggers', () => {
+  const expensesHtml = fs.readFileSync(path.join(process.cwd(), 'src/scripts/scripts-expenses.html'), 'utf8');
+  const adminHtml = fs.readFileSync(path.join(process.cwd(), 'src/scripts/scripts-admin.html'), 'utf8');
+  const splitHtml = fs.readFileSync(path.join(process.cwd(), 'src/scripts/scripts-split.html'), 'utf8');
+  const apiHtml = fs.readFileSync(path.join(process.cwd(), 'src/scripts/scripts-api.html'), 'utf8');
+  const pwaHtml = fs.readFileSync(path.join(process.cwd(), 'pwa-wrapper/index.html'), 'utf8');
+  const topbarHtml = fs.readFileSync(path.join(process.cwd(), 'src/components/comp-topbar.html'), 'utf8');
+  const codeJs = fs.readFileSync(path.join(process.cwd(), 'src/Code.js'), 'utf8');
+
+  assert.ok(expensesHtml.includes('State.escapeHtml(it.name)') && expensesHtml.includes('State.escapeHtml(exp.category'), 'scripts-expenses must escape item names and category');
+  assert.ok(adminHtml.includes('State.escapeHtml(l.actor_name') && adminHtml.includes('State.escapeHtml(detail)'), 'scripts-admin audit logs must escape actor_name and detail');
+  assert.ok(splitHtml.includes('State.escapeHtml(it.name') && splitHtml.includes('State.escapeHtml(unalloc.name'), 'scripts-split must escape item names');
+  assert.ok(apiHtml.includes('timeoutMs') && apiHtml.includes('clearTimeout(timeoutId)'), 'API.call must enforce timeout cleanup');
+  assert.ok(pwaHtml.includes('id="pwa-offline-overlay"') && pwaHtml.includes('syncPwaOfflineOverlay'), 'pwa-wrapper must include offline fallback overlay');
+  assert.ok(topbarHtml.includes('nav-safe-top'), 'comp-topbar must include nav-safe-top for iOS notch');
+  assert.ok(codeJs.includes('function runBackupProductionSpreadsheet()') && codeJs.includes('function runPruneAuditLogs()'), 'Code.js must expose public trigger functions without trailing underscore');
+});

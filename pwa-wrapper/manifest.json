@@ -1,7 +1,7 @@
 {
-  "name": "Satu Bon — Split Bon DP3",
+  "name": "Satu Bon — Split Bon Cepat & Transparan",
   "short_name": "Satu Bon",
-  "description": "Aplikasi pencatatan dan pembagian bon patungan DP3 cepat, transparan, dan akurat",
+  "description": "Aplikasi pencatatan dan pembagian bon patungan cepat, transparan, dan akurat",
   "start_url": "./",
   "scope": "./",
   "display": "standalone",

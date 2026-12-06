@@ -25,12 +25,30 @@
       const token = State.get().sessionToken;
 
       return new Promise((resolve, reject) => {
+        let settled = false;
+        let timeoutId = null;
+        const timeoutMs = (action === 'scanReceiptOCR' || action === 'generatePdfReport' || action === 'generateExcelReport') ? 65000 : 35000;
+
         const cleanup = () => {
-          this._hideLoading();
-          if (reqSignature) {
-            this._inFlightKeys.delete(reqSignature);
+          if (timeoutId) {
+            clearTimeout(timeoutId);
+            timeoutId = null;
+          }
+          if (!settled) {
+            settled = true;
+            this._hideLoading();
+            if (reqSignature) {
+              this._inFlightKeys.delete(reqSignature);
+            }
           }
         };
+
+        if (typeof navigator !== 'undefined' && navigator.onLine === false) {
+          cleanup();
+          const offlineErr = new Error('Koneksi internet terputus. Isian Anda tetap aman — coba lagi setelah online.');
+          this.showToast(offlineErr.message, 'warning');
+          return reject(offlineErr);
+        }
 
         if (typeof google === 'undefined' || !google.script || !google.script.run) {
           cleanup();
@@ -39,8 +57,17 @@
           return reject(envErr);
         }
 
+        timeoutId = setTimeout(() => {
+          if (settled) return;
+          cleanup();
+          const timeoutErr = new Error('Permintaan ke server melebihi batas waktu. Periksa koneksi internet Anda lalu coba lagi.');
+          this.showToast(timeoutErr.message, 'warning');
+          reject(timeoutErr);
+        }, timeoutMs);
+
         google.script.run
           .withSuccessHandler(response => {
+            if (settled) return;
             cleanup();
             if (response && response.success) {
               resolve(response.data);
@@ -48,7 +75,6 @@
               const errMsg = (response && response.error) 
                 ? response.error 
                 : (!response ? 'Respon server tidak valid atau sesi berakhir. Silakan muat ulang.' : 'Terjadi kesalahan sistem');
-              console.warn(`[API] ${action} gagal:`, response);
 
               // Deteksi sesi berakhir / token tidak valid untuk auto-redirect ke auth
               if (errMsg && (errMsg.includes('Sesi') || errMsg.includes('token') || errMsg.includes('belum login') || errMsg.includes('ditangguhkan'))) {
@@ -65,9 +91,9 @@
             }
           })
           .withFailureHandler(err => {
+            if (settled) return;
             cleanup();
             const msg = (err && err.message) ? err.message : 'Koneksi ke server gagal';
-            console.error(`[API] ${action} error koneksi:`, err);
 
             if (msg && (msg.includes('Sesi') || msg.includes('token') || msg.includes('belum login'))) {
               if (action !== 'login' && action !== 'beginRegistration' && action !== 'verifyRegistration') {
@@ -83,6 +109,32 @@
           })
           .apiHandler(action, payload, token);
       });
+    },
+
+    initOfflineMonitor() {
+      if (this._offlineMonitorBound || typeof window === 'undefined') return;
+      this._offlineMonitorBound = true;
+      const syncOfflineBanner = (notifyBackOnline) => {
+        const banner = document.getElementById('offline-status-banner');
+        const isOffline = (typeof navigator !== 'undefined' && navigator.onLine === false);
+        if (banner) {
+          banner.classList.toggle('hidden', !isOffline);
+        }
+        if (isOffline) {
+          this.showToast('Koneksi terputus. Perubahan Anda tetap aman di layar.', 'warning');
+        } else if (notifyBackOnline) {
+          this.showToast('Koneksi internet kembali terhubung.', 'success');
+        }
+        if (banner && window.lucide && typeof window.lucide.createIcons === 'function') {
+          window.lucide.createIcons({ nodes: [banner] });
+        }
+      };
+
+      window.addEventListener('offline', () => syncOfflineBanner(false));
+      window.addEventListener('online', () => syncOfflineBanner(true));
+      if (typeof navigator !== 'undefined' && navigator.onLine === false) {
+        syncOfflineBanner(false);
+      }
     },
 
     _showLoading() {
@@ -116,19 +168,23 @@
       const toast = document.createElement('div');
       toast.className = 'px-4 py-3 mb-2 rounded-xl text-xs sm:text-sm font-medium shadow-xl border border-white/10 bg-[#0F141E] text-white transition-all duration-200 flex items-center justify-between gap-3 max-w-sm';
 
+      const safeMessage = (typeof State !== 'undefined' && typeof State.escapeHtml === 'function')
+        ? State.escapeHtml(message)
+        : String(message || '').replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
+
       toast.innerHTML = `
         <div class="flex items-center gap-2.5 min-w-0">
           <i data-lucide="${iconName}" class="w-4 h-4 ${accentClass} shrink-0"></i>
-          <span class="leading-snug">${message}</span>
+          <span class="leading-snug">${safeMessage}</span>
         </div>
-        <button type="button" class="text-slate-400 hover:text-white flex items-center p-1 rounded-lg hover:bg-white/10 shrink-0 cursor-pointer" onclick="this.parentElement.remove()" title="Tutup">
+        <button type="button" class="text-slate-400 hover:text-white flex items-center p-1 rounded-lg hover:bg-white/10 shrink-0 cursor-pointer" onclick="this.parentElement.remove()" title="Tutup" aria-label="Tutup notifikasi">
           <i data-lucide="x" class="w-3.5 h-3.5"></i>
         </button>
       `;
 
       container.appendChild(toast);
       if (window.lucide && typeof window.lucide.createIcons === 'function') {
-        window.lucide.createIcons();
+        window.lucide.createIcons({ nodes: [toast] });
       }
 
       setTimeout(() => {

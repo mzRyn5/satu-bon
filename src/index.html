@@ -2,14 +2,15 @@
 <html lang="id" data-theme="light">
 <head>
   <meta charset="UTF-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
-  <title>Satu Bon — Split Bon DP3</title>
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+  <meta id="meta-color-scheme" name="color-scheme" content="light">
+  <title>Satu Bon v1.0 — Split Bon Cepat & Transparan</title>
 
-  <!-- Zero-Flash Theme Boot (Auto-detect OS + localStorage Persistence) -->
+  <!-- Zero-Flash Theme Boot (Default Light — tidak otomatis terpengaruh Dark Mode OS/HP) -->
   <script>
     (function() {
       try {
-        var pref = localStorage.getItem('sb_theme') || 'system';
+        var pref = localStorage.getItem('sb_theme') || 'light';
         var prefersDark = window.matchMedia && window.matchMedia('(prefers-color-scheme: dark)').matches;
         var resolved = (pref === 'dark' || pref === 'light') ? pref : (prefersDark ? 'dark' : 'light');
         document.documentElement.dataset.theme = resolved;
@@ -18,27 +19,23 @@
         } else {
           document.documentElement.classList.remove('dark');
         }
+        var csMeta = document.getElementById('meta-color-scheme');
+        if (csMeta) csMeta.setAttribute('content', resolved === 'dark' ? 'dark' : 'light');
         window.__SB_INITIAL_THEME__ = resolved;
         window.__SB_THEME_PREF__ = pref;
       } catch (e) {}
     })();
   </script>
 
-  <!-- Tailwind CSS CDN (Class Dark Mode Enabled) -->
-  <script>
-    window.tailwind = window.tailwind || {};
-    window.tailwind.config = {
-      darkMode: 'class'
-    };
-  </script>
-  <script src="https://cdn.tailwindcss.com"></script>
+  <!-- Pre-Built Static Tailwind CSS (Zero Runtime Compiler Lag) -->
+  <?!= include('styles/styles-tailwind') ?>
 
-  <!-- Swiper.js CSS & JS CDN (Untuk Modal Panduan Interaktif) -->
-  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/swiper@11/swiper-bundle.min.css" />
-  <script src="https://cdn.jsdelivr.net/npm/swiper@11/swiper-bundle.min.js"></script>
+  <!-- Swiper.js CSS & JS CDN (Pinned & Deferred untuk Modal Panduan Interaktif) -->
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/swiper@11.1.14/swiper-bundle.min.css" />
+  <script src="https://cdn.jsdelivr.net/npm/swiper@11.1.14/swiper-bundle.min.js" defer></script>
 
-  <!-- Lucide Icons CDN -->
-  <script src="https://unpkg.com/lucide@latest"></script>
+  <!-- Lucide Icons CDN (Pinned & Deferred untuk Render Non-Blocking) -->
+  <script src="https://unpkg.com/lucide@0.460.0/dist/umd/lucide.min.js" defer></script>
 
   <!-- Typography: Plus Jakarta Sans (UI) + JetBrains Mono (Financial Figures) -->
   <link rel="preconnect" href="https://fonts.googleapis.com">
@@ -58,7 +55,7 @@
   <link rel="apple-touch-icon" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Cdefs%3E%3ClinearGradient id='g' x1='0%25' y1='0%25' x2='100%25' y2='100%25'%3E%3Cstop offset='0%25' stop-color='%23FF7A18'/%3E%3Cstop offset='100%25' stop-color='%23F24E1E'/%3E%3C/linearGradient%3E%3C/defs%3E%3Crect width='32' height='32' rx='8' fill='%230F141E'/%3E%3Crect x='9.5' y='7' width='15' height='19' rx='3' fill='url(%23g)'/%3E%3Cpath d='M7.5 7.5A2.2 2.2 0 0 1 9.7 5.3h10.6a2.2 2.2 0 0 1 2.2 2.2v15.2l-2.1 1.6-2.1-1.6-2.1 1.6-2.1-1.6-2.1 1.6-2.1-1.6-2.4 1.6V7.5Z' fill='%23FFFFFF'/%3E%3Crect x='10.5' y='10' width='9' height='2' rx='1' fill='%230F141E'/%3E%3Crect x='10.5' y='14' width='6.2' height='2' rx='1' fill='url(%23g)'/%3E%3Ccircle cx='18.4' cy='15' r='1.2' fill='url(%23g)'/%3E%3C/svg%3E">
 
   <!-- Embedded Web App Manifest (Data URI) -->
-  <link rel="manifest" href="data:application/manifest+json;charset=utf-8,%7B%22name%22%3A%22Satu%20Bon%20%E2%80%94%20Split%20Bon%20DP3%22%2C%22short_name%22%3A%22Satu%20Bon%22%2C%22start_url%22%3A%22.%22%2C%22display%22%3A%22standalone%22%2C%22background_color%22%3A%22%230B0D11%22%2C%22theme_color%22%3A%22%230F141E%22%2C%22description%22%3A%22Aplikasi%20pencatatan%20dan%20pembagian%20bon%20patungan%20DP3%22%7D">
+  <link rel="manifest" href="data:application/manifest+json;charset=utf-8,%7B%22name%22%3A%22Satu%20Bon%20%E2%80%94%20Split%20Bon%20Cepat%20%26%20Transparan%22%2C%22short_name%22%3A%22Satu%20Bon%22%2C%22start_url%22%3A%22.%22%2C%22display%22%3A%22standalone%22%2C%22background_color%22%3A%22%230B0D11%22%2C%22theme_color%22%3A%22%230F141E%22%2C%22description%22%3A%22Aplikasi%20pencatatan%20dan%20pembagian%20bon%20patungan%20cepat%2C%20transparan%2C%20dan%20akurat%22%7D">
 
   <!-- Modul Desain & Tokens CSS (Solar Ember on Carbon) -->
   <?!= include('styles/styles') ?>
@@ -67,6 +64,14 @@
 
   <!-- Slim Top Loading Progress Bar (Solar Ember Gradient) -->
   <div id="global-loading-bar" class="fixed top-0 left-0 right-0 h-0.5 bg-papaya z-50 animate-pulse hidden"></div>
+
+  <!-- Banner Status Offline (US-22: Pesan Jelas Tanpa Menghilangkan Isian Form) -->
+  <div id="offline-status-banner" role="status" aria-live="polite" class="hidden w-full bg-amber-500 text-[#0F141E] text-xs font-bold py-2 px-4 text-center z-40 border-b border-amber-600/30">
+    <div class="max-w-6xl mx-auto flex items-center justify-center gap-2">
+      <i data-lucide="wifi-off" class="w-4 h-4 shrink-0"></i>
+      <span>Koneksi internet terputus. Isian Anda tetap aman — coba simpan lagi setelah kembali online.</span>
+    </div>
+  </div>
 
   <!-- Global Loading Blocking Overlay (Anti-Idempotency untuk Aksi Kritis) -->
   <div id="global-loading-overlay" class="fixed inset-0 z-50 modal-backdrop flex flex-col items-center justify-center p-4 transition-all duration-200 hidden">
@@ -115,15 +120,17 @@
   <?!= include('modals/modal-proof-preview') ?>
   <?!= include('modals/modal-pwa-guide') ?>
   <?!= include('modals/modal-split-success-wa') ?>
+  <?!= include('modals/modal-confirm') ?>
 
   <!-- Komponen Mobile Bottom Navigation Bar -->
   <?!= include('components/comp-bottom-nav') ?>
 
-  <!-- Footer Minimalis -->
-  <footer class="w-full border-t border-divider py-4 mt-10 bg-canvas text-center text-xs text-muted">
+  <!-- Footer Minimalis (Hanya tampil di form Login saat Mobile/PWA agar tidak tertutup Bottom Nav) -->
+  <footer id="app-footer" class="w-full border-t border-divider py-4 mt-10 bg-canvas text-center text-xs text-muted">
     <div class="max-w-6xl mx-auto px-4 sm:px-6 flex flex-col sm:flex-row items-center justify-center gap-2">
-      <span class="font-medium"><strong class="text-ink">Satu Bon</strong> &copy; 2026 &middot; created by MzRyn</span>
-      <span class="px-2 py-0.5 rounded-full bg-papaya-light text-papaya font-mono-num font-bold text-[11px] border border-papaya">v2.0</span>
+      <span class="font-medium"><strong class="text-ink">Satu Bon</strong> &copy; 2026</span>
+      <span class="px-2 py-0.5 rounded-full bg-papaya-light text-papaya font-mono-num font-bold text-[11px] border border-papaya">v1.0</span>
+      <span class="text-[11px] text-muted">Created by <strong class="text-ink">mzyan</strong></span>
     </div>
   </footer>
 
@@ -135,12 +142,13 @@
   <?!= include('scripts/scripts-split') ?>
   <?!= include('scripts/scripts-expenses') ?>
   <?!= include('scripts/scripts-admin') ?>
-  <script src="https://accounts.google.com/gsi/client" async defer onload="UI.refreshGoogleButton()"></script>
 
   <script>
-    if (window.lucide) {
-      lucide.createIcons();
-    }
+    document.addEventListener('DOMContentLoaded', function() {
+      if (window.lucide) {
+        lucide.createIcons();
+      }
+    });
   </script>
 </body>
 </html>

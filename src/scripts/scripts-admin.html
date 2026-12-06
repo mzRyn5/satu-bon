@@ -20,7 +20,7 @@
       const datalist = document.getElementById('admin-user-id-datalist');
       if (!datalist) return;
       const users = State.get().allUsersForPicker || this._adminUsersList || [];
-      datalist.innerHTML = users.map(u => `<option value="${u.user_id}">${u.display_name} (${u.email || u.role})</option>`).join('');
+      datalist.innerHTML = users.map(u => `<option value="${State.escapeHtml(u.user_id)}">${State.escapeHtml(u.display_name)} (${State.escapeHtml(u.email || u.role)})</option>`).join('');
     },
 
     getEntityFieldMeta(columnName, tableName) {
@@ -466,16 +466,16 @@
           <div class="mt-1.5 p-2 rounded-xl bg-rose-50 border border-rose-200 text-rose-800 text-[11px]">
             <div class="flex items-start gap-1.5 font-medium">
               <i data-lucide="alert-triangle" class="w-3.5 h-3.5 text-rose-500 mt-0.5 shrink-0"></i>
-              <span>${result.error}</span>
+              <span>${State.escapeHtml(result.error)}</span>
             </div>
             ${result.suggestion ? `
               <div class="mt-1.5 pt-1.5 border-t border-rose-200 flex items-center justify-between gap-2">
                 <div class="text-[10px] text-coffee font-mono truncate">
-                  <span class="text-muted">Saran Standar:</span> <b class="text-rose-700">${result.suggestion}</b>
+                  <span class="text-muted">Saran Standar:</span> <b class="text-rose-700">${State.escapeHtml(result.suggestion)}</b>
                 </div>
                 <button 
                   type="button" 
-                  onclick="UI.applyFieldSuggestion('${col}', '${result.suggestion.replace(/'/g, "\\'")}', '${tName}')" 
+                  onclick="UI.applyFieldSuggestion('${State.escapeJsAttr(col)}', '${State.escapeJsAttr(result.suggestion)}', '${State.escapeJsAttr(tName)}')" 
                   class="px-2 py-0.5 rounded-lg bg-papaya text-white font-bold text-[10px] hover:bg-papaya/90 transition-all cursor-pointer inline-flex items-center gap-1 shrink-0 shadow-xs"
                 >
                   <i data-lucide="sparkles" class="w-3 h-3"></i>
@@ -495,7 +495,7 @@
           fb.innerHTML = `
             <div class="mt-1 text-[10px] text-emerald-600 flex items-center gap-1 font-medium">
               <i data-lucide="check" class="w-3 h-3 text-emerald-500"></i>
-              <span>${result.note || 'Sesuai format standar'}</span>
+              <span>${State.escapeHtml(result.note || 'Sesuai format standar')}</span>
             </div>
           `;
           this.initLucide();
@@ -625,7 +625,7 @@
               return `
                 <div class="space-y-1">
                   <div class="flex items-center justify-between text-xs gap-2">
-                    <span class="font-bold text-ink truncate">${c.category} <span class="text-[10px] font-normal text-muted">(${c.count} bon)</span></span>
+                    <span class="font-bold text-ink truncate">${State.escapeHtml(c.category)} <span class="text-[10px] font-normal text-muted">(${Number(c.count) || 0} bon)</span></span>
                     <span class="font-mono-num font-bold text-ink shrink-0">${State.formatCurrency(c.volume)} <span class="text-[10px] text-muted">(${pct}%)</span></span>
                   </div>
                   <div class="w-full h-2 rounded-full bg-surface border border-divider overflow-hidden">
@@ -710,22 +710,22 @@
             <td class="py-3 px-4">
               <div class="flex items-center gap-2.5">
                 <div class="w-8 h-8 rounded-xl bg-papaya-light text-coffee font-extrabold flex items-center justify-center text-xs shadow-xs">
-                  ${(u.display_name || 'U').charAt(0).toUpperCase()}
+                  ${State.escapeHtml((u.display_name || 'U').charAt(0).toUpperCase())}
                 </div>
                 <div>
                   <div class="font-bold text-coffee flex flex-wrap items-center gap-1.5">
-                    <span>${u.display_name}</span>
+                    <span>${State.escapeHtml(u.display_name)}</span>
                     ${isMe ? '<span class="text-[9px] px-1.5 py-0.2 rounded bg-coffee text-white font-extrabold">(Saya)</span>' : ''}
-                    ${u.group_name ? `<span class="text-[9px] px-1.5 py-0.2 rounded bg-papaya-light text-papaya border border-papaya/40 font-bold">${u.group_name}</span>` : ''}
+                    ${u.group_name ? `<span class="text-[9px] px-1.5 py-0.2 rounded bg-papaya-light text-papaya border border-papaya/40 font-bold">${State.escapeHtml(u.group_name)}</span>` : ''}
                   </div>
-                  <div class="text-[10px] text-muted font-mono">${u.username ? '@' + u.username + ' · ' : ''}<span class="sm:hidden">${u.email}</span></div>
+                  <div class="text-[10px] text-muted font-mono">${u.username ? '@' + State.escapeHtml(u.username) + ' · ' : ''}<span class="sm:hidden">${State.escapeHtml(u.email)}</span></div>
                 </div>
               </div>
             </td>
 
             <!-- Email -->
             <td class="py-3 px-4 text-muted font-mono text-[11px] hidden sm:table-cell">
-              ${u.email}
+              ${State.escapeHtml(u.email)}
             </td>
 
             <!-- Role dengan Quick Switcher -->
@@ -783,7 +783,7 @@
 
                 <button 
                   type="button" 
-                  onclick="UI.handleQuickResetUserPassword('${u.user_id}', '${(u.display_name || '').replace(/'/g, "\\'")}', '${u.email}')" 
+                  onclick="UI.handleQuickResetUserPassword('${State.escapeJsAttr(u.user_id)}', '${State.escapeJsAttr(u.display_name || '')}', '${State.escapeJsAttr(u.email || '')}')" 
                   class="w-7 h-7 rounded-lg border border-amber-300 bg-amber-50/70 hover:bg-amber-100 inline-flex items-center justify-center transition-all shadow-xs cursor-pointer" 
                   title="Reset Kata Sandi Sementara"
                 >
@@ -792,7 +792,7 @@
 
                 <button 
                   type="button" 
-                  onclick="UI.handleDeleteUser('${u.user_id}', '${u.display_name}')" 
+                  onclick="UI.handleDeleteUser('${State.escapeJsAttr(u.user_id)}', '${State.escapeJsAttr(u.display_name)}')" 
                   class="w-7 h-7 rounded-lg border border-rose-200 bg-rose-50/70 hover:bg-rose-100 inline-flex items-center justify-center transition-all shadow-xs disabled:opacity-30 disabled:cursor-not-allowed cursor-pointer" 
                   title="${isMe ? 'Tidak bisa menghapus diri sendiri' : 'Hapus Pengguna'}"
                   ${isMe ? 'disabled' : ''}
@@ -953,7 +953,12 @@
     },
 
     async toggleAdminUserRole(targetUserId, newRole) {
-      if (!confirm(`Ubah hak akses role akun ini menjadi "${newRole}"?`)) return;
+      const ok = await this.confirmAction({
+        title: 'Ubah Hak Akses Role?',
+        message: `Ubah hak akses role akun ini menjadi "${newRole}"?`,
+        confirmText: 'Ubah Role'
+      });
+      if (!ok) return;
       try {
         await API.call('updateUserRole', { targetUserId, newRole });
         API.showToast(`Role berhasil diubah menjadi ${newRole}`, 'success');
@@ -966,7 +971,13 @@
     async toggleUserStatus(targetUserId, newStatus) {
       const isSuspending = (newStatus === 'SUSPENDED');
       const actionText = isSuspending ? 'menangguhkan (SUSPEND) akun pengguna ini? Pengguna yang ditangguhkan tidak akan dapat mengakses aplikasi' : 'mengaktifkan kembali akun pengguna ini';
-      if (!confirm(`Apakah Anda yakin ingin ${actionText}?`)) return;
+      const ok = await this.confirmAction({
+        title: isSuspending ? 'Tangguhkan Akun?' : 'Aktifkan Akun?',
+        message: `Apakah Anda yakin ingin ${actionText}?`,
+        confirmText: isSuspending ? 'Ya, Tangguhkan' : 'Aktifkan',
+        danger: isSuspending
+      });
+      if (!ok) return;
 
       try {
         await API.call('updateUserStatus', { targetUserId, newStatus });
@@ -1028,7 +1039,7 @@
         const g = String(u.group_name || '').trim();
         if (g) set[g.toLowerCase()] = g;
       });
-      dl.innerHTML = Object.keys(set).sort().map(k => `<option value="${set[k]}"></option>`).join('');
+      dl.innerHTML = Object.keys(set).sort().map(k => `<option value="${State.escapeHtml(set[k])}"></option>`).join('');
     },
 
     async handleSaveAdminUser(e) {
@@ -1077,7 +1088,13 @@
     },
 
     async handleDeleteUser(userId, name) {
-      if (!confirm(`Hapus akun "${name}" secara permanen? Data transaksi yang terkait dengan akun ini mungkin terpengaruh.`)) return;
+      const ok = await this.confirmAction({
+        title: 'Hapus Akun Permanen?',
+        message: `Hapus akun "${name}" secara permanen? Data transaksi yang terkait dengan akun ini mungkin terpengaruh.`,
+        confirmText: 'Hapus Permanen',
+        danger: true
+      });
+      if (!ok) return;
       try {
         await API.call('deleteUser', { targetUserId: userId });
         API.showToast(`Akun ${name} berhasil dihapus`, 'info');
@@ -1088,7 +1105,12 @@
     },
 
     async handleQuickResetUserPassword(userId, name, email) {
-      if (!confirm(`Reset kata sandi untuk "${name}" (${email}) ke kata sandi sementara baru?`)) return;
+      const ok = await this.confirmAction({
+        title: 'Reset Kata Sandi Sementara?',
+        message: `Reset kata sandi untuk "${name}" (${email}) ke kata sandi sementara baru?`,
+        confirmText: 'Reset Sandi'
+      });
+      if (!ok) return;
 
       this.showLoadingOverlay('Mereset kata sandi sementara...');
       try {
@@ -1350,7 +1372,7 @@
           >
             ${!val ? '<option value="" disabled selected>-- Pilih opsi standar --</option>' : ''}
             ${opts.map(opt => `<option value="${opt}" ${val === opt ? 'selected' : ''}>${opt}</option>`).join('')}
-            ${(val && !opts.includes(val)) ? `<option value="${val.replace(/"/g, '&quot;')}" selected>${val} (Kustom)</option>` : ''}
+            ${(val && !opts.includes(val)) ? `<option value="${State.escapeHtml(val)}" selected>${State.escapeHtml(val)} (Kustom)</option>` : ''}
           </select>
         `;
       } else if (meta.type === 'json') {
@@ -1591,12 +1613,14 @@
       const tName = this._adminEntityCurrentTable || document.getElementById('admin-entity-table-select')?.value;
       if (!tName) return;
       const extraNote = tName === 'USERS' ? '\n(Catatan: Akun Super Admin tetap dipertahankan aman.)' : '';
-      const typed = prompt(`PERINGATAN: Aksi ini akan mengosongkan seluruh data pada tabel "${tName}".${extraNote}\n\nKetik "${tName}" untuk konfirmasi:`);
-      if (typed === null) return;
-      if (String(typed).trim().toUpperCase() !== tName.toUpperCase()) {
-        API.showToast(`Konfirmasi tidak cocok. Reset tabel "${tName}" dibatalkan.`, 'info');
-        return;
-      }
+      const ok = await this.confirmAction({
+        title: `Reset Tabel ${tName}?`,
+        message: `PERINGATAN: Aksi ini akan mengosongkan seluruh data pada tabel "${tName}".${extraNote}`,
+        confirmText: `Kosongkan ${tName}`,
+        danger: true,
+        requireTypedText: tName
+      });
+      if (!ok) return;
       this.showLoadingOverlay(`Mereset tabel ${tName}...`);
       try {
         const res = await API.call('adminResetTable', { tableName: tName });
@@ -1612,7 +1636,13 @@
 
     async handleDeleteEntityRow(pkCol, pkVal) {
       const tName = this._adminEntityCurrentTable;
-      if (!confirm(`Hapus baris dengan ${pkCol} = "${pkVal}" dari tabel "${tName}"? Aksi ini permanen!`)) return;
+      const ok = await this.confirmAction({
+        title: 'Hapus Baris Data?',
+        message: `Hapus baris dengan ${pkCol} = "${pkVal}" dari tabel "${tName}"? Aksi ini permanen.`,
+        confirmText: 'Hapus Baris',
+        danger: true
+      });
+      if (!ok) return;
 
       try {
         await API.call('deleteAdminTableRow', {
@@ -1649,21 +1679,21 @@
 
           return `
             <tr class="hover:bg-surface transition-colors">
-              <td class="py-2.5 px-4 text-muted whitespace-nowrap">${time}</td>
-              <td class="py-2.5 px-4 font-semibold text-ink">${l.actor_name || l.actor_user_id || 'Sistem'}</td>
+              <td class="py-2.5 px-4 text-muted whitespace-nowrap">${State.escapeHtml(time)}</td>
+              <td class="py-2.5 px-4 font-semibold text-ink">${State.escapeHtml(l.actor_name || l.actor_user_id || 'Sistem')}</td>
               <td class="py-2.5 px-4">
                 <span class="px-2 py-0.5 rounded text-[10px] font-bold bg-papaya-light text-coffee border border-papaya">
-                  ${l.action}
+                  ${State.escapeHtml(l.action)}
                 </span>
               </td>
-              <td class="py-2.5 px-4 font-bold text-coffee">${l.entity_type}</td>
-              <td class="py-2.5 px-4 text-muted font-mono text-[10px]">${l.entity_id || '-'}</td>
-              <td class="py-2.5 px-4 text-muted font-mono text-[10px]" title="${(l.after_json || l.before_json || '').replace(/"/g, '&quot;')}">${detail}</td>
+              <td class="py-2.5 px-4 font-bold text-coffee">${State.escapeHtml(l.entity_type)}</td>
+              <td class="py-2.5 px-4 text-muted font-mono text-[10px]">${State.escapeHtml(l.entity_id || '-')}</td>
+              <td class="py-2.5 px-4 text-muted font-mono text-[10px]" title="${State.escapeHtml(l.after_json || l.before_json || '')}">${State.escapeHtml(detail)}</td>
             </tr>
           `;
         }).join('');
       } catch (err) {
-        tbody.innerHTML = `<tr><td colspan="6" class="text-center py-6 text-rose-600">Gagal memuat log audit: ${err.message}</td></tr>`;
+        tbody.innerHTML = `<tr><td colspan="6" class="text-center py-6 text-rose-600">Gagal memuat log audit: ${State.escapeHtml(err && err.message ? err.message : 'Kesalahan sistem')}</td></tr>`;
       }
       this.initLucide();
     },

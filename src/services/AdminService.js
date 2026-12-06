@@ -4,6 +4,18 @@
  */
 
 const AdminService = {
+  _sanitizeAuditPayload(obj) {
+    if (!obj || typeof obj !== 'object') return obj;
+    const copy = Object.assign({}, obj);
+    if (Object.prototype.hasOwnProperty.call(copy, 'password_hash')) {
+      copy.password_hash = '[REDACTED]';
+    }
+    if (Object.prototype.hasOwnProperty.call(copy, 'password')) {
+      copy.password = '[REDACTED]';
+    }
+    return copy;
+  },
+
   /**
    * Verifikasi apakah pengguna memiliki peran SUPER_ADMIN
    * @param {string} userId
@@ -11,8 +23,8 @@ const AdminService = {
    */
   validateSuperAdmin(userId) {
     const users = Database.queryRows(CONFIG.TABLES.USERS.name, u => u.user_id === userId);
-    if (users.length === 0 || users[0].role !== CONFIG.ROLES.SUPER_ADMIN) {
-      throw new Error('Akses ditolak: Operasi ini memerlukan hak akses Super Admin');
+    if (users.length === 0 || users[0].role !== CONFIG.ROLES.SUPER_ADMIN || users[0].status !== CONFIG.USER_STATUS.ACTIVE) {
+      throw new Error('Akses ditolak: Operasi ini memerlukan hak akses Super Admin aktif');
     }
     return users[0];
   },
@@ -51,6 +63,9 @@ const AdminService = {
     );
 
     if (success) {
+      if (cleanStatus !== CONFIG.USER_STATUS.ACTIVE) {
+        AuthService.revokeUserSessions(targetUserId);
+      }
       Database.insertRow(CONFIG.TABLES.AUDIT_LOGS.name, {
         audit_id: Database.generateUUID(),
         actor_user_id: adminUserId,
@@ -86,11 +101,15 @@ const AdminService = {
     this.validateSuperAdmin(adminUserId);
     const logs = Database.getTableRows(CONFIG.TABLES.AUDIT_LOGS.name);
     const allUsers = Database.getTableRows(CONFIG.TABLES.USERS.name);
+    const userMap = {};
+    for (let i = 0; i < allUsers.length; i++) {
+      userMap[allUsers[i].user_id] = allUsers[i];
+    }
 
     logs.sort((a, b) => new Date(b.created_at) - new Date(a.created_at));
 
     return logs.slice(0, limit).map(log => {
-      const actor = allUsers.find(u => u.user_id === log.actor_user_id);
+      const actor = userMap[log.actor_user_id];
       return Object.assign({}, log, {
         actor_name: actor ? actor.display_name : 'Sistem'
       });
@@ -147,7 +166,7 @@ const AdminService = {
       email: email,
       username: username,
       group_name: groupName,
-      password_hash: AuthService.hashPassword(password),
+      password_hash: AuthService.hashPasswordV2(password),
       auth_provider: 'local',
       auth_subject: email,
       display_name: displayName,
@@ -190,13 +209,31 @@ const AdminService = {
       group_name: (data.groupName !== undefined || data.group_name !== undefined)
         ? String(data.groupName !== undefined ? data.groupName : data.group_name).trim().replace(/\s+/g, ' ').slice(0, 80)
         : (user.group_name || ''),
-      role: data.role !== undefined ? data.role : user.role,
+      role: data.role !== undefined ? String(data.role).trim().toUpperCase() : user.role,
       status: data.status !== undefined ? String(data.status).trim().toUpperCase() : user.status,
       updated_at: now
     };
 
+    if (![CONFIG.ROLES.USER, CONFIG.ROLES.SUPER_ADMIN].includes(updateFields.role)) {
+      throw new Error('Role tidak valid');
+    }
+    if (![CONFIG.USER_STATUS.ACTIVE, CONFIG.USER_STATUS.SUSPENDED, CONFIG.USER_STATUS.DELETED].includes(updateFields.status)) {
+      throw new Error('Status pengguna tidak valid');
+    }
+    if (adminUserId === targetUserId && (updateFields.role !== CONFIG.ROLES.SUPER_ADMIN || updateFields.status !== CONFIG.USER_STATUS.ACTIVE)) {
+      throw new Error('Anda tidak dapat mencabut hak akses atau menonaktifkan akun Super Admin Anda sendiri');
+    }
+
+    let shouldRevoke = false;
     if (data.password && String(data.password).trim().length > 0) {
-      updateFields.password_hash = AuthService.hashPassword(String(data.password).trim());
+      updateFields.password_hash = AuthService.hashPasswordV2(String(data.password).trim());
+      shouldRevoke = true;
+    }
+    if (updateFields.status !== CONFIG.USER_STATUS.ACTIVE || (user.role === CONFIG.ROLES.SUPER_ADMIN && updateFields.role !== CONFIG.ROLES.SUPER_ADMIN)) {
+      shouldRevoke = true;
+    }
+    if (shouldRevoke) {
+      AuthService.revokeUserSessions(targetUserId);
     }
 
     Database.updateRowById(CONFIG.TABLES.USERS.name, 'user_id', targetUserId, updateFields);
@@ -208,7 +245,7 @@ const AdminService = {
       entity_type: 'USER',
       entity_id: targetUserId,
       before_json: JSON.stringify(AuthService.sanitizeUser(user)),
-      after_json: JSON.stringify(updateFields),
+      after_json: JSON.stringify(this._sanitizeAuditPayload(updateFields)),
       created_at: now
     });
 
@@ -262,6 +299,7 @@ const AdminService = {
 
     const success = Database.deleteRowById(CONFIG.TABLES.USERS.name, 'user_id', targetUserId);
     if (success) {
+      AuthService.revokeUserSessions(targetUserId);
       const now = Database.getCurrentTimestamp();
       Database.insertRow(CONFIG.TABLES.AUDIT_LOGS.name, {
         audit_id: Database.generateUUID(),
@@ -293,13 +331,14 @@ const AdminService = {
 
     const randomDigits = Math.floor(100000 + Math.random() * 900000);
     const temporaryPassword = `SB#${randomDigits}`;
-    const newHash = AuthService.hashPassword(temporaryPassword);
+    const newHash = AuthService.hashPasswordV2(temporaryPassword);
     const now = Database.getCurrentTimestamp();
 
     Database.updateRowById(CONFIG.TABLES.USERS.name, 'user_id', targetUserId, {
       password_hash: newHash,
       updated_at: now
     });
+    AuthService.revokeUserSessions(targetUserId);
 
     Database.insertRow(CONFIG.TABLES.AUDIT_LOGS.name, {
       audit_id: Database.generateUUID(),
@@ -429,7 +468,7 @@ const AdminService = {
       entity_type: tableName,
       entity_id: String(newRow[pkCol] || ''),
       before_json: '',
-      after_json: JSON.stringify(newRow),
+      after_json: JSON.stringify(this._sanitizeAuditPayload(newRow)),
       created_at: now
     });
 
@@ -452,10 +491,14 @@ const AdminService = {
     }
 
     if (tableName === CONFIG.TABLES.USERS.name && updateFields.password) {
-      updateFields.password_hash = AuthService.hashPassword(updateFields.password);
+      updateFields.password_hash = AuthService.hashPasswordV2(updateFields.password);
       delete updateFields.password;
+      AuthService.revokeUserSessions(String(idValue));
     } else if (tableName === CONFIG.TABLES.USERS.name && updateFields.password_hash === '********') {
       delete updateFields.password_hash;
+    }
+    if (tableName === CONFIG.TABLES.USERS.name && updateFields.status && String(updateFields.status).toUpperCase() !== CONFIG.USER_STATUS.ACTIVE) {
+      AuthService.revokeUserSessions(String(idValue));
     }
 
     // Validasi integritas & standar data
@@ -470,7 +513,7 @@ const AdminService = {
       entity_type: tableName,
       entity_id: String(idValue),
       before_json: '',
-      after_json: JSON.stringify(updateFields),
+      after_json: JSON.stringify(this._sanitizeAuditPayload(updateFields)),
       created_at: now
     });
 

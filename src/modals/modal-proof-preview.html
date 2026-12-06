@@ -1,5 +1,5 @@
 <!-- Modal: Preview & Unduh Bukti Bayar (V3 - Lucide Icons) -->
-<div id="modal-proof-preview" class="fixed inset-0 modal-backdrop z-50 flex items-center justify-center p-4 hidden">
+<div id="modal-proof-preview" role="dialog" aria-modal="true" aria-label="Bukti Pembayaran" onclick="if(event.target===this) UI.closeModal('modal-proof-preview')" class="fixed inset-0 modal-backdrop z-50 flex items-center justify-center p-4 hidden">
   <div class="bg-canvas rounded-2xl border border-divider w-full max-w-lg p-5 sm:p-6 shadow-2xl transition-all max-h-[90vh] flex flex-col">
     <!-- Header -->
     <div class="flex items-center justify-between pb-3 border-b border-divider mb-4 shrink-0">

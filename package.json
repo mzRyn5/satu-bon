@@ -3,6 +3,7 @@
   "version": "1.0.0",
   "description": "Google Apps Script Web App",
   "scripts": {
+    "build:css": "tailwindcss -i ./scripts/tailwind-input.css -o ./scripts/tailwind-out.css --minify && node ./scripts/wrap-tailwind-html.js",
     "test": "node --test tests/*.test.js",
     "dev": "node scripts/dev-server.js",
     "serve:pwa": "node scripts/serve-pwa.js",
@@ -11,13 +12,15 @@
     "push": "clasp push",
     "pull": "clasp pull",
     "open": "clasp open",
-    "deploy": "clasp deploy -i AKfycbya7WbI8x_yDD3vNJEIbBqF_IdJa5c3BSZUpbLcHAf8-hVl0ih-BsGCa75XQtLiRASy -d \"Rilis Produksi Terkini\"",
-    "release": "clasp push -f && clasp deploy -i AKfycbya7WbI8x_yDD3vNJEIbBqF_IdJa5c3BSZUpbLcHAf8-hVl0ih-BsGCa75XQtLiRASy -d \"Rilis Produksi Terkini\"",
+    "deploy": "clasp deploy -i AKfycbya7WbI8x_yDD3vNJEIbBqF_IdJa5c3BSZUpbLcHAf8-hVl0ih-BsGCa75XQtLiRASy -d \"Versi 1.0 — Rilis Produksi\"",
+    "release": "npm run build:css && npm test && clasp push && clasp deploy -i AKfycbya7WbI8x_yDD3vNJEIbBqF_IdJa5c3BSZUpbLcHAf8-hVl0ih-BsGCa75XQtLiRASy -d \"Versi 1.0 — Rilis Produksi\"",
+    "release:force": "npm run build:css && npm test && clasp push -f && clasp deploy -i AKfycbya7WbI8x_yDD3vNJEIbBqF_IdJa5c3BSZUpbLcHAf8-hVl0ih-BsGCa75XQtLiRASy -d \"Versi 1.0 — Rilis Produksi\"",
     "open:dev": "start https://script.google.com/macros/s/AKfycbxxqsBtJ1531JbTebX7Eq5YmKwijl--PZ9eioByHlA/dev",
     "open:prod": "start https://script.google.com/macros/s/AKfycbya7WbI8x_yDD3vNJEIbBqF_IdJa5c3BSZUpbLcHAf8-hVl0ih-BsGCa75XQtLiRASy/exec",
     "figcraft": "powershell -ExecutionPolicy Bypass -File ./start-figcraft.ps1"
   },
   "devDependencies": {
-    "@types/google-apps-script": "^1.0.89"
+    "@types/google-apps-script": "^1.0.89",
+    "tailwindcss": "^3.4.19"
   }
 }

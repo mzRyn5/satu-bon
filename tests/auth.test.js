@@ -81,11 +81,14 @@ function createAuth(options = {}) {
   return { auth, users, sentEmails };
 }
 
-test('registration rejects emails not ending with @gmail.com', () => {
+test('registration accepts valid public email domains and rejects invalid email formats', () => {
   const { auth, users } = createAuth();
-  assert.throws(() => auth.beginRegistration('user@yahoo.com', 'secret1', 'User Yahoo'), /@gmail\.com/);
-  assert.throws(() => auth.beginRegistration('user@outlook.com', 'secret1', 'User Outlook'), /@gmail\.com/);
-  assert.throws(() => auth.beginRegistration('user@example.com', 'secret1', 'User Example'), /@gmail\.com/);
+  assert.throws(() => auth.beginRegistration('not-an-email', 'secret1', 'Bad Email'), /tidak valid/);
+  assert.throws(() => auth.beginRegistration('missing-domain@', 'secret1', 'Bad Domain'), /tidak valid/);
+  const okYahoo = auth.beginRegistration('user@yahoo.com', 'secret1', 'User Yahoo');
+  assert.equal(okYahoo.email, 'user@yahoo.com');
+  const okOutlook = auth.beginRegistration('user@outlook.com', 'secret1', 'User Outlook');
+  assert.equal(okOutlook.email, 'user@outlook.com');
   assert.equal(users.length, 0);
 });
 
@@ -226,7 +229,8 @@ test('password reset verifies OTP and updates password hash successfully', () =>
   assert.ok(resetResult.sessionToken);
 
   const updatedUser = users.find(u => u.email === 'resetme@example.com');
-  assert.equal(updatedUser.password_hash, auth.hashPassword('newpass123'));
+  assert.ok(auth.verifyPassword('newpass123', updatedUser.password_hash).valid);
+  assert.ok(updatedUser.password_hash.startsWith('v2$'));
 
   const loginResult = auth.login('resetme@example.com', 'newpass123');
   assert.equal(loginResult.user.email, 'resetme@example.com');

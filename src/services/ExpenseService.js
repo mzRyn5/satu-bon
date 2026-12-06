@@ -32,6 +32,7 @@ const ExpenseService = {
    * @returns {Object} Data bon dan rincian bagian peserta
    */
   createExpense(userId, data) {
+    const execCreate = () => {
     const title = String(data.title || '').trim();
     const totalAmount = Math.round(Number(data.total_amount));
     const payerUserId = String(data.payer_user_id || userId).trim();
@@ -71,13 +72,18 @@ const ExpenseService = {
     let formulaSnapshot = '';
     let formulaInputsJson = '';
 
-    // 1. Dukungan Mode ITEMIZIED (Split Bon Per Item & Pajak/Layanan)
+    // 1. Dukungan Mode ITEMIZED (Split Bon Per Item & Pajak/Layanan)
     if (data.split_type === 'ITEMIZED' || (data.items && data.items.length > 0)) {
-      calculatedShares = participants.map(p => ({
-        user_id: p.user_id,
-        input_value: 1,
-        share_amount: Number(p.share_amount) || 0
-      }));
+      calculatedShares = normalizedParticipants.map((np, idx) => {
+        const rawAmt = Number(participants[idx] && participants[idx].share_amount);
+        const shareAmt = isNaN(rawAmt) ? 0 : Math.round(rawAmt);
+        if (shareAmt < 0) throw new Error('Nominal pembagian peserta tidak boleh negatif');
+        return {
+          user_id: np.user_id,
+          input_value: 1,
+          share_amount: shareAmt
+        };
+      });
       formulaSnapshot = 'ITEMIZED';
       formulaInputsJson = JSON.stringify({
         split_type: 'ITEMIZED',
@@ -135,21 +141,28 @@ const ExpenseService = {
     const now = Database.getCurrentTimestamp();
     const rawIdempKey = String(data.idempotency_key || '').trim();
     const clientExpId = String(data.expense_id || data.client_expense_id || '').trim();
+    const scopedIdempCacheKey = rawIdempKey ? ('idemp_exp:' + userId + ':' + rawIdempKey) : '';
     let cachedExpId = '';
-    if (rawIdempKey && typeof CacheService !== 'undefined') {
+    if (scopedIdempCacheKey && typeof CacheService !== 'undefined') {
       try {
-        cachedExpId = CacheService.getScriptCache().get('idemp_exp:' + rawIdempKey) || '';
+        cachedExpId = CacheService.getScriptCache().get(scopedIdempCacheKey) || '';
       } catch (e) {}
     }
     const expenseId = cachedExpId || clientExpId || Database.generateUUID();
 
-    // Idempotency: Jika bon dengan ID ini sudah tersimpan, kembalikan data yang ada
-    const existingExp = Database.queryRows(CONFIG.TABLES.EXPENSES.name, e => e.expense_id === expenseId);
+    // Idempotency & Anti-IDOR: Pastikan bon yang sudah ada memang milik/terkait userId
+    const existingExp = Database.getTableRows(CONFIG.TABLES.EXPENSES.name, { bypassCache: true })
+      .filter(e => e.expense_id === expenseId);
     if (existingExp.length > 0) {
+      const ownerExp = existingExp[0];
+      if (ownerExp.created_by_user_id !== userId && ownerExp.payer_user_id !== userId) {
+        throw new Error('Akses ditolak: ID bon sudah digunakan oleh pengguna lain');
+      }
       Logger.log('Idempotent createExpense: mengembalikan bon yang sudah ada ' + expenseId);
       return {
-        expense: existingExp[0],
-        shares: Database.queryRows(CONFIG.TABLES.EXPENSE_SHARES.name, s => s.expense_id === expenseId),
+        expense: ownerExp,
+        shares: Database.getTableRows(CONFIG.TABLES.EXPENSE_SHARES.name, { bypassCache: true })
+          .filter(s => s.expense_id === expenseId),
         idempotent: true
       };
     }
@@ -177,9 +190,9 @@ const ExpenseService = {
     };
     Database.insertRow(CONFIG.TABLES.EXPENSES.name, newExpense);
 
-    if (rawIdempKey && typeof CacheService !== 'undefined') {
+    if (scopedIdempCacheKey && typeof CacheService !== 'undefined') {
       try {
-        CacheService.getScriptCache().put('idemp_exp:' + rawIdempKey, expenseId, 600);
+        CacheService.getScriptCache().put(scopedIdempCacheKey, expenseId, 600);
       } catch (e) {}
     }
 
@@ -209,6 +222,7 @@ const ExpenseService = {
         reimbursements.push({
           reimbursement_id: Database.generateUUID(),
           group_id: groupId,
+          expense_id: expenseId,
           from_user_id: s.user_id, // Yang berhutang
           to_user_id: payerUserId,  // Yang membayari
           amount: s.share_amount,
@@ -241,10 +255,13 @@ const ExpenseService = {
       expense: newExpense,
       shares: shareRows
     };
+    };
+    return (typeof Database.withWriteLock === 'function') ? Database.withWriteLock(execCreate) : execCreate();
   },
 
   /**
    * Mengambil semua bon di mana pengguna terlibat (sebagai pembayar ATAU peserta)
+   * Dioptimasi dengan O(1) HashMap lookup (menghindari O(N x M) scan)
    * @param {string} userId
    * @returns {Array<Object>}
    */
@@ -254,16 +271,43 @@ const ExpenseService = {
     const allUsers = Database.getTableRows(CONFIG.TABLES.USERS.name);
     const allReimbursements = Database.getTableRows(CONFIG.TABLES.REIMBURSEMENTS.name);
 
-    const currentUser = allUsers.find(u => u.user_id === userId);
+    const userMap = {};
+    for (let i = 0; i < allUsers.length; i++) {
+      userMap[allUsers[i].user_id] = allUsers[i];
+    }
+
+    const sharesByExp = {};
+    const userParticipatingExpIds = {};
+    for (let i = 0; i < allShares.length; i++) {
+      const s = allShares[i];
+      if (!sharesByExp[s.expense_id]) sharesByExp[s.expense_id] = [];
+      sharesByExp[s.expense_id].push(s);
+      if (s.user_id === userId) userParticipatingExpIds[s.expense_id] = true;
+    }
+
+    const reimbsByExpId = {};
+    const unindexedReimbs = [];
+    for (let i = 0; i < allReimbursements.length; i++) {
+      const r = allReimbursements[i];
+      const explicitId = r.expense_id ? String(r.expense_id).trim().toLowerCase() : '';
+      const match = (!explicitId && r.note) ? String(r.note).match(/^\[([^\]]+)\]/) : null;
+      const resolvedKey = explicitId || (match && match[1] ? match[1].toLowerCase() : '');
+      if (resolvedKey) {
+        if (!reimbsByExpId[resolvedKey]) reimbsByExpId[resolvedKey] = [];
+        reimbsByExpId[resolvedKey].push(r);
+      } else {
+        unindexedReimbs.push(r);
+      }
+    }
+
+    const currentUser = userMap[userId];
     const isSuperAdmin = currentUser && currentUser.role === CONFIG.ROLES.SUPER_ADMIN;
 
     // Filter bon: Jika Super Admin, tampilkan SEMUA bon aktif (panoramic view)
     // Jika pengguna biasa, filter di mana user adalah pembayar ATAU peserta
     const targetExpenses = allExpenses.filter(exp => {
       if (isSuperAdmin) return true;
-      const isPayer = (exp.payer_user_id === userId);
-      const isParticipant = allShares.some(s => s.expense_id === exp.expense_id && s.user_id === userId);
-      return isPayer || isParticipant;
+      return (exp.payer_user_id === userId) || Boolean(userParticipatingExpIds[exp.expense_id]);
     });
 
     // Urutkan dari yang terbaru
@@ -271,14 +315,15 @@ const ExpenseService = {
 
     return targetExpenses.map(exp => {
       const guestNames = this._getParticipantNameMap(exp);
-      const payer = allUsers.find(u => u.user_id === exp.payer_user_id);
+      const payer = userMap[exp.payer_user_id];
       const payerName = payer ? payer.display_name : (guestNames[exp.payer_user_id] || (String(exp.payer_user_id).startsWith('guest_') ? 'Tamu' : 'Pengguna'));
 
-      const shares = allShares.filter(s => s.expense_id === exp.expense_id).map(s => {
-        const participant = allUsers.find(u => u.user_id === s.user_id);
-        const displayName = participant 
-          ? participant.display_name 
-          : (guestNames[s.user_id] || (String(s.user_id).startsWith('guest_') ? 'Tamu' : 'Pengguna'));
+      const rawExpShares = sharesByExp[exp.expense_id] || [];
+      const shares = rawExpShares.map(s => {
+        const participant = userMap[s.user_id];
+        const displayName = participant
+          ? participant.display_name
+          : (s.display_name || guestNames[s.user_id] || (String(s.user_id).startsWith('guest_') ? 'Tamu' : 'Pengguna'));
 
         return {
           user_id: s.user_id,
@@ -288,24 +333,27 @@ const ExpenseService = {
         };
       });
 
+      const expIdLower = String(exp.expense_id || '').toLowerCase();
+      const expTitleLower = String(exp.title || '').toLowerCase();
+      const indexedReimbs = reimbsByExpId[expIdLower] || [];
+      const expReimbs = indexedReimbs.length > 0
+        ? indexedReimbs
+        : unindexedReimbs.filter(r => r.note && (String(r.note).toLowerCase().includes(expIdLower) || (expTitleLower && String(r.note).toLowerCase().includes(expTitleLower))));
+
       // Status pembayaran user aktif pada bon ini
       const myShare = shares.find(s => s.user_id === userId);
       let myPaymentStatus = 'NONE';
       if (exp.payer_user_id === userId) {
         myPaymentStatus = 'PAYER';
       } else if (myShare) {
-        const reimbs = allReimbursements.filter(r => 
-          r.from_user_id === userId && 
+        const hasPaid = expReimbs.some(r =>
+          r.from_user_id === userId &&
           r.to_user_id === exp.payer_user_id &&
-          r.note && (r.note.toLowerCase().includes(exp.expense_id.toLowerCase()) || r.note.toLowerCase().includes(exp.title.toLowerCase()))
+          r.status === CONFIG.REIMBURSEMENT_STATUS.PAID
         );
-        const hasPaid = reimbs.some(r => r.status === CONFIG.REIMBURSEMENT_STATUS.PAID);
         myPaymentStatus = hasPaid ? 'PAID' : 'PENDING';
       } else if (isSuperAdmin) {
-        // Untuk Super Admin yang memantau bon global:
-        // Cek apakah seluruh tagihan peserta bon ini sudah lunas atau masih ada pending
         const nonPayerShares = shares.filter(s => s.user_id !== exp.payer_user_id);
-        const expReimbs = allReimbursements.filter(r => r.note && (r.note.toLowerCase().includes(exp.expense_id.toLowerCase()) || r.note.toLowerCase().includes(exp.title.toLowerCase())));
         const allSettled = (nonPayerShares.length > 0) && nonPayerShares.every(s => {
           const r = expReimbs.find(x => x.from_user_id === s.user_id);
           return r && r.status === CONFIG.REIMBURSEMENT_STATUS.PAID;
@@ -323,7 +371,7 @@ const ExpenseService = {
   },
 
   /**
-   * Rekomendasi Bon yang Belum Dibayar oleh Pengguna Aktif
+   * Rekomendasi Bon yang Belum Dibayar oleh Pengguna Aktif (O(1) Lookup)
    * @param {string} userId
    * @returns {Array<Object>}
    */
@@ -332,15 +380,37 @@ const ExpenseService = {
       CONFIG.TABLES.REIMBURSEMENTS.name,
       r => r.from_user_id === userId && r.status === CONFIG.REIMBURSEMENT_STATUS.RECORDED
     );
+    if (allReimbs.length === 0) return [];
 
     const allUsers = Database.getTableRows(CONFIG.TABLES.USERS.name);
     const allBanks = Database.getTableRows(CONFIG.TABLES.BANK_ACCOUNTS.name);
     const allExpenses = Database.getTableRows(CONFIG.TABLES.EXPENSES.name);
 
+    const userMap = {};
+    for (let i = 0; i < allUsers.length; i++) userMap[allUsers[i].user_id] = allUsers[i];
+
+    const publicBanksByUser = {};
+    for (let i = 0; i < allBanks.length; i++) {
+      const b = allBanks[i];
+      if (b.status === CONFIG.BANK_STATUS.ACTIVE && b.visibility === CONFIG.BANK_VISIBILITY.PUBLIC) {
+        if (!publicBanksByUser[b.user_id]) publicBanksByUser[b.user_id] = [];
+        publicBanksByUser[b.user_id].push(b);
+      }
+    }
+
+    const expById = {};
+    for (let i = 0; i < allExpenses.length; i++) {
+      expById[String(allExpenses[i].expense_id || '').toLowerCase()] = allExpenses[i];
+    }
+
     return allReimbs.map(r => {
-      const toUser = allUsers.find(u => u.user_id === r.to_user_id);
-      const receiverBanks = allBanks.filter(b => b.user_id === r.to_user_id && b.status === CONFIG.BANK_STATUS.ACTIVE && b.visibility === CONFIG.BANK_VISIBILITY.PUBLIC);
-      const expMatch = allExpenses.find(e => r.note && (r.note.includes(e.expense_id) || r.note.includes(e.title)));
+      const toUser = userMap[r.to_user_id];
+      const receiverBanks = publicBanksByUser[r.to_user_id] || [];
+      const idMatch = r.note ? String(r.note).match(/^\[([^\]]+)\]/) : null;
+      let expMatch = (idMatch && idMatch[1]) ? expById[idMatch[1].toLowerCase()] : null;
+      if (!expMatch && r.note) {
+        expMatch = allExpenses.find(e => r.note.includes(e.expense_id) || (e.title && r.note.includes(e.title)));
+      }
 
       // Ambil judul bon bersih tanpa prefix ID apapun
       let cleanTitle = expMatch ? expMatch.title : '';
@@ -394,24 +464,39 @@ const ExpenseService = {
     const expense = expenses[0];
 
     const allUsers = Database.getTableRows(CONFIG.TABLES.USERS.name);
-    const allReimbs = Database.getTableRows(CONFIG.TABLES.REIMBURSEMENTS.name);
-    const guestNames = this._getParticipantNameMap(expense);
-    const payer = allUsers.find(u => u.user_id === expense.payer_user_id);
-    const payerBanks = AuthService.getBankAccounts(expense.payer_user_id, userId);
+    const userMap = {};
+    for (let i = 0; i < allUsers.length; i++) userMap[allUsers[i].user_id] = allUsers[i];
 
-    const shares = Database.queryRows(
+    const rawShares = Database.queryRows(
       CONFIG.TABLES.EXPENSE_SHARES.name,
       s => s.expense_id === expenseId
-    ).map(s => {
-      const user = allUsers.find(u => u.user_id === s.user_id);
+    );
+
+    // Anti-IDOR: Hanya pembuat, pembayar, peserta bon, atau Super Admin yang boleh mengakses detail bon
+    const currentUser = userMap[userId];
+    const isSuperAdmin = currentUser && currentUser.role === CONFIG.ROLES.SUPER_ADMIN;
+    const isInvolved = (expense.created_by_user_id === userId) ||
+      (expense.payer_user_id === userId) ||
+      rawShares.some(s => s.user_id === userId);
+    if (!isInvolved && !isSuperAdmin) {
+      throw new Error('Akses ditolak: Anda tidak memiliki izin untuk melihat detail bon ini');
+    }
+
+    const allReimbs = Database.getTableRows(CONFIG.TABLES.REIMBURSEMENTS.name);
+    const guestNames = this._getParticipantNameMap(expense);
+    const payer = userMap[expense.payer_user_id];
+    const payerBanks = AuthService.getBankAccounts(expense.payer_user_id, userId);
+
+    const shares = rawShares.map(s => {
+      const user = userMap[s.user_id];
       const isPayer = (s.user_id === expense.payer_user_id);
       const isGuest = String(s.user_id).startsWith('guest_');
 
-      // Cari status tagihan reimbursement untuk peserta ini
-      const matchingReimb = allReimbs.find(r => 
-        r.from_user_id === s.user_id && 
+      // Cari status tagihan reimbursement untuk peserta ini (prioritas mutlak kolom expense_id, fallback [expenseId])
+      const matchingReimb = allReimbs.find(r =>
+        r.from_user_id === s.user_id &&
         r.to_user_id === expense.payer_user_id &&
-        (r.note && (r.note.includes(expenseId) || r.note.includes(expense.title)))
+        ((r.expense_id && r.expense_id === expenseId) || (r.note && r.note.includes('[' + expenseId + ']')))
       );
 
       let paymentStatus = 'RECORDED';
@@ -425,8 +510,7 @@ const ExpenseService = {
         paymentStatus = matchingReimb.status;
         reimbursementId = matchingReimb.reimbursement_id;
         paidAt = matchingReimb.paid_at || '';
-        
-        // Ambil berkas bukti bayar yang diupload jika ada pada record reimburse
+
         if (matchingReimb.proof_drive_file_id) {
           proofAttachment = {
             attachment_id: reimbursementId,
@@ -439,7 +523,7 @@ const ExpenseService = {
       return {
         expense_share_id: s.expense_share_id,
         user_id: s.user_id,
-        display_name: user ? user.display_name : (guestNames[s.user_id] || (isGuest ? 'Tamu' : 'Pengguna')),
+        display_name: user ? user.display_name : (s.display_name || guestNames[s.user_id] || (isGuest ? 'Tamu' : 'Pengguna')),
         input_value: s.input_value,
         share_amount: s.share_amount,
         payment_status: paymentStatus,
@@ -469,6 +553,7 @@ const ExpenseService = {
    * @returns {Object}
    */
   toggleParticipantPayment(userId, expenseId, participantUserId, isPaid) {
+    const execToggle = () => {
     const expenses = Database.queryRows(CONFIG.TABLES.EXPENSES.name, e => e.expense_id === expenseId);
     if (expenses.length === 0) throw new Error('Bon tidak ditemukan');
     const expense = expenses[0];
@@ -489,10 +574,10 @@ const ExpenseService = {
 
     const now = Database.getCurrentTimestamp();
     const allReimbs = Database.getTableRows(CONFIG.TABLES.REIMBURSEMENTS.name);
-    const matchingReimb = allReimbs.find(r => 
-      r.from_user_id === participantUserId && 
+    const matchingReimb = allReimbs.find(r =>
+      r.from_user_id === participantUserId &&
       r.to_user_id === expense.payer_user_id &&
-      (r.note && (r.note.includes(expenseId) || r.note.includes(expense.title)))
+      ((r.expense_id && r.expense_id === expenseId) || (r.note && r.note.includes('[' + expenseId + ']')))
     );
 
     const newStatus = isPaid ? CONFIG.REIMBURSEMENT_STATUS.PAID : CONFIG.REIMBURSEMENT_STATUS.RECORDED;
@@ -527,6 +612,7 @@ const ExpenseService = {
       Database.insertRow(CONFIG.TABLES.REIMBURSEMENTS.name, {
         reimbursement_id: Database.generateUUID(),
         group_id: expense.group_id || 'direct_p2p',
+        expense_id: expenseId,
         from_user_id: participantUserId,
         to_user_id: expense.payer_user_id,
         amount: amount,
@@ -545,21 +631,28 @@ const ExpenseService = {
       participantUserId: participantUserId,
       isPaid: isPaid
     };
+    };
+    return (typeof Database.withWriteLock === 'function') ? Database.withWriteLock(execToggle) : execToggle();
   },
 
   /**
-   * Mengedit / Memperbarui Bon yang Sudah Ada
+   * Mengedit / Memperbarui Bon yang Sudah Ada (dilindungi Write Lock & fresh read)
    * @param {string} userId - Pengguna yang melakukan update
    * @param {string} expenseId - ID bon yang diedit
    * @param {Object} data - Payload data bon yang diperbarui
    * @returns {Object} Data bon hasil pembaruan
    */
   updateExpense(userId, expenseId, data) {
+    const execUpdate = () => {
     const targetId = String(expenseId || (data && (data.expenseId || data.expense_id)) || '').trim();
     if (!targetId) throw new Error('ID bon wajib disertakan untuk melakukan pembaruan');
-    const expenses = Database.queryRows(CONFIG.TABLES.EXPENSES.name, e => e.expense_id === targetId);
+    const expenses = Database.getTableRows(CONFIG.TABLES.EXPENSES.name, { bypassCache: true })
+      .filter(e => e.expense_id === targetId);
     if (expenses.length === 0) throw new Error('Bon tidak ditemukan');
     const existingExpense = expenses[0];
+    if (existingExpense.status === CONFIG.EXPENSE_STATUS.CANCELLED) {
+      throw new Error('Bon yang sudah dibatalkan tidak dapat diedit');
+    }
 
     const currentUser = Database.queryRows(CONFIG.TABLES.USERS.name, u => u.user_id === userId)[0];
     const isCreator = (existingExpense.created_by_user_id === userId);
@@ -579,6 +672,16 @@ const ExpenseService = {
     if (!title) throw new Error('Nama bon / transaksi wajib diisi');
     if (isNaN(totalAmount) || totalAmount <= 0) throw new Error('Nominal pengeluaran harus lebih besar dari 0');
     if (participants.length === 0) throw new Error('Minimal harus ada 1 peserta pembagian');
+
+    let sumUpdatedShares = 0;
+    participants.forEach(p => {
+      const shareAmt = Math.round(Number(p.share_amount) || 0);
+      if (shareAmt < 0) throw new Error('Nominal pembagian peserta tidak boleh negatif');
+      sumUpdatedShares += shareAmt;
+    });
+    if (sumUpdatedShares !== totalAmount) {
+      throw new Error(`Total pembagian (${sumUpdatedShares}) tidak cocok dengan total bon (${totalAmount})`);
+    }
 
     const splitType = String(data.split_type || data.split_method || existingExpense.split_method || 'ITEMIZED').toUpperCase();
     const splitMethod = String(data.split_method || splitType).toUpperCase();
@@ -611,10 +714,13 @@ const ExpenseService = {
       updated_at: now
     });
 
-    // 2. Gantikan EXPENSE_SHARES lama
-    const allShares = Database.getTableRows(CONFIG.TABLES.EXPENSE_SHARES.name);
-    const filteredShares = allShares.filter(s => s.expense_id !== targetId);
-    Database.setTableRows(CONFIG.TABLES.EXPENSE_SHARES.name, filteredShares);
+    // 2. Gantikan EXPENSE_SHARES lama secara NON-DESTRUKTIF (hapus hanya baris milik targetId)
+    if (typeof Database.deleteRowsWhere === 'function') {
+      Database.deleteRowsWhere(CONFIG.TABLES.EXPENSE_SHARES.name, s => s.expense_id === targetId);
+    } else {
+      const allShares = Database.getTableRows(CONFIG.TABLES.EXPENSE_SHARES.name, { bypassCache: true });
+      Database.setTableRows(CONFIG.TABLES.EXPENSE_SHARES.name, allShares.filter(s => s.expense_id !== targetId));
+    }
 
     const shareRows = participants.map(p => ({
       expense_share_id: Database.generateUUID(),
@@ -628,17 +734,30 @@ const ExpenseService = {
     }));
     Database.insertRows(CONFIG.TABLES.EXPENSE_SHARES.name, shareRows);
 
-    // 3. Re-sinkronisasi REIMBURSEMENTS yang berstatus RECORDED (belum dibayar) tanpa menggandakan yang sudah PAID
-    const allReimbs = Database.getTableRows(CONFIG.TABLES.REIMBURSEMENTS.name);
+    // 3. Re-sinkronisasi REIMBURSEMENTS berstatus RECORDED secara NON-DESTRUKTIF
     const expIdLower = targetId.toLowerCase();
-    const keptReimbs = allReimbs.filter(r => !(r.note && r.note.toLowerCase().includes(expIdLower) && r.status === CONFIG.REIMBURSEMENT_STATUS.RECORDED));
-    Database.setTableRows(CONFIG.TABLES.REIMBURSEMENTS.name, keptReimbs);
+    const isReimbForExp = (r) => (
+      (r.expense_id && String(r.expense_id).toLowerCase() === expIdLower) ||
+      (r.note && String(r.note).toLowerCase().includes(expIdLower))
+    );
+    if (typeof Database.deleteRowsWhere === 'function') {
+      Database.deleteRowsWhere(
+        CONFIG.TABLES.REIMBURSEMENTS.name,
+        r => isReimbForExp(r) && r.status === CONFIG.REIMBURSEMENT_STATUS.RECORDED
+      );
+    } else {
+      const allReimbs = Database.getTableRows(CONFIG.TABLES.REIMBURSEMENTS.name, { bypassCache: true });
+      Database.setTableRows(
+        CONFIG.TABLES.REIMBURSEMENTS.name,
+        allReimbs.filter(r => !(isReimbForExp(r) && r.status === CONFIG.REIMBURSEMENT_STATUS.RECORDED))
+      );
+    }
 
+    const keptReimbs = Database.getTableRows(CONFIG.TABLES.REIMBURSEMENTS.name, { bypassCache: true });
     const paidParticipantIds = new Set(
       keptReimbs
         .filter(r =>
-          r.note &&
-          r.note.toLowerCase().includes(expIdLower) &&
+          isReimbForExp(r) &&
           r.status === CONFIG.REIMBURSEMENT_STATUS.PAID &&
           r.to_user_id === payerUserId
         )
@@ -653,6 +772,7 @@ const ExpenseService = {
         newReimbursements.push({
           reimbursement_id: Database.generateUUID(),
           group_id: existingExpense.group_id || 'direct_p2p',
+          expense_id: targetId,
           from_user_id: p.user_id,
           to_user_id: payerUserId,
           amount: shareAmt,
@@ -682,15 +802,18 @@ const ExpenseService = {
     });
 
     return { success: true, expense_id: targetId };
+    };
+    return (typeof Database.withWriteLock === 'function') ? Database.withWriteLock(execUpdate) : execUpdate();
   },
 
   /**
-   * Membatalkan Bon
+   * Membatalkan Bon (dilindungi Write Lock & fresh read)
    * @param {string} userId
    * @param {string} expenseId
    * @returns {boolean}
    */
   cancelExpense(userId, expenseId) {
+    const execCancel = () => {
     const expenses = Database.queryRows(CONFIG.TABLES.EXPENSES.name, e => e.expense_id === expenseId);
     if (expenses.length === 0) throw new Error('Bon tidak ditemukan');
     const expense = expenses[0];
@@ -715,25 +838,34 @@ const ExpenseService = {
       updated_at: now
     });
 
-    // Batalkan juga seluruh catatan REIMBURSEMENTS yang masih RECORDED untuk bon ini (Mencegah Ghost Debts)
-    const allReimbs = Database.getTableRows(CONFIG.TABLES.REIMBURSEMENTS.name);
+    // Batalkan juga seluruh catatan REIMBURSEMENTS yang masih RECORDED untuk bon ini secara NON-DESTRUKTIF
     const expIdLower = expenseId.toLowerCase();
-    let reimbUpdated = false;
-    const updatedReimbs = allReimbs.map(r => {
-      if (r.note && r.note.toLowerCase().includes(expIdLower) && r.status === CONFIG.REIMBURSEMENT_STATUS.RECORDED) {
-        reimbUpdated = true;
-        return Object.assign({}, r, {
-          status: CONFIG.REIMBURSEMENT_STATUS.CANCELLED,
-          updated_at: now
-        });
-      }
-      return r;
-    });
-    if (reimbUpdated) {
-      Database.setTableRows(CONFIG.TABLES.REIMBURSEMENTS.name, updatedReimbs);
+    const isReimbForExp = (r) => (
+      (r.expense_id && String(r.expense_id).toLowerCase() === expIdLower) ||
+      (r.note && String(r.note).toLowerCase().includes(expIdLower))
+    );
+    if (typeof Database.updateRowsWhere === 'function') {
+      Database.updateRowsWhere(
+        CONFIG.TABLES.REIMBURSEMENTS.name,
+        r => isReimbForExp(r) && r.status === CONFIG.REIMBURSEMENT_STATUS.RECORDED,
+        () => ({ status: CONFIG.REIMBURSEMENT_STATUS.CANCELLED, updated_at: now })
+      );
+    } else {
+      const allReimbs = Database.getTableRows(CONFIG.TABLES.REIMBURSEMENTS.name, { bypassCache: true });
+      let reimbUpdated = false;
+      const updatedReimbs = allReimbs.map(r => {
+        if (isReimbForExp(r) && r.status === CONFIG.REIMBURSEMENT_STATUS.RECORDED) {
+          reimbUpdated = true;
+          return Object.assign({}, r, { status: CONFIG.REIMBURSEMENT_STATUS.CANCELLED, updated_at: now });
+        }
+        return r;
+      });
+      if (reimbUpdated) Database.setTableRows(CONFIG.TABLES.REIMBURSEMENTS.name, updatedReimbs);
     }
 
     return true;
+    };
+    return (typeof Database.withWriteLock === 'function') ? Database.withWriteLock(execCancel) : execCancel();
   },
 
   /**
@@ -798,8 +930,12 @@ const ExpenseService = {
     } catch (e) {}
 
     try {
-      const url = 'https://generativelanguage.googleapis.com/v1beta/models?key=' + encodeURIComponent(apiKey);
-      const res = UrlFetchApp.fetch(url, { method: 'get', muteHttpExceptions: true });
+      const url = 'https://generativelanguage.googleapis.com/v1beta/models';
+      const res = UrlFetchApp.fetch(url, {
+        method: 'get',
+        headers: { 'x-goog-api-key': apiKey },
+        muteHttpExceptions: true
+      });
       if (res.getResponseCode() !== 200) return [];
       const data = JSON.parse(res.getContentText() || '{}');
       const models = Array.isArray(data.models) ? data.models : [];
@@ -840,6 +976,7 @@ const ExpenseService = {
     const makeOptions = (bodyObj) => ({
       method: 'post',
       contentType: 'application/json',
+      headers: { 'x-goog-api-key': apiKey },
       payload: JSON.stringify(bodyObj),
       muteHttpExceptions: true
     });
@@ -861,7 +998,7 @@ const ExpenseService = {
         const model = modelList[i];
         if (!model || tried[model]) continue;
         tried[model] = true;
-        const apiUrl = 'https://generativelanguage.googleapis.com/v1beta/models/' + encodeURIComponent(model) + ':generateContent?key=' + encodeURIComponent(apiKey);
+        const apiUrl = 'https://generativelanguage.googleapis.com/v1beta/models/' + encodeURIComponent(model) + ':generateContent';
         let res = UrlFetchApp.fetch(apiUrl, makeOptions(requestBody));
         responseCode = res.getResponseCode();
         responseText = res.getContentText();
@@ -948,20 +1085,43 @@ const ExpenseService = {
       throw new Error('Data gambar struk tidak ditemukan');
     }
 
+    // Rate-limit per user untuk mencegah penyalahgunaan kuota Gemini API pada rilis publik (maks 15 scan/jam)
+    try {
+      if (typeof CacheService !== 'undefined' && userId) {
+        const ocrCache = CacheService.getScriptCache();
+        const ocrRateKey = 'ocr_rate_' + String(userId);
+        const ocrCount = Number(ocrCache.get(ocrRateKey) || 0);
+        if (ocrCount >= 15) {
+          throw new Error('Batas pemindaian struk tercapai (maksimal 15 kali per jam). Coba lagi beberapa saat lagi.');
+        }
+        ocrCache.put(ocrRateKey, String(ocrCount + 1), 3600);
+      }
+    } catch (rateErr) {
+      if (rateErr && rateErr.message && rateErr.message.includes('Batas pemindaian')) throw rateErr;
+    }
+
     const apiKey = PropertiesService.getScriptProperties().getProperty(CONFIG.PROPERTIES.GEMINI_API_KEY);
     if (!apiKey) {
       throw new Error('GEMINI_API_KEY belum dikonfigurasi di Admin Console atau Script Properties Google Apps Script.');
     }
 
     // Ekstrak base64 murni jika menyertakan header Data URL (data:image/jpeg;base64,...)
-    let base64Data = payload.base64Image;
-    let mimeType = payload.mimeType || 'image/jpeg';
+    let base64Data = String(payload.base64Image);
+    let mimeType = String(payload.mimeType || 'image/jpeg').trim().toLowerCase();
     if (base64Data.includes(',')) {
       const parts = base64Data.split(',');
       const meta = parts[0];
       base64Data = parts[1];
-      const mimeMatch = meta.match(/data:([^;]+);/);
-      if (mimeMatch) mimeType = mimeMatch[1];
+      const mimeMatch = meta.match(/data:([^;]+);/i);
+      if (mimeMatch) mimeType = mimeMatch[1].trim().toLowerCase();
+    }
+
+    const allowedOcrMimes = ['image/jpeg', 'image/jpg', 'image/png', 'image/webp'];
+    if (allowedOcrMimes.indexOf(mimeType) === -1) {
+      throw new Error('Format gambar struk tidak didukung. Gunakan JPG, PNG, atau WEBP.');
+    }
+    if (base64Data.length > 7 * 1024 * 1024) {
+      throw new Error('Ukuran gambar struk terlalu besar (maksimal 5 MB).');
     }
 
     const prompt = 'Ekstrak foto struk belanja/restoran ini menjadi JSON murni:\n' +

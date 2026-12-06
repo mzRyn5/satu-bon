@@ -411,7 +411,10 @@
     margin-bottom: 0.875rem;
   }
 
-  /* Safe-Area Mobile Bottom Navigation */
+  /* Safe-Area Mobile Navigation (iOS Notch & Home Indicator) */
+  .nav-safe-top {
+    padding-top: env(safe-area-inset-top);
+  }
   .nav-safe-bottom {
     padding-bottom: max(0.5rem, env(safe-area-inset-bottom));
   }

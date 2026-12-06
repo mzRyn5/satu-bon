@@ -405,17 +405,26 @@ const ExportService = {
     };
   },
 
+  _sanitizeExcelText(val) {
+    let str = String(val === null || val === undefined ? '' : val);
+    if (/^[=+\-@\t\r]/.test(str)) {
+      str = "'" + str;
+    }
+    return this._escapeHtml(str);
+  },
+
   /**
    * Menghasilkan file Excel (.xls berformat tabel matriks + kolom Pembayar + angka numerik asli) khusus Super Admin
    */
   generateExcelReport(userId, payload) {
+    if (typeof AdminService !== 'undefined') AdminService.validateSuperAdmin(userId);
     const matrix = this._buildMatrixData(userId);
     const { participants, rows, summary } = matrix;
     const totalCols = participants.length + 3;
     const nowFormatted = new Date().toLocaleDateString('id-ID', { day: '2-digit', month: 'short', year: 'numeric' });
 
     const headerCells = participants.map(p =>
-      `<th style="background:#0F141E;color:#FFFFFF;font-weight:bold;border:1px solid #CBD5E1;padding:6px 10px;text-align:right;">${this._escapeHtml(p.display_name)}</th>`
+      `<th style="background:#0F141E;color:#FFFFFF;font-weight:bold;border:1px solid #CBD5E1;padding:6px 10px;text-align:right;">${this._sanitizeExcelText(p.display_name)}</th>`
     ).join('');
 
     const numCell = (val, bg, color, bold) => {
@@ -427,8 +436,8 @@ const ExportService = {
       if (r.type === 'BON') {
         const tds = participants.map(p => numCell(r.cells[p.user_id], '#FFF7ED', '#0F141E', true)).join('');
         return `<tr>
-          <td style="background:#FFF7ED;color:#0F141E;font-weight:bold;border:1px solid #CBD5E1;padding:6px 10px;">${this._escapeHtml(r.label)} (${this._escapeHtml(r.dateStr)})</td>
-          <td style="background:#FFF7ED;color:#9A3412;font-weight:bold;border:1px solid #CBD5E1;padding:6px 10px;">${this._escapeHtml(r.payerName || '-')}</td>
+          <td style="background:#FFF7ED;color:#0F141E;font-weight:bold;border:1px solid #CBD5E1;padding:6px 10px;">${this._sanitizeExcelText(r.label)} (${this._sanitizeExcelText(r.dateStr)})</td>
+          <td style="background:#FFF7ED;color:#9A3412;font-weight:bold;border:1px solid #CBD5E1;padding:6px 10px;">${this._sanitizeExcelText(r.payerName || '-')}</td>
           ${tds}
           ${numCell(r.total, '#FFF7ED', '#C2410C', true)}
         </tr>`;
@@ -436,7 +445,7 @@ const ExportService = {
       if (r.type === 'ITEM') {
         const tds = participants.map(p => numCell(r.cells[p.user_id], '#FFFFFF', '#334155', false)).join('');
         return `<tr>
-          <td style="background:#FFFFFF;color:#334155;border:1px solid #CBD5E1;padding:5px 10px 5px 22px;">- ${this._escapeHtml(r.label)}</td>
+          <td style="background:#FFFFFF;color:#334155;border:1px solid #CBD5E1;padding:5px 10px 5px 22px;">- ${this._sanitizeExcelText(r.label)}</td>
           <td style="background:#FFFFFF;border:1px solid #CBD5E1;padding:5px 10px;"></td>
           ${tds}
           ${numCell(r.total, '#FFFFFF', '#334155', false)}
@@ -444,7 +453,7 @@ const ExportService = {
       }
       const tds = participants.map(p => numCell(r.cells[p.user_id], '#0F141E', '#FFFFFF', true)).join('');
       return `<tr>
-        <td colspan="2" style="background:#0F141E;color:#FFFFFF;font-weight:bold;border:1px solid #0F141E;padding:6px 10px;">${this._escapeHtml(r.label)}</td>
+        <td colspan="2" style="background:#0F141E;color:#FFFFFF;font-weight:bold;border:1px solid #0F141E;padding:6px 10px;">${this._sanitizeExcelText(r.label)}</td>
         ${tds}
         ${numCell(r.total, '#0F141E', '#FF7A18', true)}
       </tr>`;
@@ -484,18 +493,29 @@ const ExportService = {
     };
   },
 
+  _sanitizeCsvCell(val) {
+    if (typeof val === 'number') return String(val);
+    let str = String(val === null || val === undefined ? '' : val);
+    // Netralisir CSV/Excel Formula Injection (DDE)
+    if (/^[=+\-@\t\r]/.test(str)) {
+      str = "'" + str;
+    }
+    return `"${str.replace(/"/g, '""')}"`;
+  },
+
   /**
-   * Backward compatibility CSV generator (dengan kolom Pembayar & nama guest bersih)
+   * Backward compatibility CSV generator (dengan kolom Pembayar, nama guest bersih & proteksi formula injection)
    */
   generateCsvReport(groupId, userId) {
+    if (typeof AdminService !== 'undefined') AdminService.validateSuperAdmin(userId);
     const matrix = this._buildMatrixData(userId);
     const header = ['Judul Bon / Item', 'Pembayar', ...matrix.participants.map(p => p.display_name), 'Total'];
-    const lines = [header.map(v => `"${String(v).replace(/"/g, '""')}"`).join(',')];
+    const lines = [header.map(v => this._sanitizeCsvCell(v)).join(',')];
     matrix.rows.forEach(r => {
       const label = r.type === 'BON' ? `${r.label} (${r.dateStr})` : (r.type === 'ITEM' ? `  - ${r.label}` : r.label);
       const payer = r.type === 'BON' ? (r.payerName || '-') : '';
       const vals = [label, payer, ...matrix.participants.map(p => Math.round(Number(r.cells[p.user_id]) || 0)), Math.round(Number(r.total) || 0)];
-      lines.push(vals.map(v => typeof v === 'number' ? v : `"${String(v).replace(/"/g, '""')}"`).join(','));
+      lines.push(vals.map(v => this._sanitizeCsvCell(v)).join(','));
     });
     return lines.join('\n');
   }

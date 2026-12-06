@@ -909,7 +909,7 @@
                       const checked = selectedSet.has(p.user_id);
                       return `
                         <button type="button" onclick="UI.toggleFeeTargetParticipant('${f.key}', '${p.user_id}')" class="px-2.5 py-1 rounded-full text-[11px] font-bold border transition-all-fast cursor-pointer ${checked ? 'border-papaya bg-papaya-light text-papaya' : 'border-divider bg-canvas text-muted hover:text-ink'}">
-                          ${checked ? '✓ ' : ''}${p.display_name}
+                          ${checked ? '✓ ' : ''}${State.escapeHtml(p.display_name)}
                         </button>
                       `;
                     }).join('')}
@@ -1156,15 +1156,15 @@
           >
             <div class="flex items-center gap-2.5 min-w-0 pr-2">
               <div class="w-8 h-8 rounded-full ${isSelected ? 'btn-primary-ember text-white' : 'bg-canvas text-ink border border-divider'} flex items-center justify-center font-bold text-xs shrink-0">
-                ${(u.display_name || 'T')[0].toUpperCase()}
+                ${State.escapeHtml((u.display_name || 'T')[0].toUpperCase())}
               </div>
               <div class="min-w-0">
                 <div class="text-xs font-bold text-ink truncate flex items-center gap-1.5">
-                  <span class="truncate">${u.display_name}</span>
+                  <span class="truncate">${State.escapeHtml(u.display_name)}</span>
                   ${isMe ? '<span class="text-[9px] px-1.5 py-0.5 rounded bg-canvas border border-papaya text-papaya font-bold shrink-0">(Saya)</span>' : ''}
                   ${!u.isRegistered ? '<span class="text-[9px] px-1.5 py-0.5 rounded bg-surface border border-divider text-muted font-bold shrink-0">Tamu</span>' : ''}
                 </div>
-                <div class="text-[10px] text-muted truncate">${u.email || 'Teman'}</div>
+                <div class="text-[10px] text-muted truncate">${State.escapeHtml(u.username ? '@' + u.username : (u.email || 'Teman'))}</div>
               </div>
             </div>
 
@@ -1355,7 +1355,7 @@
           return `
             <div class="flex items-center justify-between py-1 border-b border-divider/50">
               <span class="font-medium text-ink flex items-center gap-1.5 min-w-0">
-                <span class="truncate">${p.display_name}</span>
+                <span class="truncate">${State.escapeHtml(p.display_name)}</span>
                 ${badgeHtml}
               </span>
               <span class="font-bold text-ink font-mono-num shrink-0">${State.formatCurrency(p.share_amount)}</span>
@@ -2192,9 +2192,9 @@
               <span class="text-[10px] font-bold text-coffee bg-papaya-light px-1.5 py-0.5 rounded w-auto sm:w-5 text-center shrink-0">#${idx + 1}</span>
               <input 
                 type="text" 
-                placeholder="${defaultPlaceholder}" 
-                value="${exp.name || ''}" 
-                oninput="UI.updateCategoryExpense('${exp.id}', 'name', this.value)" 
+                placeholder="${State.escapeHtml(defaultPlaceholder)}" 
+                value="${State.escapeHtml(exp.name || '')}" 
+                oninput="UI.updateCategoryExpense('${State.escapeJsAttr(exp.id)}', 'name', this.value)" 
                 class="flex-1 min-w-0 px-2.5 py-1.5 text-xs font-semibold rounded-lg border border-divider bg-canvas focus:bg-white focus:border-papaya focus:outline-none"
               />
               <div class="relative w-24 sm:w-36 shrink-0">
@@ -2361,10 +2361,10 @@
           <div class="p-3 rounded-xl border border-divider bg-canvas flex items-center justify-between hover:bg-surface transition-all">
             <div class="pr-2">
               <div class="text-xs font-bold text-coffee flex items-center gap-1.5">
-                <span>${u.display_name}</span>
+                <span>${State.escapeHtml(u.display_name)}</span>
                 ${u.user_id === State.get().currentUser.user_id ? '<span class="text-[9px] px-1.5 py-0.2 rounded bg-papaya-light text-coffee font-extrabold">(Saya)</span>' : ''}
               </div>
-              <div class="text-[11px] text-muted font-mono mt-0.5">${u.email}</div>
+              <div class="text-[11px] text-muted font-mono mt-0.5">${State.escapeHtml(u.username ? '@' + u.username : (u.email || ''))}</div>
             </div>
             <div>
               ${isAdded ? `
@@ -2437,8 +2437,8 @@
       }
       container.innerHTML = guests.map(g => `
         <div class="flex items-center justify-between gap-2 px-3 py-2 rounded-xl bg-surface border border-divider text-xs">
-          <span class="font-semibold text-ink truncate">${g.display_name}</span>
-          <button type="button" onclick="UI.deleteCustomGuest('${g.user_id}')" class="text-rose-600 hover:underline font-semibold inline-flex items-center gap-1 shrink-0 cursor-pointer">
+          <span class="font-semibold text-ink truncate">${State.escapeHtml(g.display_name)}</span>
+          <button type="button" onclick="UI.deleteCustomGuest('${State.escapeJsAttr(g.user_id)}')" class="text-rose-600 hover:underline font-semibold inline-flex items-center gap-1 shrink-0 cursor-pointer">
             <i data-lucide="trash-2" class="w-3.5 h-3.5"></i>
             <span>Hapus</span>
           </button>
@@ -2608,7 +2608,7 @@
 
         popoverEl.innerHTML = `
           <div class="flex items-center justify-between border-b border-divider pb-2 mb-2">
-            <span class="font-bold text-coffee text-xs">Rincian Tagihan: ${breakdown.userName}</span>
+            <span class="font-bold text-coffee text-xs">Rincian Tagihan: ${State.escapeHtml(breakdown.userName)}</span>
             <button type="button" onclick="document.getElementById('popover-detail-${userId}').classList.add('hidden')" class="text-muted hover:text-coffee p-0.5 rounded">
               <i data-lucide="x" class="w-3.5 h-3.5"></i>
             </button>
@@ -2671,7 +2671,7 @@
               <input 
                 type="text" 
                 placeholder="Nama menu #${idx + 1}..." 
-                value="${it.name || ''}" 
+                value="${State.escapeHtml(it.name || '')}" 
                 oninput="UI.updateBillItem('${it.id}', 'name', this.value)" 
                 class="flex-1 min-w-0 px-2.5 py-1.5 text-xs font-semibold rounded-lg border border-divider bg-canvas focus:border-papaya focus:outline-none text-ink"
               />
@@ -2700,7 +2700,7 @@
                 <input 
                   type="text" 
                   placeholder="Harga" 
-                  value="${unitPriceVal}" 
+                  value="${State.escapeHtml(unitPriceVal)}" 
                   oninput="UI.updateBillItem('${it.id}', 'priceFormula', this.value)" 
                   class="w-full pl-6 pr-2 py-1.5 text-xs font-bold font-mono-num rounded-lg border border-divider bg-canvas focus:border-papaya focus:outline-none text-ink text-right"
                 />
@@ -2719,7 +2719,7 @@
 
             ${isFormula ? `
               <div class="text-[10px] text-papaya bg-papaya-light px-2 py-0.5 rounded font-mono-num flex items-center justify-between">
-                <span>Rumus: ${it.priceInput}</span>
+                <span>Rumus: ${State.escapeHtml(it.priceInput)}</span>
                 <span class="font-bold">= ${State.formatCurrency(lineSubtotal)}</span>
               </div>
             ` : ''}
@@ -3157,14 +3157,14 @@
                 return `
                   <div class="inline-flex items-center rounded-lg border overflow-hidden transition-all-fast ${isSelected ? 'border-papaya bg-papaya-light' : 'border-divider bg-canvas'}">
                     <button type="button" onclick="UI.stepMenuParticipantUnit('${it.id}', '${p.user_id}', -1)" class="px-2 py-1.5 text-xs font-bold text-muted hover:text-ink hover:bg-surface cursor-pointer" aria-label="Kurangi unit">−</button>
-                    <span class="pl-2 pr-1 py-1 text-xs font-bold text-ink truncate max-w-[90px]">${p.display_name}</span>
+                    <span class="pl-2 pr-1 py-1 text-xs font-bold text-ink truncate max-w-[90px]">${State.escapeHtml(p.display_name)}</span>
                     <input
                       type="number"
                       min="0"
                       max="${unitTotal}"
                       value="${myUnits}"
                       onchange="UI.setMenuParticipantUnit('${it.id}', '${p.user_id}', this.value)"
-                      aria-label="Jumlah unit ${p.display_name}"
+                      aria-label="Jumlah unit ${State.escapeHtml(p.display_name)}"
                       class="w-10 px-1 py-1 text-center text-xs font-bold font-mono-num bg-transparent text-ink focus:outline-none focus:bg-canvas rounded"
                     />
                     <button type="button" onclick="UI.stepMenuParticipantUnit('${it.id}', '${p.user_id}', 1)" class="px-2 py-1.5 text-xs font-bold text-papaya hover:bg-surface cursor-pointer" aria-label="Tambah unit">+</button>
@@ -3196,8 +3196,8 @@
                 onclick="UI.toggleMenuParticipantPill('${it.id}', '${p.user_id}')"
                 class="px-2.5 py-1.5 rounded-lg text-xs font-bold inline-flex items-center gap-1.5 cursor-pointer transition-all-fast ${isSelected ? 'btn-primary-ember text-white' : 'bg-canvas hover:bg-papaya-light border border-divider hover:border-papaya text-ink'}"
               >
-                <span class="w-4 h-4 rounded-full text-[9px] font-bold flex items-center justify-center shrink-0 ${isSelected ? 'bg-white/20 text-white' : 'bg-surface text-muted'}">${(p.display_name || 'P').charAt(0).toUpperCase()}</span>
-                <span class="truncate max-w-[110px]">${p.display_name}${p.is_me ? ' (Saya)' : ''}</span>
+                <span class="w-4 h-4 rounded-full text-[9px] font-bold flex items-center justify-center shrink-0 ${isSelected ? 'bg-white/20 text-white' : 'bg-surface text-muted'}">${State.escapeHtml((p.display_name || 'P').charAt(0).toUpperCase())}</span>
+                <span class="truncate max-w-[110px]">${State.escapeHtml(p.display_name)}${p.is_me ? ' (Saya)' : ''}</span>
               </button>
             `;
           }).join('');
@@ -3244,7 +3244,7 @@
               <div class="min-w-0">
                 <div class="text-xs sm:text-sm font-bold text-ink flex items-center gap-1.5">
                   <span class="text-[10px] font-bold text-papaya bg-papaya-light border border-papaya px-1.5 py-0.2 rounded shrink-0">${exp.category}</span>
-                  <span class="truncate">${exp.name || exp.category}</span>
+                  <span class="truncate">${State.escapeHtml(exp.name || exp.category)}</span>
                 </div>
                 <div class="text-[11px] font-mono-num text-muted mt-0.5 flex items-center gap-2 flex-wrap">
                   <span>Total ${State.formatCurrency(exp.amount || 0)}</span>
@@ -3270,8 +3270,8 @@
                     onclick="UI.toggleCustomExpenseParticipantPill('${exp.id}', '${p.user_id}')"
                     class="px-2.5 py-1.5 rounded-lg text-xs font-bold inline-flex items-center gap-1.5 cursor-pointer transition-all-fast ${isSelected ? 'btn-primary-ember text-white' : 'bg-canvas hover:bg-papaya-light text-ink border border-divider'}"
                   >
-                    <span class="w-4 h-4 rounded-full text-[9px] font-bold flex items-center justify-center shrink-0 ${isSelected ? 'bg-white/20 text-white' : 'bg-surface text-muted'}">${(p.display_name || 'P').charAt(0).toUpperCase()}</span>
-                    <span class="truncate max-w-[110px]">${p.display_name}${p.is_me ? ' (Saya)' : ''}</span>
+                    <span class="w-4 h-4 rounded-full text-[9px] font-bold flex items-center justify-center shrink-0 ${isSelected ? 'bg-white/20 text-white' : 'bg-surface text-muted'}">${State.escapeHtml((p.display_name || 'P').charAt(0).toUpperCase())}</span>
+                    <span class="truncate max-w-[110px]">${State.escapeHtml(p.display_name)}${p.is_me ? ' (Saya)' : ''}</span>
                   </button>
                 `;
               }).join('')}
@@ -3301,11 +3301,11 @@
           <div class="p-3 rounded-xl border border-divider bg-canvas flex items-center justify-between gap-2.5 text-xs">
             <div class="flex items-center gap-2.5 min-w-0">
               <div class="w-7 h-7 rounded-lg bg-papaya-light border border-papaya text-papaya font-bold flex items-center justify-center text-xs shrink-0">
-                ${(p.display_name || 'P').charAt(0).toUpperCase()}
+                ${State.escapeHtml((p.display_name || 'P').charAt(0).toUpperCase())}
               </div>
               <div class="min-w-0">
                 <div class="font-bold text-ink flex items-center gap-1.5 truncate">
-                  <span class="truncate">${p.display_name}</span>
+                  <span class="truncate">${State.escapeHtml(p.display_name)}</span>
                   ${isPayer ? '<span class="text-[9px] px-1.5 py-0.2 rounded bg-papaya-light text-papaya border border-papaya font-bold shrink-0">Pembayar</span>' : ''}
                   ${p.is_guest ? '<span class="text-[9px] px-1.5 py-0.2 rounded bg-surface border border-divider text-muted font-bold shrink-0">Tamu</span>' : ''}
                 </div>
@@ -3320,8 +3320,8 @@
                   type="button"
                   onclick="UI.toggleItemizedSummaryPopover('${p.user_id}', event)"
                   class="p-1.5 rounded-lg border border-divider hover:border-papaya bg-surface hover:bg-papaya-light text-muted hover:text-papaya transition-all-fast cursor-pointer"
-                  title="Lihat rincian tagihan ${p.display_name}"
-                  aria-label="Rincian tagihan ${p.display_name}"
+                  title="Lihat rincian tagihan ${State.escapeHtml(p.display_name)}"
+                  aria-label="Rincian tagihan ${State.escapeHtml(p.display_name)}"
                 >
                   <i data-lucide="info" class="w-3.5 h-3.5"></i>
                 </button>
@@ -3380,7 +3380,7 @@
 
       popoverEl.innerHTML = `
         <div class="flex items-center justify-between border-b border-divider pb-2">
-          <span class="font-bold text-ink text-xs truncate">Rincian: ${bd.userName}</span>
+          <span class="font-bold text-ink text-xs truncate">Rincian: ${State.escapeHtml(bd.userName)}</span>
           <button type="button" onclick="document.getElementById('summary-popover-${userId}').classList.add('hidden')" class="text-muted hover:text-ink p-0.5 rounded cursor-pointer">
             <i data-lucide="x" class="w-3.5 h-3.5"></i>
           </button>
@@ -3545,7 +3545,7 @@
           return `
             <div class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-xl bg-amber-50/80 border border-amber-200 text-amber-900 shadow-sm text-xs">
               <span class="font-bold">${catIcon}</span>
-              <span class="font-semibold truncate max-w-[90px] sm:max-w-[150px]">${exp.name || 'Biaya'}</span>
+              <span class="font-semibold truncate max-w-[90px] sm:max-w-[150px]">${State.escapeHtml(exp.name || 'Biaya')}</span>
               <span class="text-amber-800 tabular-nums font-bold">• ${State.formatCurrency(share)}</span>
               <button type="button" onclick="UI.removeCustomExpenseFromParticipant('${u.user_id}', '${exp.id}')" class="p-0.5 text-rose-500 rounded hover:bg-rose-50 ml-0.5" title="Hapus dari piring">
                 <i data-lucide="x" class="w-3 h-3"></i>
@@ -3670,10 +3670,10 @@
             <div class="flex items-center justify-between gap-2 border-b border-divider pb-2.5">
               <div class="flex items-center gap-2.5 flex-1 min-w-0">
                 <div class="w-8 h-8 rounded-xl bg-papaya-light text-coffee font-extrabold flex items-center justify-center text-xs shadow-xs shrink-0">
-                  ${(u.display_name || 'P').charAt(0).toUpperCase()}
+                  ${State.escapeHtml((u.display_name || 'P').charAt(0).toUpperCase())}
                 </div>
                 <div class="text-xs sm:text-sm font-bold text-coffee flex flex-wrap items-center gap-1.5 min-w-0">
-                  <span class="truncate">${u.display_name}</span>
+                  <span class="truncate">${State.escapeHtml(u.display_name)}</span>
                   ${u.is_me ? '<span class="text-[10px] px-1.5 py-0.2 rounded bg-papaya-light text-coffee font-extrabold shrink-0">(Saya)</span>' : ''}
                   ${u.is_guest ? '<span class="text-[9px] px-1.5 py-0.5 rounded bg-amber-100 text-amber-800 font-bold whitespace-nowrap shrink-0">Tamu</span>' : ''}
                 </div>
@@ -4305,7 +4305,7 @@
             }
           });
           if (unalloc) {
-            const itName = unalloc.name || 'Menu';
+            const itName = State.escapeHtml(unalloc.name || 'Menu');
             if (unalloc.isSharing) {
               stickyStatusEl.innerHTML = `<span class="text-rose-700 font-bold flex items-center gap-1 truncate" title="${itName} belum dipilih pemesannya"><i data-lucide="alert-circle" class="w-3.5 h-3.5 text-rose-600 shrink-0"></i> <span class="truncate">Pilih teman utk "${itName}"</span></span>`;
             } else {
@@ -4319,7 +4319,8 @@
             }
           }
         } else if (customExpensesUnallocated) {
-          stickyStatusEl.innerHTML = `<span class="text-rose-700 font-bold flex items-center gap-1 truncate" title="Alokasikan '${unallocatedExpName}' ke peserta"><i data-lucide="alert-circle" class="w-3.5 h-3.5 text-rose-600 shrink-0"></i> <span class="truncate">Alokasikan '${unallocatedExpName}'</span></span>`;
+          const safeUnallocExp = State.escapeHtml(unallocatedExpName);
+          stickyStatusEl.innerHTML = `<span class="text-rose-700 font-bold flex items-center gap-1 truncate" title="Alokasikan '${safeUnallocExp}' ke peserta"><i data-lucide="alert-circle" class="w-3.5 h-3.5 text-rose-600 shrink-0"></i> <span class="truncate">Alokasikan '${safeUnallocExp}'</span></span>`;
         } else if (!isGrandTotalMatch) {
           const diff = Math.abs(grandTotal - totalAssignedToParticipants);
           stickyStatusEl.innerHTML = `<span class="text-rose-700 font-bold flex items-center gap-1 truncate" title="Selisih Rp${diff.toLocaleString('id-ID')}"><i data-lucide="alert-circle" class="w-3.5 h-3.5 text-rose-600 shrink-0"></i> <span class="truncate">Selisih Rp${diff.toLocaleString('id-ID')}</span></span>`;
@@ -4553,7 +4554,13 @@
     },
 
     async handleCancelExpense(expenseId) {
-      if (!confirm('Batalkan transaksi ini? Catatan pembagian akan dibatalkan.')) return;
+      const ok = await this.confirmAction({
+        title: 'Batalkan Transaksi Bon?',
+        message: 'Catatan pembagian dan tagihan yang belum dibayar pada bon ini akan dibatalkan.',
+        confirmText: 'Ya, Batalkan',
+        danger: true
+      });
+      if (!ok) return;
 
       const previousExpenses = [...(State.get().expensesList || [])];
       const updatedExpenses = previousExpenses.filter(e => e.expense_id !== expenseId);

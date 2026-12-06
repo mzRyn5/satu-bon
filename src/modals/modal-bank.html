@@ -1,5 +1,5 @@
 <!-- Modal: Kelola Rekening Bank Pengguna (Solar Ember on Carbon) -->
-<div id="modal-bank" class="fixed inset-0 modal-backdrop z-50 flex items-center justify-center p-4 hidden">
+<div id="modal-bank" role="dialog" aria-modal="true" aria-label="Rekening Bank Saya" onclick="if(event.target===this) UI.closeModal('modal-bank')" class="fixed inset-0 modal-backdrop z-50 flex items-center justify-center p-4 hidden">
   <div class="bg-canvas rounded-2xl border border-divider w-full max-w-md p-5 sm:p-6 shadow-2xl max-h-[90vh] overflow-y-auto">
     <div class="flex items-center justify-between pb-3 border-b border-divider mb-4">
       <div class="flex items-center gap-2">

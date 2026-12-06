@@ -398,7 +398,7 @@ test('Task 2.6: PWA SW v2, Motion Slider, Login Rapat, Sharing Per Unit (Cilok 1
   const splitView = fs.readFileSync(path.join(__dirname, '../src/views/view-split.html'), 'utf8');
   const splitScripts = fs.readFileSync(path.join(__dirname, '../src/scripts/scripts-split.html'), 'utf8');
 
-  assert.ok(swJs.includes('satubon-pwa-v16'), 'pwa-wrapper/sw.js harus naik ke cache v16');
+  assert.ok(swJs.includes('satubon-pwa-v17'), 'pwa-wrapper/sw.js harus naik ke cache v17');
   const pwaHeaders = fs.readFileSync(path.join(__dirname, '../pwa-wrapper/_headers'), 'utf8');
   assert.ok(pwaHeaders.includes('Cache-Control: public, max-age=31536000, immutable') && pwaHeaders.includes('Permissions-Policy: publickey-credentials-get=*'), 'pwa-wrapper/_headers harus mengatur cache immutable & Permissions-Policy untuk Cloudflare Pages');
   assert.ok(stylesCss.includes('@keyframes sbGuideSlideIn'), 'styles.html harus memiliki animasi motion slider panduan');

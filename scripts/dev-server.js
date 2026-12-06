@@ -369,7 +369,7 @@ function handleLocalApi(action, payload, token) {
     if (!email || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) {
       throw new Error('Alamat email tidak valid');
     }
-    if (!email.endsWith('@gmail.com')) {
+    if (String(process.env.SATU_BON_RESTRICT_GMAIL_ONLY || '').toLowerCase() === 'true' && !email.endsWith('@gmail.com')) {
       throw new Error('Pendaftaran akun Satu Bon wajib menggunakan alamat email @gmail.com');
     }
     if (String(payload.password || '').length < 6) {
@@ -884,7 +884,7 @@ function handleLocalApi(action, payload, token) {
         if (!myGroup) return false;
         return String(u.group_name || '').trim().toLowerCase() === myGroup;
       })
-      .map(u => ({ user_id: u.user_id, display_name: u.display_name, username: u.username || '', group_name: u.group_name || '', email: u.email }));
+      .map(u => ({ user_id: u.user_id, display_name: u.display_name, username: u.username || '', group_name: u.group_name || '' }));
   }
 
   if (action === 'getHomeDashboardData') {
@@ -1519,7 +1519,15 @@ function handleLocalApi(action, payload, token) {
 
   if (action === 'getBankAccounts') {
     const targetUserId = payload.targetUserId || myId;
-    return db.banks.filter(b => b.user_id === targetUserId && b.status === 'ACTIVE');
+    const activeBanks = db.banks.filter(b => b.user_id === targetUserId && b.status === 'ACTIVE');
+    if (targetUserId === myId || myUser.role === 'SUPER_ADMIN') return activeBanks;
+    const targetUser = db.users.find(u => u.user_id === targetUserId);
+    const myGroup = String(myUser.group_name || '').trim().toLowerCase();
+    const targetGroup = targetUser ? String(targetUser.group_name || '').trim().toLowerCase() : '';
+    const sharesGroup = Boolean(myGroup && targetGroup && myGroup === targetGroup);
+    const sharesTx = db.reimbursements.some(r => (r.from_user_id === myId && r.to_user_id === targetUserId) || (r.to_user_id === myId && r.from_user_id === targetUserId));
+    if (!sharesGroup && !sharesTx) return [];
+    return activeBanks.filter(b => b.visibility === 'PUBLIC');
   }
 
   if (action === 'addBankAccount') {

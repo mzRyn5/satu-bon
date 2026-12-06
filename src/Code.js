@@ -11,8 +11,8 @@
 function doGet(e) {
   return HtmlService.createTemplateFromFile('index')
     .evaluate()
-    .setTitle('Satu Bon — Split Bon DP3')
-    .addMetaTag('viewport', 'width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover')
+    .setTitle('Satu Bon v1.0 — Split Bon Cepat & Transparan')
+    .addMetaTag('viewport', 'width=device-width, initial-scale=1.0, viewport-fit=cover')
     .setXFrameOptionsMode(HtmlService.XFrameOptionsMode.ALLOWALL);
 }
 
@@ -29,11 +29,17 @@ function doPost(e) {
     const payload = body.payload || {};
     const token = body.token || '';
 
-    // Set context environment jika dikirim secara eksplisit (misal dari localhost proxy)
-    if (body.env) {
-      Database.setRequestEnvironment(body.env);
-    } else if (payload && payload._env) {
-      Database.setRequestEnvironment(payload._env);
+    // Set context environment HANYA jika menyertakan shared secret yang valid dari ScriptProperties
+    // Mencegah environment injection dari klien publik ke endpoint produksi
+    const requestedEnv = body.env || (payload && payload._env);
+    if (requestedEnv === 'DEV' || requestedEnv === 'PROD') {
+      const configuredSecret = (typeof PropertiesService !== 'undefined')
+        ? String(PropertiesService.getScriptProperties().getProperty(CONFIG.PROPERTIES.ENV_PROXY_SECRET) || '').trim()
+        : '';
+      const providedSecret = String(body.envSecret || (payload && payload._envSecret) || '').trim();
+      if (configuredSecret && providedSecret && providedSecret === configuredSecret) {
+        Database.setRequestEnvironment(requestedEnv);
+      }
     }
 
     const response = apiHandler(action, payload, token);
@@ -67,7 +73,11 @@ function include(filename) {
  * @returns {Object} { success: boolean, data?: any, error?: string }
  */
 function apiHandler(action, payload, sessionToken) {
+  const _reqStartMs = Date.now();
   try {
+    if (typeof Database !== 'undefined' && typeof Database.clearMemoryCache === 'function') {
+      Database.clearMemoryCache();
+    }
     payload = payload || {};
     let result = null;
 
@@ -124,10 +134,20 @@ function apiHandler(action, payload, sessionToken) {
       return { success: true, data: result };
     }
 
-    // Fast-path khusus scanReceiptOCR: verifikasi sesi langsung via CacheService tanpa membuka Google Sheets (hemat 1,5-3 dtk)
+    // Fast-path khusus scanReceiptOCR: verifikasi sesi & revokasi langsung via CacheService tanpa membuka Google Sheets
     if (action === 'scanReceiptOCR' && sessionToken && typeof CacheService !== 'undefined') {
       const cachedUid = CacheService.getScriptCache().get(sessionToken);
       if (cachedUid) {
+        const scriptCache = CacheService.getScriptCache();
+        const revokedAt = Number(scriptCache.get('sess_revoked:' + cachedUid) || 0);
+        const issuedAt = Number(scriptCache.get(sessionToken + ':iat') || 0);
+        if (revokedAt > 0 && issuedAt <= revokedAt) {
+          try {
+            scriptCache.remove(sessionToken);
+            scriptCache.remove(sessionToken + ':iat');
+          } catch (e) {}
+          throw new Error('Sesi telah dicabut karena perubahan keamanan akun. Silakan login kembali.');
+        }
         const ocrResult = ExpenseService.scanReceiptOCR(cachedUid, payload);
         return { success: true, data: JSON.parse(JSON.stringify(ocrResult)) };
       }
@@ -178,8 +198,7 @@ function apiHandler(action, payload, sessionToken) {
             user_id: u.user_id,
             display_name: u.display_name,
             username: u.username || '',
-            group_name: u.group_name || '',
-            email: u.email
+            group_name: u.group_name || ''
           }));
         break;
       }
@@ -256,6 +275,7 @@ function apiHandler(action, payload, sessionToken) {
         result = ExportService.generateExcelReport(userId, payload);
         break;
       case 'generateCsvReport':
+        AdminService.validateSuperAdmin(userId);
         result = ExportService.generateCsvReport(payload.groupId, userId);
         break;
 
@@ -352,15 +372,61 @@ function apiHandler(action, payload, sessionToken) {
         AdminService.validateSuperAdmin(userId);
         result = ExpenseService.testGeminiConnection();
         break;
+      case 'getSystemHealth': {
+        AdminService.validateSuperAdmin(userId);
+        const props = PropertiesService.getScriptProperties();
+        const tableRowCounts = {};
+        Object.keys(CONFIG.TABLES).forEach(k => {
+          const tName = CONFIG.TABLES[k].name;
+          try {
+            tableRowCounts[tName] = Database.getTableRows(tName).length;
+          } catch (e) {
+            tableRowCounts[tName] = -1;
+          }
+        });
+        let remainingEmailQuota = null;
+        try {
+          if (typeof MailApp !== 'undefined' && typeof MailApp.getRemainingDailyQuota === 'function') {
+            remainingEmailQuota = MailApp.getRemainingDailyQuota();
+          }
+        } catch (e) {}
+        result = {
+          status: 'HEALTHY',
+          version: CONFIG.VERSION,
+          environment: Database.getEnvironment(),
+          tableRowCounts: tableRowCounts,
+          remainingDailyEmailQuota: remainingEmailQuota,
+          geminiConfigured: Boolean(props.getProperty(CONFIG.PROPERTIES.GEMINI_API_KEY)),
+          dynamicSaltConfigured: Boolean(props.getProperty(CONFIG.PROPERTIES.SALT)),
+          timestamp: Database.getCurrentTimestamp(),
+          latencyMs: Date.now() - _reqStartMs
+        };
+        break;
+      }
 
       default:
         throw new Error(`Aksi API tidak dikenal: '${action}'`);
     }
 
+    const _durationMs = Date.now() - _reqStartMs;
+    if (_durationMs > 2000) {
+      Logger.log(JSON.stringify({ level: 'WARN', event: 'SLOW_RPC', action: action, userId: userId, durationMs: _durationMs }));
+    }
     return { success: true, data: JSON.parse(JSON.stringify(result !== undefined ? result : null)) };
   } catch (error) {
-    Logger.log(`API Error [${action}]: ${error.message}\n${error.stack}`);
-    return { success: false, error: error.message || 'Terjadi kesalahan sistem' };
+    const rawMsg = (error && error.message) ? String(error.message) : 'Terjadi kesalahan sistem';
+    Logger.log(JSON.stringify({
+      level: 'ERROR',
+      event: 'API_ERROR',
+      action: action,
+      durationMs: Date.now() - _reqStartMs,
+      message: rawMsg
+    }));
+    // Cegah kebocoran ID internal Spreadsheet / GCP / stack trace ke klien
+    const safeMsg = /Spreadsheet ID|googleapis\.com|Exception:|ScriptError/i.test(rawMsg)
+      ? 'Terjadi kesalahan internal server. Silakan coba lagi beberapa saat.'
+      : rawMsg;
+    return { success: false, error: safeMsg };
   }
 }
 
@@ -490,6 +556,35 @@ function runBackendDiagnostics_() {
   }
 
   Logger.log('=== DIAGNOSTIK SELESAI ===');
+}
+
+/**
+ * Trigger Harian Backup Otomatis Spreadsheet Production ke Drive/Satu Bon/Backups (Rotasi 7 Hari)
+ * Pasang di menu Triggers Apps Script (Time-driven -> Day timer -> 02:00-03:00 WIB)
+ * Catatan: Fungsi publik tanpa akhiran '_' agar tampil di dropdown Triggers GAS Editor.
+ */
+function runBackupProductionSpreadsheet() {
+  return runBackupProductionSpreadsheet_();
+}
+function runBackupProductionSpreadsheet_() {
+  Logger.log('=== MEMULAI BACKUP OTOMATIS SPREADSHEET PRODUCTION ===');
+  const res = Database.backupProductionSpreadsheet(7);
+  Logger.log(JSON.stringify({ level: 'INFO', event: 'PROD_BACKUP_COMPLETE', result: res }));
+  return res;
+}
+
+/**
+ * Trigger Mingguan Pruning AUDIT_LOGS (mempertahankan 2.000 baris log terbaru agar performa tetap cepat)
+ * Catatan: Fungsi publik tanpa akhiran '_' agar tampil di dropdown Triggers GAS Editor.
+ */
+function runPruneAuditLogs() {
+  return runPruneAuditLogs_();
+}
+function runPruneAuditLogs_() {
+  Logger.log('=== MEMULAI PRUNING AUDIT_LOGS ===');
+  const res = Database.pruneAuditLogs(2000);
+  Logger.log(JSON.stringify({ level: 'INFO', event: 'AUDIT_PRUNE_COMPLETE', result: res }));
+  return res;
 }
 
 /**
