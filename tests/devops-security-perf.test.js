@@ -153,10 +153,13 @@ function loadGasSandbox(overrides = {}) {
   const files = [
     'src/core/Config.js',
     'src/core/Database.js',
+    'src/core/DatabaseMaintenance.js',
     'src/utils/MathParser.js',
     'src/services/AuthService.js',
+    'src/services/DeviceAuthService.js',
     'src/services/BalanceService.js',
     'src/services/ExpenseService.js',
+    'src/services/ReceiptOcrService.js',
     'src/services/AdminService.js',
     'src/services/ReimbursementService.js',
     'src/services/ExportService.js',

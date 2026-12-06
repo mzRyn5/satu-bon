@@ -123,11 +123,14 @@ function loadGasSandbox(overrides = {}) {
   const files = [
     'src/core/Config.js',
     'src/core/Database.js',
+    'src/core/DatabaseMaintenance.js',
     'src/utils/MathParser.js',
     'src/services/AuthService.js',
+    'src/services/DeviceAuthService.js',
     'src/services/AdminService.js',
     'src/services/BalanceService.js',
     'src/services/ExpenseService.js',
+    'src/services/ReceiptOcrService.js',
     'src/services/ReimbursementService.js',
     'src/services/ExportService.js',
     'src/Code.js'
@@ -496,7 +499,11 @@ test('Audit P0-C Auth Hardening: Same-ms token issuance after revoke, PROD fail-
 test('Audit P0/P1 Frontend, PWA & Ops: XSS escaping, API timeout, PWA offline overlay, iOS safe-area, and public GAS triggers', () => {
   const expensesHtml = fs.readFileSync(path.join(process.cwd(), 'src/scripts/scripts-expenses.html'), 'utf8');
   const adminHtml = fs.readFileSync(path.join(process.cwd(), 'src/scripts/scripts-admin.html'), 'utf8');
-  const splitHtml = fs.readFileSync(path.join(process.cwd(), 'src/scripts/scripts-split.html'), 'utf8');
+  const splitHtml = [
+    'src/scripts/scripts-split.html',
+    'src/scripts/scripts-split-items.html',
+    'src/scripts/scripts-split-allocation.html'
+  ].map(f => fs.readFileSync(path.join(process.cwd(), f), 'utf8')).join('\n');
   const apiHtml = fs.readFileSync(path.join(process.cwd(), 'src/scripts/scripts-api.html'), 'utf8');
   const pwaHtml = fs.readFileSync(path.join(process.cwd(), 'pwa-wrapper/index.html'), 'utf8');
   const topbarHtml = fs.readFileSync(path.join(process.cwd(), 'src/components/comp-topbar.html'), 'utf8');

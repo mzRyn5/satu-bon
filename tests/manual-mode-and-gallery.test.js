@@ -5,7 +5,8 @@ const path = require('path');
 const vm = require('vm');
 
 test('Task 1: Modal Guide Slider has Swiper observer configuration and update trigger on open', () => {
-  const mainHtml = fs.readFileSync(path.join(process.cwd(), 'src/scripts/scripts-main.html'), 'utf8');
+  const mainHtml = fs.readFileSync(path.join(process.cwd(), 'src/scripts/scripts-main.html'), 'utf8') +
+    '\n' + fs.readFileSync(path.join(process.cwd(), 'src/scripts/scripts-pwa-bank.html'), 'utf8');
   const expensesHtml = fs.readFileSync(path.join(process.cwd(), 'src/scripts/scripts-expenses.html'), 'utf8');
   const guideModalHtml = fs.readFileSync(path.join(process.cwd(), 'src/modals/modal-guide.html'), 'utf8');
 
@@ -31,14 +32,15 @@ test('Task 2: Receipt Upload has separate camera and gallery file inputs', () =>
 });
 
 test('Task 3.1: Manual bill items have quantity spinner buttons (-) and (+)', () => {
-  const splitScriptsHtml = fs.readFileSync(path.join(process.cwd(), 'src/scripts/scripts-split.html'), 'utf8');
+  const splitScriptsHtml = fs.readFileSync(path.join(process.cwd(), 'src/scripts/scripts-split.html'), 'utf8') +
+    '\n' + fs.readFileSync(path.join(process.cwd(), 'src/scripts/scripts-split-items.html'), 'utf8');
   assert.ok(splitScriptsHtml.includes('stepBillItemQty'), 'scripts-split must define stepBillItemQty helper');
   assert.ok(splitScriptsHtml.includes("stepBillItemQty('${it.id}', -1)") || splitScriptsHtml.includes('stepBillItemQty(it.id, -1)'), 'Must have minus spinner button');
   assert.ok(splitScriptsHtml.includes("stepBillItemQty('${it.id}', 1)") || splitScriptsHtml.includes('stepBillItemQty(it.id, 1)'), 'Must have plus spinner button');
 });
 
 test('Task 3.2: Custom split calculation accounts for item qty (> 1) and balances total', () => {
-  const splitScriptsHtml = fs.readFileSync(path.join(process.cwd(), 'src/scripts/scripts-split.html'), 'utf8');
+  const splitScriptsHtml = fs.readFileSync(path.join(process.cwd(), 'src/scripts/scripts-split-allocation.html'), 'utf8');
   
   // Ensure calculateItemizedLivePreview uses item qty * price
   assert.ok(
@@ -51,7 +53,7 @@ test('Task 3.2: Custom split calculation accounts for item qty (> 1) and balance
 
 test('Task 4: Non-account participants (custom guests) can be deleted', () => {
   const stateHtml = fs.readFileSync(path.join(process.cwd(), 'src/scripts/scripts-state.html'), 'utf8');
-  const splitScriptsHtml = fs.readFileSync(path.join(process.cwd(), 'src/scripts/scripts-split.html'), 'utf8');
+  const splitScriptsHtml = fs.readFileSync(path.join(process.cwd(), 'src/scripts/scripts-split-items.html'), 'utf8');
   const addModalHtml = fs.readFileSync(path.join(process.cwd(), 'src/modals/modal-add-participant.html'), 'utf8');
 
   assert.ok(stateHtml.includes('removeCustomGuest'), 'State must have removeCustomGuest method');

@@ -1,0 +1,226 @@
+<script>
+  /**
+   * scripts/scripts-split-wa.html — Modal Share WhatsApp & Generator Format Tagihan WA
+   */
+  window.UI = window.UI || {};
+  Object.assign(window.UI, {
+    // --- WhatsApp Modal & Sharing Engine ---
+    _lastSavedExpense: null,
+
+    _resolvePublicAppUrl() {
+      const defaultProdUrl = 'https://script.google.com/macros/s/AKfycbya7WbI8x_yDD3vNJEIbBqF_IdJa5c3BSZUpbLcHAf8-hVl0ih-BsGCa75XQtLiRASy/exec';
+      try {
+        if (typeof window !== 'undefined' && window.location && window.location.href) {
+          const href = window.location.href.split('?')[0];
+          if (href.includes('googleusercontent.com') || href.includes('userCodeAppPanel')) {
+            return defaultProdUrl;
+          }
+          return href;
+        }
+      } catch (e) {}
+      return defaultProdUrl;
+    },
+
+    async openSplitSuccessWAModal(payload, options = {}) {
+      this._lastSavedExpense = payload;
+      this._waModalOpenedFromHome = Boolean(options && options.fromHomeDetail);
+      const modal = document.getElementById('modal-split-success-wa');
+      if (!modal) {
+        if (!this._waModalOpenedFromHome) this.navigate('home');
+        return;
+      }
+
+      const headingEl = document.getElementById('modal-wa-heading');
+      const subheadingEl = document.getElementById('modal-wa-subheading');
+      if (headingEl) {
+        headingEl.innerText = this._waModalOpenedFromHome ? 'Bagikan Tagihan ke WhatsApp' : 'Bon Berhasil Dicatat';
+      }
+      if (subheadingEl) {
+        subheadingEl.innerText = this._waModalOpenedFromHome
+          ? 'Salin atau kirim rincian tagihan terbaru beserta nomor rekening tujuan ke grup WhatsApp.'
+          : 'Semua pembagian tersimpan presisi. Langsung kirim rincian tagihan ke grup WhatsApp teman Anda.';
+      }
+
+      const all = this._getKnownParticipantsPool();
+
+      const titleEl = document.getElementById('modal-wa-bon-title');
+      const dateEl = document.getElementById('modal-wa-bon-date');
+      const totalEl = document.getElementById('modal-wa-bon-total');
+      const payerEl = document.getElementById('modal-wa-bon-payer');
+      const participantsList = document.getElementById('modal-wa-participants-list');
+      const textarea = document.getElementById('modal-wa-text-preview');
+
+      const title = payload.title || 'Catatan Bon';
+      const date = State.formatDisplayDate(payload.expense_date);
+      const total = State.formatCurrency(payload.total_amount);
+
+      const payerObj = all.find(u => u.user_id === payload.payer_user_id);
+      const payerName = payload.payer_name || (payerObj ? payerObj.display_name : 'Saya');
+
+      if (titleEl) titleEl.innerText = title;
+      if (dateEl) dateEl.innerText = date;
+      if (totalEl) totalEl.innerText = total;
+      if (payerEl) payerEl.innerText = payerName;
+
+      // Render participants breakdown
+      if (participantsList) {
+        const parts = payload.participants || [];
+        participantsList.innerHTML = parts.map(p => {
+          const isPayer = (p.user_id === payload.payer_user_id);
+          const isPaid = (p.payment_status === 'PAID');
+          let badgeHtml = '';
+          if (isPayer) {
+            badgeHtml = '<span class="text-[9px] px-1.5 py-0.5 rounded bg-papaya-light text-papaya border border-papaya font-bold shrink-0">Pembayar</span>';
+          } else if (isPaid) {
+            badgeHtml = '<span class="text-[9px] px-1.5 py-0.5 rounded bg-emerald-50 text-emerald-700 border border-emerald-200 font-bold shrink-0">Lunas</span>';
+          }
+          return `
+            <div class="flex items-center justify-between py-1 border-b border-divider/50">
+              <span class="font-medium text-ink flex items-center gap-1.5 min-w-0">
+                <span class="truncate">${State.escapeHtml(p.display_name)}</span>
+                ${badgeHtml}
+              </span>
+              <span class="font-bold text-ink font-mono-num shrink-0">${State.formatCurrency(p.share_amount)}</span>
+            </div>
+          `;
+        }).join('');
+      }
+
+      // Pastikan rekening pembayar termuat otomatis meskipun belum pernah buka Pengaturan
+      let payerBanks = Array.isArray(payload.payer_banks) ? payload.payer_banks : null;
+      if (!payerBanks) {
+        const myId = State.get().currentUser?.user_id;
+        if (payload.payer_user_id === myId) {
+          const cached = State.get().myBankAccounts || [];
+          if (cached.length > 0) {
+            payerBanks = cached;
+          } else {
+            try {
+              const fetched = await API.call('getBankAccounts');
+              if (Array.isArray(fetched)) {
+                State.setMyBankAccounts(fetched);
+                payerBanks = fetched;
+              }
+            } catch (e) {
+              payerBanks = [];
+            }
+          }
+        } else if (payload.payer_user_id && !String(payload.payer_user_id).startsWith('guest_')) {
+          try {
+            const fetched = await API.call('getBankAccounts', { targetUserId: payload.payer_user_id });
+            payerBanks = Array.isArray(fetched) ? fetched : [];
+          } catch (e) {
+            payerBanks = [];
+          }
+        } else {
+          payerBanks = [];
+        }
+      }
+
+      // Generate WhatsApp text
+      const waText = this.generateWhatsAppShareText(payload, payerBanks);
+      if (textarea) textarea.value = waText;
+
+      modal.classList.remove('hidden');
+      this.initLucide();
+    },
+
+    closeSplitSuccessWAModal() {
+      const modal = document.getElementById('modal-split-success-wa');
+      if (modal) modal.classList.add('hidden');
+      if (!this._waModalOpenedFromHome) {
+        this.navigate('home');
+        this.refreshHomeData().catch(() => {});
+      }
+      this._waModalOpenedFromHome = false;
+    },
+
+    generateWhatsAppShareText(payload, explicitBanks) {
+      const all = this._getKnownParticipantsPool();
+
+      const title = payload.title || 'Catatan Bon';
+      const date = State.formatDisplayDate(payload.expense_date);
+      const grandTotal = State.formatCurrency(payload.total_amount);
+      const payerObj = all.find(u => u.user_id === payload.payer_user_id);
+      const payerName = payload.payer_name || (payerObj ? payerObj.display_name : 'Saya');
+
+      let msg = `🧾 *SATU BON — CATATAN SPLIT BILL*\n`;
+      msg += `━━━━━━━━━━━━━━━━━━━\n`;
+      msg += `📌 *${title}*\n`;
+      msg += `📅 Tanggal: ${date}\n`;
+      msg += `💰 *Total Bon: ${grandTotal}*\n`;
+      msg += `💳 *Ditalangi oleh: ${payerName}*\n\n`;
+
+      msg += `👥 *Rincian Pembagian Teman:*\n`;
+      (payload.participants || []).forEach(p => {
+        const isPayer = (p.user_id === payload.payer_user_id);
+        let status = '';
+        if (isPayer) {
+          status = ' (Sudah Talangi)';
+        } else if (p.payment_status === 'PAID') {
+          status = ' ✅ (Lunas)';
+        } else if (p.payment_status === 'RECORDED' || p.payment_status === 'PENDING') {
+          status = ' ⏳ (Belum Bayar)';
+        }
+        const itemSummary = Array.isArray(p.items) && p.items.length > 0
+          ? ` — _${p.items.map(it => `${it.qty || 1}x ${it.name}`).join(', ')}_`
+          : '';
+        msg += `• *${p.display_name}*: ${State.formatCurrency(p.share_amount)}${status}${itemSummary}\n`;
+      });
+
+      // Bank / E-Wallet Pembayar
+      const bankAccounts = Array.isArray(explicitBanks)
+        ? explicitBanks
+        : (payload.payer_banks || (payload.payer_user_id === State.get().currentUser?.user_id ? (State.get().myBankAccounts || []) : []));
+      if (bankAccounts.length > 0) {
+        msg += `\n🏦 *Info Pembayaran / Transfer ke ${payerName}:*\n`;
+        bankAccounts.forEach(b => {
+          msg += `• ${b.bank_name}: *${b.account_number}* (a.n. ${b.account_holder})\n`;
+        });
+      }
+
+      msg += `\n📱 Cek bon selengkapnya di Satu Bon:\n`;
+      msg += `${this._resolvePublicAppUrl()}\n`;
+      msg += `━━━━━━━━━━━━━━━━━━━\n`;
+      msg += `_Dibuat otomatis dengan Satu Bon_`;
+
+      return msg;
+    },
+
+    sendToWhatsApp() {
+      const textarea = document.getElementById('modal-wa-text-preview');
+      const text = textarea ? textarea.value : '';
+      if (!text) {
+        API.showToast('Teks pesan kosong', 'error');
+        return;
+      }
+      const waUrl = 'https://api.whatsapp.com/send?text=' + encodeURIComponent(text);
+      window.open(waUrl, '_blank');
+    },
+
+    copyWhatsAppShareText() {
+      const textarea = document.getElementById('modal-wa-text-preview');
+      const text = textarea ? textarea.value : '';
+      if (!text) return;
+
+      if (navigator.clipboard && navigator.clipboard.writeText) {
+        navigator.clipboard.writeText(text).then(() => {
+          API.showToast('Teks rincian WhatsApp berhasil disalin!', 'success');
+        }).catch(() => {
+          this._fallbackCopyText(text);
+        });
+      } else {
+        this._fallbackCopyText(text);
+      }
+    },
+
+    _fallbackCopyText(text) {
+      const textarea = document.getElementById('modal-wa-text-preview');
+      if (textarea) {
+        textarea.select();
+        document.execCommand('copy');
+        API.showToast('Teks rincian WhatsApp berhasil disalin!', 'success');
+      }
+    }
+  });
+</script>

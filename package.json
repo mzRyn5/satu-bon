@@ -16,8 +16,7 @@
     "release": "npm run build:css && npm test && clasp push && clasp deploy -i AKfycbya7WbI8x_yDD3vNJEIbBqF_IdJa5c3BSZUpbLcHAf8-hVl0ih-BsGCa75XQtLiRASy -d \"Versi 1.0 — Rilis Produksi\"",
     "release:force": "npm run build:css && npm test && clasp push -f && clasp deploy -i AKfycbya7WbI8x_yDD3vNJEIbBqF_IdJa5c3BSZUpbLcHAf8-hVl0ih-BsGCa75XQtLiRASy -d \"Versi 1.0 — Rilis Produksi\"",
     "open:dev": "start https://script.google.com/macros/s/AKfycbxxqsBtJ1531JbTebX7Eq5YmKwijl--PZ9eioByHlA/dev",
-    "open:prod": "start https://script.google.com/macros/s/AKfycbya7WbI8x_yDD3vNJEIbBqF_IdJa5c3BSZUpbLcHAf8-hVl0ih-BsGCa75XQtLiRASy/exec",
-    "figcraft": "powershell -ExecutionPolicy Bypass -File ./start-figcraft.ps1"
+    "open:prod": "start https://script.google.com/macros/s/AKfycbya7WbI8x_yDD3vNJEIbBqF_IdJa5c3BSZUpbLcHAf8-hVl0ih-BsGCa75XQtLiRASy/exec"
   },
   "devDependencies": {
     "@types/google-apps-script": "^1.0.89",

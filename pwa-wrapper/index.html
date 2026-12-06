@@ -707,32 +707,7 @@
         });
       };
 
-      const verifyDeviceBiometricFallback = async (msgPayload) => {
-        const challenge = new Uint8Array(32);
-        window.crypto.getRandomValues(challenge);
-        const uid = String((msgPayload && msgPayload.userId) || 'satubon_verify') + '_' + Date.now();
-        return await navigator.credentials.create({
-          publicKey: {
-            challenge: challenge,
-            rp: { name: 'Satu Bon', id: window.location.hostname },
-            user: {
-              id: new TextEncoder().encode(uid),
-              name: String((msgPayload && msgPayload.email) || 'user@satubon'),
-              displayName: String((msgPayload && msgPayload.displayName) || 'Pengguna Satu Bon')
-            },
-            pubKeyCredParams: [{ type: 'public-key', alg: -7 }, { type: 'public-key', alg: -257 }],
-            authenticatorSelection: {
-              authenticatorAttachment: 'platform',
-              residentKey: 'discouraged',
-              requireResidentKey: false,
-              userVerification: 'required'
-            },
-            timeout: 30000
-          }
-        });
-      };
-
-      const runWebAuthnWithGestureFallback = async (execFn, titleText) => {
+      const runWebAuthnWithGestureFallback = async (titleText, execFn) => {
         const startedAt = Date.now();
         try {
           try { window.focus(); } catch (e) {}

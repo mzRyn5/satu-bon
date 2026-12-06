@@ -82,16 +82,6 @@ const AdminService = {
   },
 
   /**
-   * Mengambil daftar seluruh grup aplikasi untuk audit admin
-   * @param {string} adminUserId
-   * @returns {Array<Object>}
-   */
-  getAllGroups(adminUserId) {
-    this.validateSuperAdmin(adminUserId);
-    return [];
-  },
-
-  /**
    * Mengambil riwayat Audit Log terkini
    * @param {string} adminUserId
    * @param {number} [limit=50]
@@ -114,25 +104,6 @@ const AdminService = {
         actor_name: actor ? actor.display_name : 'Sistem'
       });
     });
-  },
-
-  /**
-   * Mengambil banner panduan aktif untuk ditampilkan kepada pengguna
-   * @returns {Array<Object>}
-   */
-  getActiveBanners() {
-    return [];
-  },
-
-  /**
-   * Menambah atau mengedit banner panduan
-   * @param {string} adminUserId
-   * @param {Object} data
-   * @returns {Object}
-   */
-  saveBanner(adminUserId, data) {
-    this.validateSuperAdmin(adminUserId);
-    return { success: true };
   },
 
   /**

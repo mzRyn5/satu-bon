@@ -20,8 +20,25 @@ test('Clean Code: script modules exist and are included in index.html', () => {
   assert.ok(fs.existsSync(path.join(__dirname, '../src/scripts/scripts-admin.html')), 'scripts-admin.html must exist');
 });
 
-test('Clean Code: scripts-main.html is decoupled from god codebase (< 2000 lines)', () => {
+test('Clean Code: scripts-main.html is decoupled from god codebase (< 2000 lines) and all extracted modules exist', () => {
   const scriptsMain = fs.readFileSync(path.join(__dirname, '../src/scripts/scripts-main.html'), 'utf8');
   const lineCount = scriptsMain.split('\n').length;
-  assert.ok(lineCount < 2000, `scripts-main.html line count should be under 2000, but is ${lineCount}`);
+  assert.ok(lineCount < 1500, `scripts-main.html line count should be under 1500, but is ${lineCount}`);
+
+  const requiredModules = [
+    'src/services/ReceiptOcrService.js',
+    'src/services/DeviceAuthService.js',
+    'src/core/DatabaseMaintenance.js',
+    'src/scripts/scripts-pwa-bank.html',
+    'src/scripts/scripts-admin-studio.html',
+    'src/scripts/scripts-split-ocr.html',
+    'src/scripts/scripts-split-wa.html',
+    'src/scripts/scripts-split-items.html',
+    'src/scripts/scripts-split-allocation.html'
+  ];
+  for (const mod of requiredModules) {
+    assert.ok(fs.existsSync(path.join(__dirname, '..', mod)), `${mod} must exist`);
+  }
+  assert.ok(!fs.existsSync(path.join(__dirname, '../src/services/GroupService.js')), 'Dead GroupService.js must be deleted');
+  assert.ok(!fs.existsSync(path.join(__dirname, '../src/modals/modal-quick-pin.html')), 'Dead modal-quick-pin.html must be deleted');
 });

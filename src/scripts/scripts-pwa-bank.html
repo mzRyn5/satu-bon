@@ -1,0 +1,776 @@
+<script>
+  /**
+   * scripts/scripts-pwa-bank.html — PWA Install/Guide, Swiper Slider, Rekening Bank, Clipboard & Export
+   */
+  window.UI = window.UI || {};
+  Object.assign(window.UI, {
+    // --- Progressive Web App (PWA / Add to Home Screen) Support ---
+    _deferredInstallPrompt: null,
+
+    initPWA() {
+      this._pwaTopStandalone = false;
+      this._pwaTopCanInstall = false;
+      this._pwaInstallPending = {};
+
+      window.addEventListener('beforeinstallprompt', (e) => {
+        e.preventDefault();
+        this._deferredInstallPrompt = e;
+        const installBtn = document.getElementById('btn-pwa-install');
+        if (installBtn) installBtn.classList.remove('hidden');
+      });
+
+      window.addEventListener('appinstalled', () => {
+        this._deferredInstallPrompt = null;
+        this._pwaTopStandalone = true;
+        API.showToast('Satu Bon berhasil dipasang di layar utama!', 'success');
+        this.updatePWAStatusUI();
+      });
+
+      window.addEventListener('message', (event) => {
+        if (typeof this.isTrustedBridgeOrigin === 'function' && !this.isTrustedBridgeOrigin(event && event.origin)) return;
+        const msg = event && event.data;
+        if (!msg || !msg.type) return;
+        if (msg.type === 'SATUBON_PWA_STATUS') {
+          this._pwaTopStandalone = Boolean(msg.isStandalone);
+          this._pwaTopCanInstall = Boolean(msg.canInstall);
+          this.updatePWAStatusUI();
+        } else if (msg.type === 'SATUBON_PWA_INSTALL_RESULT' && msg.requestId && this._pwaInstallPending[msg.requestId]) {
+          const { resolve } = this._pwaInstallPending[msg.requestId];
+          delete this._pwaInstallPending[msg.requestId];
+          resolve(msg);
+        }
+      });
+
+      try {
+        if (window.top && window.top !== window) {
+          window.top.postMessage({ type: 'SATUBON_PWA_PING', requestId: 'pwa_ping_' + Date.now() }, '*');
+        }
+      } catch (e) {}
+
+      this.updatePWAStatusUI();
+    },
+
+    async promptInstallPWA() {
+      if (this._deferredInstallPrompt) {
+        this._deferredInstallPrompt.prompt();
+        const choice = await this._deferredInstallPrompt.userChoice;
+        if (choice && choice.outcome === 'accepted') {
+          API.showToast('Memasang Satu Bon...', 'info');
+        }
+        this._deferredInstallPrompt = null;
+        return;
+      }
+
+      // Bridge ke top-level pwa-wrapper (Netlify) agar tombol Pasang memicu dialog instalasi native Android/Chrome
+      const isInIframe = (() => { try { return Boolean(window.top && window.top !== window); } catch (e) { return false; } })();
+      if (isInIframe) {
+        try {
+          const reqId = 'pwa_inst_' + Date.now();
+          const bridgeRes = await new Promise((resolve) => {
+            const t = setTimeout(() => {
+              delete this._pwaInstallPending[reqId];
+              resolve(null);
+            }, 3500);
+            this._pwaInstallPending[reqId] = {
+              resolve: (r) => { clearTimeout(t); resolve(r); }
+            };
+            window.top.postMessage({ type: 'SATUBON_PWA_INSTALL', requestId: reqId }, '*');
+          });
+          if (bridgeRes && bridgeRes.ok) {
+            if (bridgeRes.outcome === 'accepted') {
+              API.showToast('Memasang Satu Bon di layar utama...', 'success');
+            }
+            return;
+          }
+        } catch (e) {}
+      }
+
+      const isIOS = /iPad|iPhone|iPod/.test(navigator.userAgent) && !window.MSStream;
+      if (isIOS) {
+        API.showToast('Di Safari iPhone: Ketuk tombol Bagikan lalu pilih "Tambah ke Layar Utama"', 'info');
+        const iosBox = document.getElementById('pwa-instructions-ios');
+        if (iosBox) iosBox.classList.remove('hidden');
+      } else {
+        API.showToast('Buka menu browser (titik tiga ⋮) lalu pilih "Install app / Tambahkan ke Layar Utama"', 'info');
+      }
+    },
+
+    updatePWAStatusUI() {
+      const isStandalone = Boolean(this._pwaTopStandalone) || window.matchMedia('(display-mode: standalone)').matches || window.navigator.standalone;
+      const pwaCard = document.getElementById('settings-pwa-install-card');
+      const statusBadge = document.getElementById('pwa-status-badge');
+      const installBtn = document.getElementById('btn-pwa-install');
+      const instructions = document.getElementById('pwa-instructions-ios');
+
+      if (isStandalone) {
+        if (pwaCard) pwaCard.classList.add('hidden');
+        if (statusBadge) {
+          statusBadge.className = 'px-2.5 py-0.5 rounded-full text-[11px] font-extrabold bg-emerald-100 text-emerald-800 border border-emerald-300 inline-flex items-center gap-1';
+          statusBadge.innerHTML = '<i data-lucide="check-circle" class="w-3.5 h-3.5 text-emerald-600"></i> <span>Aplikasi Terpasang (Standalone)</span>';
+        }
+        if (installBtn) installBtn.classList.add('hidden');
+        if (instructions) instructions.classList.add('hidden');
+      } else {
+        if (pwaCard) pwaCard.classList.remove('hidden');
+        if (statusBadge) {
+          statusBadge.className = 'px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-surface text-muted border border-divider';
+          statusBadge.innerText = 'Mode Peramban Web';
+        }
+        const isIOS = /iPad|iPhone|iPod/.test(navigator.userAgent) && !window.MSStream;
+        if (isIOS && instructions) {
+          instructions.classList.remove('hidden');
+        }
+      }
+      this.initLucide();
+    },
+
+    openPWAGuideModal() {
+      const modal = document.getElementById('modal-pwa-guide');
+      if (modal) {
+        modal.classList.remove('hidden');
+        // Deteksi platform awal
+        const isIOS = /iPad|iPhone|iPod/.test(navigator.userAgent) && !window.MSStream;
+        const isMobile = /Android|webOS|iPhone|iPad|iPod|BlackBerry|IEMobile|Opera Mini/i.test(navigator.userAgent);
+        if (isIOS) {
+          this.switchPWAGuideTab('ios');
+        } else if (isMobile) {
+          this.switchPWAGuideTab('android');
+        } else {
+          this.switchPWAGuideTab('desktop');
+        }
+        this.initLucide();
+      }
+    },
+
+    closePWAGuideModal() {
+      const modal = document.getElementById('modal-pwa-guide');
+      if (modal) modal.classList.add('hidden');
+    },
+
+    switchPWAGuideTab(tab) {
+      ['android', 'ios', 'desktop'].forEach(t => {
+        const btn = document.getElementById('pwa-tab-btn-' + t);
+        const content = document.getElementById('pwa-tab-content-' + t);
+        if (t === tab) {
+          if (btn) btn.className = 'flex-1 py-1.5 rounded-lg bg-canvas text-ink shadow-xs border border-divider transition-all-fast flex items-center justify-center gap-1.5 font-bold cursor-pointer';
+          if (content) content.classList.remove('hidden');
+        } else {
+          if (btn) btn.className = 'flex-1 py-1.5 rounded-lg text-muted hover:text-ink hover:bg-canvas/50 border border-transparent transition-all-fast flex items-center justify-center gap-1.5 font-medium cursor-pointer';
+          if (content) content.classList.add('hidden');
+        }
+      });
+      this.initLucide();
+    },
+
+    // --- Swiper Slider Panduan (Motion Animasi) ---
+    initSwiperSlider() {
+      setTimeout(() => {
+        const sliderEl = document.querySelector('.guide-swiper');
+        if (!sliderEl) return;
+
+        if (typeof Swiper !== 'undefined') {
+          if (this._swiperInstance) {
+            try { this._swiperInstance.destroy(true, true); } catch (e) {}
+            this._swiperInstance = null;
+          }
+          this._swiperInstance = new Swiper(sliderEl, {
+            loop: false,
+            rewind: true,
+            observer: true,
+            observeParents: true,
+            observeSlideChildren: true,
+            resizeObserver: true,
+            watchOverflow: true,
+            autoplay: {
+              delay: 4500,
+              disableOnInteraction: false,
+              pauseOnMouseEnter: true,
+            },
+            pagination: {
+              el: '.guide-swiper .swiper-pagination',
+              clickable: true,
+            },
+            navigation: {
+              nextEl: '.guide-swiper .swiper-button-next',
+              prevEl: '.guide-swiper .swiper-button-prev',
+            },
+            speed: 550,
+            effect: 'slide'
+          });
+
+          // Panggil update lanjutan untuk memastikan ukuran container dihitung presisi
+          setTimeout(() => {
+            if (this._swiperInstance && typeof this._swiperInstance.update === 'function') {
+              this._swiperInstance.update();
+            }
+          }, 60);
+        } else {
+          // Fallback Slider Native jika CDN Swiper belum termuat atau diblokir
+          this.initNativeGuideSlider();
+        }
+        this.initLucide();
+      }, 100);
+    },
+
+    // --- Fallback Slider Native jika CDN Swiper Offline ---
+    initNativeGuideSlider() {
+      const sliderEl = document.querySelector('.guide-swiper');
+      if (!sliderEl) return;
+      const slides = sliderEl.querySelectorAll('.swiper-slide');
+      const prevBtn = sliderEl.querySelector('.swiper-button-prev');
+      const nextBtn = sliderEl.querySelector('.swiper-button-next');
+      const pagination = sliderEl.querySelector('.swiper-pagination');
+      if (!slides || slides.length === 0) return;
+
+      let currentIdx = 0;
+      const showSlide = (idx) => {
+        currentIdx = (idx + slides.length) % slides.length;
+        slides.forEach((s, i) => {
+          s.style.display = i === currentIdx ? 'block' : 'none';
+          s.classList.toggle('sb-guide-slide-anim', i === currentIdx);
+        });
+        if (pagination) {
+          pagination.innerHTML = '';
+          slides.forEach((_, i) => {
+            const dot = document.createElement('span');
+            dot.className = `swiper-pagination-bullet ${i === currentIdx ? 'swiper-pagination-bullet-active' : ''}`;
+            dot.style.cursor = 'pointer';
+            dot.onclick = (e) => { e.stopPropagation(); showSlide(i); };
+            pagination.appendChild(dot);
+          });
+        }
+      };
+
+      if (prevBtn) {
+        prevBtn.onclick = (e) => { e.stopPropagation(); showSlide(currentIdx - 1); };
+        prevBtn.classList.remove('!hidden');
+      }
+      if (nextBtn) {
+        nextBtn.onclick = (e) => { e.stopPropagation(); showSlide(currentIdx + 1); };
+        nextBtn.classList.remove('!hidden');
+      }
+
+      showSlide(0);
+    },
+
+// --- Modal Konfirmasi Pembayaran Tagihan ---
+    openConfirmPaymentModalFromUnpaid(reimbId, toName, amount, encodedBanks) {
+      let receiverBanks = [];
+      try {
+        receiverBanks = JSON.parse(decodeURIComponent(encodedBanks));
+      } catch (e) {}
+
+      document.getElementById('reimb-id').value = reimbId;
+      document.getElementById('reimb-amount-display').innerText = State.formatCurrency(amount);
+      document.getElementById('reimb-recipient-display').innerText = `ke ${toName}`;
+      document.getElementById('reimb-check-confirm').checked = false;
+      document.getElementById('reimb-file-input').value = '';
+
+      const bankList = document.getElementById('reimb-bank-list');
+      if (receiverBanks && receiverBanks.length > 0) {
+        bankList.innerHTML = receiverBanks.map(b => `
+          <div class="p-3 rounded-xl border border-divider bg-surface flex items-center justify-between gap-2">
+            <div class="min-w-0">
+              <div class="font-bold text-ink text-xs flex items-center gap-1.5">
+                <i data-lucide="credit-card" class="w-3.5 h-3.5 text-papaya shrink-0"></i>
+                <span class="truncate">${State.escapeHtml(b.bank_name)}</span>
+              </div>
+              <div class="font-mono-num text-ink text-xs mt-0.5">${State.escapeHtml(b.account_number)}</div>
+              <div class="text-[11px] text-muted truncate">a.n. ${State.escapeHtml(b.account_holder)}</div>
+            </div>
+            <button type="button" onclick="UI.copyBankInfo('${State.escapeJsAttr(b.bank_name)}', '${State.escapeJsAttr(b.account_number)}', '${State.escapeJsAttr(b.account_holder)}', this)" class="px-3 py-1.5 text-xs font-semibold rounded-lg btn-primary-ember inline-flex items-center gap-1 shrink-0 cursor-pointer">
+              <i data-lucide="copy" class="w-3 h-3 text-white"></i>
+              <span>Salin</span>
+            </button>
+          </div>
+        `).join('');
+      } else {
+        bankList.innerHTML = '<p class="text-xs text-muted">Penerima belum mendaftarkan rekening publik.</p>';
+      }
+
+      document.getElementById('modal-reimburse').classList.remove('hidden');
+      this.initLucide();
+    },
+
+    async handleConfirmPayment(e) {
+      e.preventDefault();
+      const reimbId = document.getElementById('reimb-id').value;
+      const fileInput = document.getElementById('reimb-file-input');
+      let fileData = null;
+
+      if (fileInput.files.length > 0) {
+        const file = fileInput.files[0];
+        const base64 = await this.readFileAsBase64(file);
+        fileData = {
+          fileName: file.name,
+          mimeType: file.type,
+          base64: base64
+        };
+      }
+
+      const btn = document.getElementById('btn-submit-reimburse');
+      this.setButtonLoading(btn, true, 'Memproses Pelunasan...');
+
+      try {
+        await API.call('confirmPayment', {
+          reimbursementId: reimbId,
+          fileData: fileData,
+          idempotency_key: 'idemp_pay_' + reimbId
+        });
+        this.closeModal('modal-reimburse');
+        API.showToast('Pembayaran berhasil dikonfirmasi lunas!', 'success');
+        await this.refreshHomeData();
+      } catch (err) {
+      } finally {
+        this.setButtonLoading(btn, false);
+      }
+    },
+
+    readFileAsBase64(file) {
+      return new Promise((resolve, reject) => {
+        const reader = new FileReader();
+        reader.onload = () => {
+          const res = reader.result;
+          resolve(res.split(',')[1]);
+        };
+        reader.onerror = err => reject(err);
+        reader.readAsDataURL(file);
+      });
+    },
+
+    // --- Pengaturan & Rekening ---
+    async loadSettingsData() {
+      const u = State.get().currentUser;
+      if (!u) return;
+
+      document.getElementById('settings-name').innerText = u.display_name;
+      document.getElementById('settings-email').innerText = u.email;
+      document.getElementById('settings-avatar').innerText = (u.display_name || 'U').charAt(0).toUpperCase();
+      document.getElementById('settings-role-badge').innerText = u.role === 'SUPER_ADMIN' ? 'Super Admin' : 'Pengguna';
+
+      const grpBadge = document.getElementById('settings-group-badge');
+      if (grpBadge) {
+        if (u.group_name) {
+          grpBadge.innerText = u.group_name;
+          grpBadge.classList.remove('hidden');
+        } else {
+          grpBadge.classList.add('hidden');
+        }
+      }
+      const unInput = document.getElementById('settings-username-input');
+      const grpInput = document.getElementById('settings-group-input');
+      if (unInput) unInput.value = u.username || '';
+      if (grpInput) grpInput.value = u.group_name || '';
+      this.loadPublicGroupsForDatalists();
+      this.refreshBiometricUI();
+      if (typeof this.syncBiometricDeviceStatus === 'function') {
+        this.syncBiometricDeviceStatus();
+      }
+
+      const bankCard = document.getElementById('settings-bank-card');
+      if (bankCard) {
+        bankCard.classList.toggle('hidden', u.role === 'SUPER_ADMIN');
+      }
+
+      const addBankButton = document.getElementById('settings-add-bank-button');
+      if (addBankButton) {
+        addBankButton.classList.toggle('hidden', u.role === 'SUPER_ADMIN');
+      }
+
+      const adminCard = document.getElementById('settings-admin-card');
+      if (u.role === 'SUPER_ADMIN') {
+        adminCard.classList.remove('hidden');
+      } else {
+        adminCard.classList.add('hidden');
+      }
+
+      if (u.role !== 'SUPER_ADMIN') {
+        await this.loadSettingsBankList();
+      }
+      this.initLucide();
+    },
+
+    async loadSettingsBankList() {
+      const container = document.getElementById('settings-banks-list');
+      if (!container) return;
+      try {
+        const banks = await API.call('getBankAccounts');
+        State.setMyBankAccounts(banks);
+
+        if (banks.length === 0) {
+          container.innerHTML = '<p class="text-xs text-muted">Belum ada rekening bank yang didaftarkan.</p>';
+          return;
+        }
+
+        container.innerHTML = banks.map(b => `
+          <div class="p-3 rounded-xl border border-divider bg-surface flex items-center justify-between text-xs gap-2">
+            <div class="min-w-0">
+              <div class="font-bold text-ink flex items-center gap-1.5">
+                <i data-lucide="credit-card" class="w-3.5 h-3.5 text-papaya shrink-0"></i>
+                <span class="truncate">${State.escapeHtml(b.bank_name)}</span>
+                <span class="text-[10px] px-1.5 py-0.5 rounded shrink-0 ${b.visibility === 'PUBLIC' ? 'bg-emerald-100 text-emerald-800 font-semibold' : 'bg-canvas border border-divider text-muted'}">${State.escapeHtml(b.visibility)}</span>
+              </div>
+              <div class="font-mono-num text-ink mt-0.5">${State.escapeHtml(b.account_number)}</div>
+              <div class="text-[11px] text-muted truncate">a.n. ${State.escapeHtml(b.account_holder)}</div>
+            </div>
+            <div class="flex items-center gap-1.5 shrink-0">
+              <button type="button" onclick="UI.openEditBankModal('${State.escapeJsAttr(b.bank_account_id)}')" class="w-8 h-8 rounded-lg border border-divider bg-canvas hover:border-papaya text-ink inline-flex items-center justify-center cursor-pointer transition-all" title="Edit Rekening" aria-label="Edit Rekening">
+                <i data-lucide="pencil" class="w-3.5 h-3.5 text-papaya"></i>
+              </button>
+              <button type="button" onclick="UI.handleDeleteBankAccount('${State.escapeJsAttr(b.bank_account_id)}')" class="w-8 h-8 rounded-lg border border-divider bg-canvas hover:border-rose-400 text-error inline-flex items-center justify-center cursor-pointer transition-all" title="Hapus Rekening" aria-label="Hapus Rekening">
+                <i data-lucide="trash-2" class="w-3.5 h-3.5"></i>
+              </button>
+            </div>
+          </div>
+        `).join('');
+      } catch (err) {}
+      this.initLucide();
+    },
+
+    resetBankForm() {
+      const editIdEl = document.getElementById('bank-edit-id');
+      const titleEl = document.getElementById('bank-form-title');
+      const cancelBtn = document.getElementById('btn-cancel-bank-edit');
+      const submitLabel = document.getElementById('bank-submit-label');
+      if (editIdEl) editIdEl.value = '';
+      if (titleEl) titleEl.innerText = 'Tambah Rekening / E-Wallet Baru';
+      if (cancelBtn) cancelBtn.classList.add('hidden');
+      if (submitLabel) submitLabel.innerText = 'Simpan Rekening Ini';
+      const nameEl = document.getElementById('bank-name-input');
+      const numEl = document.getElementById('bank-number-input');
+      const holderEl = document.getElementById('bank-holder-input');
+      if (nameEl) nameEl.value = '';
+      if (numEl) numEl.value = '';
+      if (holderEl) holderEl.value = '';
+      const pubRadio = document.querySelector('input[name="bank-visibility"][value="PUBLIC"]');
+      if (pubRadio) pubRadio.checked = true;
+    },
+
+    openBankModal() {
+      this.resetBankForm();
+      document.getElementById('modal-bank').classList.remove('hidden');
+      this.loadMyBankAccountsModal();
+      this.initLucide();
+    },
+
+    openEditBankModal(bankId) {
+      const banks = State.get().myBankAccounts || [];
+      const target = banks.find(b => b.bank_account_id === bankId);
+      if (!target) return;
+      document.getElementById('modal-bank').classList.remove('hidden');
+      this.loadMyBankAccountsModal();
+      const editIdEl = document.getElementById('bank-edit-id');
+      const titleEl = document.getElementById('bank-form-title');
+      const cancelBtn = document.getElementById('btn-cancel-bank-edit');
+      const submitLabel = document.getElementById('bank-submit-label');
+      if (editIdEl) editIdEl.value = target.bank_account_id;
+      if (titleEl) titleEl.innerText = 'Edit Rekening / E-Wallet';
+      if (cancelBtn) cancelBtn.classList.remove('hidden');
+      if (submitLabel) submitLabel.innerText = 'Simpan Perubahan';
+      const nameEl = document.getElementById('bank-name-input');
+      const numEl = document.getElementById('bank-number-input');
+      const holderEl = document.getElementById('bank-holder-input');
+      if (nameEl) nameEl.value = target.bank_name || '';
+      if (numEl) numEl.value = target.account_number || '';
+      if (holderEl) holderEl.value = target.account_holder || '';
+      const visVal = target.visibility === 'PRIVATE' ? 'PRIVATE' : 'PUBLIC';
+      const radio = document.querySelector(`input[name="bank-visibility"][value="${visVal}"]`);
+      if (radio) radio.checked = true;
+      this.initLucide();
+    },
+
+    async loadMyBankAccountsModal() {
+      const container = document.getElementById('my-bank-accounts-list');
+      if (!container) return;
+      try {
+        const banks = await API.call('getBankAccounts');
+        State.setMyBankAccounts(banks);
+        if (banks.length === 0) {
+          container.innerHTML = '<p class="text-xs text-muted">Belum ada rekening yang disimpan.</p>';
+          return;
+        }
+        container.innerHTML = banks.map(b => `
+          <div class="p-3 rounded-xl border border-divider bg-surface flex items-center justify-between text-xs">
+            <div>
+              <div class="font-bold text-coffee flex items-center gap-1.5">
+                <i data-lucide="credit-card" class="w-3.5 h-3.5 text-papaya"></i>
+                <span>${State.escapeHtml(b.bank_name)}</span>
+                <span class="text-[10px] px-1.5 py-0.5 rounded ${b.visibility === 'PUBLIC' ? 'bg-emerald-100 text-emerald-800' : 'bg-gray-200 text-muted'}">${State.escapeHtml(b.visibility)}</span>
+              </div>
+              <div class="font-mono text-ink mt-0.5">${State.escapeHtml(b.account_number)}</div>
+              <div class="text-[11px] text-muted">a.n. ${State.escapeHtml(b.account_holder)}</div>
+            </div>
+            <div class="flex items-center gap-1.5 shrink-0">
+              <button type="button" onclick="UI.openEditBankModal('${State.escapeJsAttr(b.bank_account_id)}')" class="w-8 h-8 rounded-lg border border-divider bg-canvas hover:border-papaya text-ink inline-flex items-center justify-center cursor-pointer transition-all" title="Edit Rekening" aria-label="Edit Rekening">
+                <i data-lucide="pencil" class="w-3.5 h-3.5 text-papaya"></i>
+              </button>
+              <button type="button" onclick="UI.handleDeleteBankAccount('${State.escapeJsAttr(b.bank_account_id)}')" class="w-8 h-8 rounded-lg border border-divider bg-canvas hover:border-rose-400 text-error inline-flex items-center justify-center cursor-pointer transition-all" title="Hapus Rekening" aria-label="Hapus Rekening">
+                <i data-lucide="trash-2" class="w-3.5 h-3.5"></i>
+              </button>
+            </div>
+          </div>
+        `).join('');
+      } catch (err) {}
+      this.initLucide();
+    },
+
+    async handleAddBankAccount(e) {
+      e.preventDefault();
+      const submitBtn = (e.target && e.target.querySelector('button[type="submit"]')) || e.submitter;
+      const editId = (document.getElementById('bank-edit-id')?.value || '').trim();
+      const name = document.getElementById('bank-name-input').value;
+      const num = document.getElementById('bank-number-input').value;
+      const holder = document.getElementById('bank-holder-input').value;
+      const vis = document.querySelector('input[name="bank-visibility"]:checked').value;
+
+      this.setButtonLoading(submitBtn, true, editId ? 'Memperbarui Rekening...' : 'Menyimpan Rekening...');
+      try {
+        if (editId) {
+          await API.call('updateBankAccount', {
+            bankAccountId: editId,
+            bank_name: name,
+            account_number: num,
+            account_holder: holder,
+            visibility: vis
+          });
+          API.showToast('Rekening berhasil diperbarui!', 'success');
+        } else {
+          await API.call('addBankAccount', {
+            bank_name: name,
+            account_number: num,
+            account_holder: holder,
+            visibility: vis,
+            label: 'Utama',
+            idempotency_key: 'idemp_bank_' + (num || '').trim()
+          });
+          API.showToast('Rekening berhasil ditambahkan!', 'success');
+        }
+        this.resetBankForm();
+        await this.loadSettingsBankList();
+        this.closeModal('modal-bank');
+      } catch (err) {}
+      finally {
+        this.setButtonLoading(submitBtn, false);
+      }
+    },
+
+    _confirmResolver: null,
+    _confirmExpectedText: '',
+    _lastFocusedBeforeModal: null,
+
+    confirmAction(opts = {}) {
+      return new Promise((resolve) => {
+        const modal = document.getElementById('modal-confirm');
+        if (!modal) {
+          resolve(true);
+          return;
+        }
+        this._lastFocusedBeforeModal = document.activeElement || null;
+        this._confirmResolver = resolve;
+        this._confirmExpectedText = String(opts.requireTypedText || '').trim();
+
+        const titleEl = document.getElementById('confirm-modal-title');
+        const msgEl = document.getElementById('confirm-modal-message');
+        const okBtn = document.getElementById('confirm-modal-ok-btn');
+        const cancelBtn = document.getElementById('confirm-modal-cancel-btn');
+        const iconWrap = document.getElementById('confirm-modal-icon-wrap');
+        const typeWrap = document.getElementById('confirm-modal-type-wrap');
+        const typeInput = document.getElementById('confirm-modal-type-input');
+        const expectedEl = document.getElementById('confirm-modal-expected-text');
+
+        if (titleEl) titleEl.innerText = opts.title || 'Konfirmasi Tindakan';
+        if (msgEl) msgEl.innerText = opts.message || 'Apakah Anda yakin ingin melanjutkan?';
+        if (okBtn) {
+          okBtn.innerText = opts.confirmText || 'Lanjutkan';
+          okBtn.className = opts.danger
+            ? 'px-4 py-2 text-xs font-bold rounded-xl bg-rose-600 hover:bg-rose-700 text-white transition-all-fast cursor-pointer touch-target'
+            : 'px-4 py-2 text-xs font-bold rounded-xl btn-primary-ember cursor-pointer touch-target';
+        }
+        if (cancelBtn) cancelBtn.innerText = opts.cancelText || 'Batal';
+        if (iconWrap) {
+          iconWrap.className = opts.danger
+            ? 'w-10 h-10 rounded-xl bg-rose-50 border border-rose-200 text-rose-600 flex items-center justify-center shrink-0'
+            : 'w-10 h-10 rounded-xl bg-papaya-light border border-papaya text-papaya flex items-center justify-center shrink-0';
+        }
+        if (typeWrap && typeInput && expectedEl) {
+          if (this._confirmExpectedText) {
+            expectedEl.innerText = this._confirmExpectedText;
+            typeInput.value = '';
+            typeWrap.classList.remove('hidden');
+          } else {
+            typeWrap.classList.add('hidden');
+            typeInput.value = '';
+          }
+        }
+
+        modal.classList.remove('hidden');
+        this.initLucide();
+        setTimeout(() => {
+          if (this._confirmExpectedText && typeInput) typeInput.focus();
+          else if (okBtn) okBtn.focus();
+        }, 30);
+      });
+    },
+
+    resolveConfirmModal(accepted) {
+      const modal = document.getElementById('modal-confirm');
+      const typeInput = document.getElementById('confirm-modal-type-input');
+      if (accepted && this._confirmExpectedText) {
+        const typed = String(typeInput ? typeInput.value : '').trim().toUpperCase();
+        if (typed !== this._confirmExpectedText.toUpperCase()) {
+          API.showToast(`Konfirmasi tidak cocok. Ketik "${this._confirmExpectedText}" untuk melanjutkan.`, 'warning');
+          if (typeInput) typeInput.focus();
+          return;
+        }
+      }
+      if (modal) modal.classList.add('hidden');
+      const resolver = this._confirmResolver;
+      this._confirmResolver = null;
+      this._confirmExpectedText = '';
+      if (this._lastFocusedBeforeModal && typeof this._lastFocusedBeforeModal.focus === 'function') {
+        try { this._lastFocusedBeforeModal.focus(); } catch (e) {}
+      }
+      this._lastFocusedBeforeModal = null;
+      if (typeof resolver === 'function') resolver(Boolean(accepted));
+    },
+
+    async handleDeleteBankAccount(id) {
+      const ok = await this.confirmAction({
+        title: 'Hapus Rekening Bank?',
+        message: 'Rekening ini akan dihapus dari daftar Anda dan tidak lagi tampil di rincian tagihan.',
+        confirmText: 'Ya, Hapus',
+        danger: true
+      });
+      if (!ok) return;
+      this.showLoadingOverlay('Menghapus rekening...');
+      try {
+        await API.call('deleteBankAccount', { bankAccountId: id });
+        API.showToast('Rekening dihapus', 'info');
+        await this.loadSettingsBankList();
+        await this.loadMyBankAccountsModal();
+      } catch (err) {}
+      finally {
+        this.hideLoadingOverlay();
+      }
+    },
+
+    // --- Helper Salin Clipboard ---
+    copyText(text, label = 'Teks') {
+      if (!text) return;
+      const fallbackCopy = (str) => {
+        try {
+          const ta = document.createElement('textarea');
+          ta.value = str;
+          ta.style.position = 'fixed';
+          ta.style.left = '-9999px';
+          ta.style.top = '-9999px';
+          document.body.appendChild(ta);
+          ta.focus();
+          ta.select();
+          const successful = document.execCommand('copy');
+          document.body.removeChild(ta);
+          if (successful) {
+            API.showToast(`${label} berhasil disalin!`, 'success');
+          } else {
+            API.showToast(`Gagal menyalin ${label}`, 'error');
+          }
+        } catch (e) {
+          API.showToast(`Gagal menyalin ${label}`, 'error');
+        }
+      };
+
+      if (navigator.clipboard && window.isSecureContext) {
+        navigator.clipboard.writeText(text).then(() => {
+          API.showToast(`${label} berhasil disalin!`, 'success');
+        }).catch(() => {
+          fallbackCopy(text);
+        });
+      } else {
+        fallbackCopy(text);
+      }
+    },
+
+    copyBankInfo(bank, number, holder, triggerBtn) {
+      const text = `${bank}\nNo: ${number}\na.n: ${holder}`;
+      this.copyText(text, 'Nomor rekening');
+      if (triggerBtn && triggerBtn.innerHTML) {
+        if (!triggerBtn.dataset.origCopyHtml) {
+          triggerBtn.dataset.origCopyHtml = triggerBtn.innerHTML;
+        }
+        triggerBtn.innerHTML = `<i data-lucide="check" class="w-3.5 h-3.5 text-emerald-500 shrink-0"></i><span>Tersalin</span>`;
+        this.initLucide();
+        setTimeout(() => {
+          if (triggerBtn && triggerBtn.dataset.origCopyHtml) {
+            triggerBtn.innerHTML = triggerBtn.dataset.origCopyHtml;
+            delete triggerBtn.dataset.origCopyHtml;
+            this.initLucide();
+          }
+        }, 1500);
+      }
+    },
+
+    async handleExportPdf() {
+      this.showLoadingOverlay('Menyiapkan dokumen PDF...');
+      try {
+        const res = await API.call('generatePdfReport');
+        if (!res || !res.base64) {
+          throw new Error('Gagal menghasilkan file PDF');
+        }
+
+        const byteCharacters = atob(res.base64);
+        const byteNumbers = new Array(byteCharacters.length);
+        for (let i = 0; i < byteCharacters.length; i++) {
+          byteNumbers[i] = byteCharacters.charCodeAt(i);
+        }
+        const byteArray = new Uint8Array(byteNumbers);
+        const blob = new Blob([byteArray], { type: res.mimeType || 'application/pdf' });
+        
+        const blobUrl = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = blobUrl;
+        a.download = res.fileName || res.filename || `Rekap_Satu_Bon_${Date.now()}.pdf`;
+        document.body.appendChild(a);
+        a.click();
+        document.body.removeChild(a);
+        setTimeout(() => URL.revokeObjectURL(blobUrl), 1000);
+
+        API.showToast('Laporan PDF berhasil didownload!', 'success');
+      } catch (err) {
+        API.showToast(err.message || 'Gagal mengekspor PDF', 'error');
+      } finally {
+        this.hideLoadingOverlay();
+      }
+    },
+
+    async handleExportExcel() {
+      this.showLoadingOverlay('Menyiapkan file Excel...');
+      try {
+        const res = await API.call('generateExcelReport');
+        if (!res || !res.base64) {
+          throw new Error('Gagal menghasilkan file Excel');
+        }
+        const byteCharacters = atob(res.base64);
+        const byteNumbers = new Array(byteCharacters.length);
+        for (let i = 0; i < byteCharacters.length; i++) {
+          byteNumbers[i] = byteCharacters.charCodeAt(i);
+        }
+        const blob = new Blob([new Uint8Array(byteNumbers)], { type: res.mimeType || 'application/vnd.ms-excel' });
+        const blobUrl = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = blobUrl;
+        a.download = res.fileName || `Rekap_Satu_Bon_${Date.now()}.xls`;
+        document.body.appendChild(a);
+        a.click();
+        document.body.removeChild(a);
+        setTimeout(() => URL.revokeObjectURL(blobUrl), 1000);
+        API.showToast('File Excel berhasil didownload!', 'success');
+      } catch (err) {
+        API.showToast(err.message || 'Gagal mengekspor Excel', 'error');
+      } finally {
+        this.hideLoadingOverlay();
+      }
+    },
+
+    // Modul Combobox Kelompok, Validasi Username & Biometrik PWA Bridge dipisahkan ke scripts/scripts-auth-extra.html
+  });
+</script>

@@ -289,7 +289,8 @@ test('Task 2.3: scanReceiptOCR, model Gemini 3.8 Flash (Free Tier) + fallback/au
   assert.equal(tested.ok, true);
   assert.equal(tested.modelUsed, 'gemini-3.5-flash-lite');
 
-  const expenseSvc = fs.readFileSync(path.join(__dirname, '../src/services/ExpenseService.js'), 'utf8');
+  const expenseSvc = fs.readFileSync(path.join(__dirname, '../src/services/ExpenseService.js'), 'utf8') +
+    '\n' + fs.readFileSync(path.join(__dirname, '../src/services/ReceiptOcrService.js'), 'utf8');
   const codeJs = fs.readFileSync(path.join(__dirname, '../src/Code.js'), 'utf8');
   assert.ok(expenseSvc.includes('gemini-3.5-flash-lite'), 'ExpenseService.js harus menggunakan model utama cepat gemini-3.5-flash-lite');
   assert.ok(expenseSvc.includes('gemini-flash-latest') && expenseSvc.includes('gemini-3.8-flash'), 'ExpenseService.js harus memiliki fallback gemini-3.8-flash & gemini-flash-latest');
@@ -303,7 +304,13 @@ test('Task 2.3: scanReceiptOCR, model Gemini 3.8 Flash (Free Tier) + fallback/au
   assert.ok(!expenseSvc.includes('gemini-1.5-flash'), 'ExpenseService.js tidak boleh lagi memakai gemini-1.5-flash yang retired');
 
   const splitView = fs.readFileSync(path.join(__dirname, '../src/views/view-split.html'), 'utf8');
-  const splitScripts = fs.readFileSync(path.join(__dirname, '../src/scripts/scripts-split.html'), 'utf8');
+  const splitScripts = [
+    '../src/scripts/scripts-split.html',
+    '../src/scripts/scripts-split-ocr.html',
+    '../src/scripts/scripts-split-wa.html',
+    '../src/scripts/scripts-split-items.html',
+    '../src/scripts/scripts-split-allocation.html'
+  ].map(f => fs.readFileSync(path.join(__dirname, f), 'utf8')).join('\n');
   const expensesScripts = fs.readFileSync(path.join(__dirname, '../src/scripts/scripts-expenses.html'), 'utf8');
   const settingsView = fs.readFileSync(path.join(__dirname, '../src/views/view-settings.html'), 'utf8');
   const addParticipantModal = fs.readFileSync(path.join(__dirname, '../src/modals/modal-add-participant.html'), 'utf8');
@@ -325,7 +332,13 @@ test('Task 2.3: scanReceiptOCR, model Gemini 3.8 Flash (Free Tier) + fallback/au
 
 test('Task 2.4: UI Catat Bon memiliki alokasi menu GoPay, diskon, pool peserta aman, dan Bagikan ke WA di Detail Bon', () => {
   const splitView = fs.readFileSync(path.join(__dirname, '../src/views/view-split.html'), 'utf8');
-  const splitScripts = fs.readFileSync(path.join(__dirname, '../src/scripts/scripts-split.html'), 'utf8');
+  const splitScripts = [
+    '../src/scripts/scripts-split.html',
+    '../src/scripts/scripts-split-ocr.html',
+    '../src/scripts/scripts-split-wa.html',
+    '../src/scripts/scripts-split-items.html',
+    '../src/scripts/scripts-split-allocation.html'
+  ].map(f => fs.readFileSync(path.join(__dirname, f), 'utf8')).join('\n');
   const expensesScripts = fs.readFileSync(path.join(__dirname, '../src/scripts/scripts-expenses.html'), 'utf8');
 
   assert.ok(splitView.includes('id="split-discount-amount"'), 'view-split.html harus memiliki input diskon');
@@ -345,7 +358,13 @@ test('Task 2.4: UI Catat Bon memiliki alokasi menu GoPay, diskon, pool peserta a
 
 test('Task 2.5: Progressive Disclosure Catat Bon, Panduan Accordion Inline, dan Ikon PWA Solar Ember', () => {
   const splitView = fs.readFileSync(path.join(__dirname, '../src/views/view-split.html'), 'utf8');
-  const splitScripts = fs.readFileSync(path.join(__dirname, '../src/scripts/scripts-split.html'), 'utf8');
+  const splitScripts = [
+    '../src/scripts/scripts-split.html',
+    '../src/scripts/scripts-split-ocr.html',
+    '../src/scripts/scripts-split-wa.html',
+    '../src/scripts/scripts-split-items.html',
+    '../src/scripts/scripts-split-allocation.html'
+  ].map(f => fs.readFileSync(path.join(__dirname, f), 'utf8')).join('\n');
   const homeView = fs.readFileSync(path.join(__dirname, '../src/views/view-home.html'), 'utf8');
   const pwaModal = fs.readFileSync(path.join(__dirname, '../src/modals/modal-pwa-guide.html'), 'utf8');
   const pwaIndex = fs.readFileSync(path.join(__dirname, '../pwa-wrapper/index.html'), 'utf8');
@@ -396,7 +415,13 @@ test('Task 2.6: PWA SW v2, Motion Slider, Login Rapat, Sharing Per Unit (Cilok 1
   const stylesCss = fs.readFileSync(path.join(__dirname, '../src/styles/styles.html'), 'utf8');
   const authView = fs.readFileSync(path.join(__dirname, '../src/views/view-auth.html'), 'utf8');
   const splitView = fs.readFileSync(path.join(__dirname, '../src/views/view-split.html'), 'utf8');
-  const splitScripts = fs.readFileSync(path.join(__dirname, '../src/scripts/scripts-split.html'), 'utf8');
+  const splitScripts = [
+    '../src/scripts/scripts-split.html',
+    '../src/scripts/scripts-split-ocr.html',
+    '../src/scripts/scripts-split-wa.html',
+    '../src/scripts/scripts-split-items.html',
+    '../src/scripts/scripts-split-allocation.html'
+  ].map(f => fs.readFileSync(path.join(__dirname, f), 'utf8')).join('\n');
 
   assert.ok(swJs.includes('satubon-pwa-v17'), 'pwa-wrapper/sw.js harus naik ke cache v17');
   const pwaHeaders = fs.readFileSync(path.join(__dirname, '../pwa-wrapper/_headers'), 'utf8');
@@ -623,12 +648,12 @@ test('Task 2.7: PDF Khusus Admin, Leading Zero Rekening, Login Username/Biometri
   assert.equal(resetGrpRes.success, true);
   assert.equal(resetGrpRes.tableName, 'GROUPS');
 
-  // Guardrail UI @80
-  const quickPinModal = fs.readFileSync(path.join(__dirname, '../src/modals/modal-quick-pin.html'), 'utf8');
+  // Guardrail UI @80 (modal-quick-pin.html sudah dibersihkan sebagai dead code)
+  const adminStudioHtml = fs.readFileSync(path.join(__dirname, '../src/scripts/scripts-admin-studio.html'), 'utf8');
+  const allAdminScriptsHtml = adminScriptsHtml + '\n' + adminStudioHtml;
   const topbarHtml = fs.readFileSync(path.join(__dirname, '../src/components/comp-topbar.html'), 'utf8');
   const stylesHtml = fs.readFileSync(path.join(__dirname, '../src/styles/styles.html'), 'utf8');
-  assert.ok(quickPinModal.includes('id="modal-quick-pin"') && quickPinModal.includes('pressQuickPinDigit'), 'modal-quick-pin.html harus menyediakan Numpad 6 digit');
-  assert.ok(adminScriptsHtml.includes('handleResetCurrentEntityTable(') && adminScriptsHtml.includes("document.createElement('tr')") && adminScriptsHtml.includes('stroke="#E11D48"') && adminScriptsHtml.includes('stroke="#F25C19"') && !adminScriptsHtml.includes('sticky right-0'), 'Database Studio Admin harus merender baris via DOM API createElement, SVG eksplisit #E11D48/#F25C19, kolom Aksi di kiri tanpa sticky right-0, dan mendukung Reset Per Tabel');
+  assert.ok(allAdminScriptsHtml.includes('handleResetCurrentEntityTable(') && allAdminScriptsHtml.includes("document.createElement('tr')") && allAdminScriptsHtml.includes('stroke="#E11D48"') && allAdminScriptsHtml.includes('stroke="#F25C19"') && !allAdminScriptsHtml.includes('sticky right-0'), 'Database Studio Admin harus merender baris via DOM API createElement, SVG eksplisit #E11D48/#F25C19, kolom Aksi di kiri tanpa sticky right-0, dan mendukung Reset Per Tabel');
   assert.ok(adminView.includes('id="btn-admin-reset-table"') && adminView.includes('value="GROUPS"') && adminView.includes('id="admin-entity-cards-mobile"'), 'view-admin.html harus menyediakan tombol Reset Tabel, pilihan tabel GROUPS, dan kontainer kartu mobile Database Studio');
   assert.ok(settingsHtml.includes('max-w-3xl mx-auto') && settingsHtml.includes('Login Biometrik'), 'view-settings.html harus memakai layout single-column simetris & kartu Login Biometrik');
   assert.ok(!adminScriptsHtml.includes('xmlns="http://'), 'scripts-admin.html tidak boleh mengandung xmlns="http:// agar tidak dipotong oleh GAS HtmlService');

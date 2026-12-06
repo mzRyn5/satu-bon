@@ -4,7 +4,7 @@ const fs = require('fs');
 const path = require('path');
 
 test('PWA Bug: updateCategoryExpense does not call renderCategoryExpenses on text/formula input', () => {
-  const scriptsSplit = fs.readFileSync(path.join(__dirname, '../src/scripts/scripts-split.html'), 'utf8');
+  const scriptsSplit = fs.readFileSync(path.join(__dirname, '../src/scripts/scripts-split-items.html'), 'utf8');
 
   // Verify that updateCategoryExpense does not destructively re-render container on text input
   const updateCatFnMatch = scriptsSplit.match(/updateCategoryExpense\s*\([^)]*\)\s*\{([\s\S]*?)\n\s{4}\}/);

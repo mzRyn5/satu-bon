@@ -13,7 +13,8 @@ test('M2 Security: State exposes escapeHtml & escapeJsAttr and critical renderer
   const stateHtml = fs.readFileSync(path.join(process.cwd(), 'src/scripts/scripts-state.html'), 'utf8');
   const apiHtml = fs.readFileSync(path.join(process.cwd(), 'src/scripts/scripts-api.html'), 'utf8');
   const expensesHtml = fs.readFileSync(path.join(process.cwd(), 'src/scripts/scripts-expenses.html'), 'utf8');
-  const mainHtml = fs.readFileSync(path.join(process.cwd(), 'src/scripts/scripts-main.html'), 'utf8');
+  const mainHtml = fs.readFileSync(path.join(process.cwd(), 'src/scripts/scripts-main.html'), 'utf8') +
+    '\n' + fs.readFileSync(path.join(process.cwd(), 'src/scripts/scripts-pwa-bank.html'), 'utf8');
 
   assert.ok(stateHtml.includes('escapeHtml(') && stateHtml.includes('escapeJsAttr('), 'State must define escapeHtml and escapeJsAttr');
   assert.ok(apiHtml.includes('State.escapeHtml(message)'), 'showToast must escape HTML message');

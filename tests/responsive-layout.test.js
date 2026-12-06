@@ -10,13 +10,13 @@ test('Global styles enforce overflow-x clipping and responsive viewport boundari
 });
 
 test('renderBillItems avoids rigid widths that overflow 360px screens in sharing mode', () => {
-  const scriptsHtml = fs.readFileSync(path.join(process.cwd(), 'src/scripts/scripts-split.html'), 'utf-8');
+  const scriptsHtml = fs.readFileSync(path.join(process.cwd(), 'src/scripts/scripts-split-items.html'), 'utf-8');
   assert.ok(!scriptsHtml.includes('relative flex-1 sm:w-44 shrink-0'), 'Should remove conflicting flex-1 sm:w-44 shrink-0');
   assert.ok(scriptsHtml.includes('item-subtotal-'), 'Subtotal element exists');
 });
 
 test('renderParticipantCards has ellipsis constraint on menu dropdown and headers', () => {
-  const scriptsHtml = fs.readFileSync(path.join(process.cwd(), 'src/scripts/scripts-split.html'), 'utf-8');
+  const scriptsHtml = fs.readFileSync(path.join(process.cwd(), 'src/scripts/scripts-split-allocation.html'), 'utf-8');
   assert.ok(scriptsHtml.includes('select-item-for-'), 'Dropdown exists');
   assert.ok(scriptsHtml.includes('min-w-0'), 'Must contain min-w-0 for flex children');
 });
