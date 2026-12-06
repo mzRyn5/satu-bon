@@ -482,7 +482,6 @@
       <div class="install-text">
         <div class="install-title-row">
           <h4>Pasang Satu Bon</h4>
-          <span class="install-badge">APP</span>
         </div>
         <p>Akses instan fullscreen di layar utama</p>
       </div>
@@ -531,12 +530,22 @@
     }
 
     let activeBioAbortController = null;
+    let activeBioPromise = null;
     let lastIframeSource = null;
 
     function abortPendingBiometric() {
       if (activeBioAbortController) {
         try { activeBioAbortController.abort(); } catch (e) {}
         activeBioAbortController = null;
+      }
+    }
+
+    async function waitForPreviousBiometricClear() {
+      const prevPromise = activeBioPromise;
+      abortPendingBiometric();
+      if (prevPromise) {
+        try { await prevPromise; } catch (e) {}
+        await new Promise((r) => setTimeout(r, 150));
       }
     }
 
@@ -649,6 +658,8 @@
             if (settled || fallbackShown || !overlay || !btnGo || !btnCancel) return false;
             fallbackShown = true;
             if (watchdogTimer) { clearTimeout(watchdogTimer); watchdogTimer = null; }
+            // Batalkan request menggantung LEBIH AWAL saat overlay tampil agar FIDO2 Android selesai melepas lock sebelum user mengetuk Lanjutkan
+            abortPendingBiometric();
             if (titleEl && titleText) titleEl.textContent = titleText;
             overlay.classList.add('open');
 
@@ -661,54 +672,66 @@
               if (overlay) overlay.classList.remove('open');
               btnGo.onclick = null;
               btnCancel.onclick = null;
-              abortPendingBiometric();
+              await waitForPreviousBiometricClear();
               const freshController = typeof AbortController !== 'undefined' ? new AbortController() : null;
               activeBioAbortController = freshController;
               try {
                 try { window.focus(); } catch (e) {}
-                const retryRes = await execFn(freshController);
+                const retryPromise = execFn(freshController);
+                activeBioPromise = retryPromise;
+                const retryRes = await retryPromise;
                 finishOk(retryRes);
               } catch (retryErr) {
                 finishErr(retryErr);
               } finally {
                 if (activeBioAbortController === freshController) activeBioAbortController = null;
+                if (activeBioPromise) activeBioPromise = null;
               }
             };
             return true;
           };
 
-          // Mulai percobaan langsung (1 ketuk tanpa popup jika browser mengizinkan)
-          abortPendingBiometric();
-          setTimeout(async () => {
+          const startFirstAttempt = async () => {
+            if (activeBioPromise || activeBioAbortController) {
+              await waitForPreviousBiometricClear();
+            }
             if (settled) return;
             const firstController = typeof AbortController !== 'undefined' ? new AbortController() : null;
             activeBioAbortController = firstController;
             const startedAt = Date.now();
             try { window.focus(); } catch (e) {}
 
-            // Watchdog 2.5 detik: jika sensor diam karena fokus terjebak di iframe GAS, tampilkan tombol tap top-level
+            // Watchdog 1.8 detik: jika sensor tidak muncul karena fokus iframe, langsung abort lock & tampilkan tap top-level
             watchdogTimer = setTimeout(() => {
               if (!settled && document.visibilityState === 'visible') {
                 openTopLevelFallback();
               }
-            }, 2500);
+            }, 1800);
 
             try {
-              const res = await execFn(firstController);
+              const firstPromise = execFn(firstController);
+              activeBioPromise = firstPromise;
+              const res = await firstPromise;
               finishOk(res);
             } catch (firstErr) {
-              if (fallbackShown) return; // Aborted because user triggered top-level fallback
+              if (fallbackShown) return;
               const elapsed = Date.now() - startedAt;
               const errName = firstErr && firstErr.name ? String(firstErr.name) : '';
+              const errMsg = firstErr && firstErr.message ? String(firstErr.message) : '';
+              const isPendingErr = /pending/i.test(errMsg) || errName === 'OperationError';
               const isInstantGestureBlock = elapsed < 800 && (errName === 'NotAllowedError' || errName === 'SecurityError');
-              if (isInstantGestureBlock && openTopLevelFallback()) {
+              if ((isInstantGestureBlock || isPendingErr) && openTopLevelFallback()) {
                 return;
               }
               finishErr(firstErr);
             } finally {
               if (activeBioAbortController === firstController) activeBioAbortController = null;
+              if (activeBioPromise) activeBioPromise = null;
             }
-          }, 30);
+          };
+
+          // Jalankan langsung pada tick yang sama agar user gesture tidak terputus
+          startFirstAttempt();
         });
       };
 

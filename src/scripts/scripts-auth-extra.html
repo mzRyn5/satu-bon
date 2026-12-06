@@ -278,7 +278,7 @@
         const reqId = 'bio_' + Date.now() + '_' + Math.random().toString(36).slice(2, 6);
         const timer = setTimeout(() => {
           delete this._pwaBioPending[reqId];
-          reject(new Error('Timeout menunggu respon biometrik dari aplikasi PWA. Pastikan file pwa-wrapper terbaru sudah aktif.'));
+          reject(new Error('Timeout menunggu respon biometrik. Silakan coba lagi.'));
         }, 65000);
         this._pwaBioPending[reqId] = {
           resolve: (res) => {
@@ -460,14 +460,14 @@
               throw new Error((res && res.error) || 'Registrasi sidik jari dibatalkan.');
             }
             await saveRegisteredDevice(res.credentialId, res.transports);
-            API.showToast('Login Biometrik berhasil diaktifkan di PWA!', 'success');
+            API.showToast('Login Biometrik berhasil diaktifkan!', 'success');
           } catch (err) {
             API.showToast(err.message || 'Gagal mengaktifkan sidik jari.', 'error');
           }
           return;
         }
 
-        API.showToast('Bridge biometrik belum terdeteksi. Pastikan folder pwa-wrapper/ terbaru sudah di-upload ulang ke Netlify lalu buka ulang PWA.', 'info');
+        API.showToast('Biometrik hanya tersedia jika dibuka dari aplikasi yang terpasang.', 'info');
       } finally {
         this._bioBusy = false;
         if (btn) btn.disabled = false;
@@ -512,7 +512,7 @@
           });
           if (!res || !res.ok) throw new Error((res && res.error) || 'Verifikasi biometrik gagal.');
         } else {
-          throw new Error('Bridge biometrik PWA belum siap.');
+          throw new Error('Sensor biometrik belum siap. Muat ulang halaman lalu coba lagi.');
         }
 
         if (saved.biometricToken && saved.credentialId) {
