@@ -177,6 +177,9 @@ const AdminService = {
     };
 
     Database.insertRow(CONFIG.TABLES.USERS.name, newUser);
+    if (newUser.group_name) {
+      try { AuthService.ensureGroupExists(newUser.group_name, adminUserId); } catch (e) {}
+    }
 
     Database.insertRow(CONFIG.TABLES.AUDIT_LOGS.name, {
       audit_id: Database.generateUUID(),
@@ -237,6 +240,9 @@ const AdminService = {
     }
 
     Database.updateRowById(CONFIG.TABLES.USERS.name, 'user_id', targetUserId, updateFields);
+    if (updateFields.group_name) {
+      try { AuthService.ensureGroupExists(updateFields.group_name, adminUserId); } catch (e) {}
+    }
 
     Database.insertRow(CONFIG.TABLES.AUDIT_LOGS.name, {
       audit_id: Database.generateUUID(),
@@ -366,7 +372,7 @@ const AdminService = {
     const tableConfig = Object.values(CONFIG.TABLES).find(t => t.name === tableName);
     if (!tableConfig) throw new Error(`Tabel entitas '${tableName}' tidak ditemukan`);
 
-    const rows = Database.getTableRows(tableConfig.name);
+    let rows = Database.getTableRows(tableConfig.name);
     let columns = tableConfig.columns.slice();
     let unusedCount = 0;
     let groupMemberCounts = null;
@@ -374,11 +380,29 @@ const AdminService = {
     if (tableConfig.name === CONFIG.TABLES.GROUPS.name) {
       groupMemberCounts = {};
       const allUsers = Database.getTableRows(CONFIG.TABLES.USERS.name);
+      const existingGroupKeys = new Set(
+        rows.map(g => String(g.normalized_name || g.name || '').trim().toLowerCase()).filter(Boolean)
+      );
+      let backfilledAny = false;
       allUsers.forEach(u => {
         if (u.status === CONFIG.USER_STATUS.SUSPENDED || u.status === CONFIG.USER_STATUS.DELETED) return;
-        const g = String(u.group_name || '').trim().toLowerCase();
-        if (g) groupMemberCounts[g] = (groupMemberCounts[g] || 0) + 1;
+        const gRaw = String(u.group_name || '').trim();
+        const gKey = gRaw.toLowerCase();
+        if (gKey) {
+          groupMemberCounts[gKey] = (groupMemberCounts[gKey] || 0) + 1;
+          // Auto-backfill kelompok dari user lama yang belum tercatat di tabel GROUPS
+          if (!existingGroupKeys.has(gKey)) {
+            try {
+              AuthService.ensureGroupExists(gRaw, adminUserId);
+              existingGroupKeys.add(gKey);
+              backfilledAny = true;
+            } catch (e) {}
+          }
+        }
       });
+      if (backfilledAny) {
+        rows = Database.getTableRows(tableConfig.name, { bypassCache: true });
+      }
       columns = columns.concat(['member_count']);
     }
 

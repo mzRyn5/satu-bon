@@ -572,3 +572,32 @@ test('Groups & Admin History: GROUPS member_count + cleanupUnusedGroups, and Sup
   assert.ok(homeHtml.includes('id="split-admin-group-filter"'), 'view-home must include Super Admin group filter dropdown');
   assert.ok(!expensesJs.includes('Tanpa Kelompok'), 'Admin group filter must not include Tanpa Kelompok option');
 });
+
+
+test('GROUPS auto-backfill from existing USERS & case-sensitive login', () => {
+  const { ctx, tablesData } = loadGasSandbox({
+    tables: {
+      USERS: [
+        { user_id: 'adm', email: 'adm@gmail.com', username: 'Admin', role: 'SUPER_ADMIN', status: 'ACTIVE', display_name: 'Admin', group_name: '' },
+        { user_id: 'u1', email: 'alice@gmail.com', username: 'alice', role: 'USER', status: 'ACTIVE', display_name: 'Alice', group_name: 'Tim Lama' }
+      ],
+      GROUPS: [],
+      BANK_ACCOUNTS: [], EXPENSES: [], EXPENSE_SHARES: [], REIMBURSEMENTS: [], AUDIT_LOGS: [], DEVICE_CREDENTIALS: []
+    }
+  });
+  tablesData.USERS[1].password_hash = ctx.AuthService.hashPasswordV2('Secret123');
+
+  // 1. Opening GROUPS auto-backfills existing user's group_name into GROUPS table
+  const grpRes = ctx.AdminService.getTableData('adm', 'GROUPS');
+  assert.equal(grpRes.rows.length, 1);
+  assert.equal(grpRes.rows[0].name, 'Tim Lama');
+  assert.equal(grpRes.rows[0].member_count, '1 Anggota');
+
+  // 2. Login is strictly case-sensitive on email & username
+  assert.throws(() => ctx.AuthService.login('Alice', 'Secret123'), /Email atau password salah/);
+  assert.throws(() => ctx.AuthService.login('ALICE@gmail.com', 'Secret123'), /Email atau password salah/);
+  const okUsername = ctx.AuthService.login('alice', 'Secret123');
+  assert.equal(okUsername.user.user_id, 'u1');
+  const okEmail = ctx.AuthService.login('alice@gmail.com', 'Secret123');
+  assert.equal(okEmail.user.user_id, 'u1');
+});

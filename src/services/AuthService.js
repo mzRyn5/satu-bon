@@ -630,13 +630,14 @@ const AuthService = {
    * @returns {Object}
    */
   login(identifier, password) {
-    const cleanId = String(identifier || '').trim().toLowerCase().replace(/^@+/, '');
-    if (!cleanId) {
+    const rawId = String(identifier || '').trim().replace(/^@+/, '');
+    if (!rawId) {
       throw new Error('Username/email dan password wajib diisi');
     }
 
     // Brute-force protection: maks 5x gagal login per identifier dalam 15 menit
-    const rateKey = 'login_fail_' + this._computeSha256(cleanId).slice(0, 24);
+    // Key tetap lowercase agar tidak bisa dibypass dengan variasi kapitalisasi
+    const rateKey = 'login_fail_' + this._computeSha256(rawId.toLowerCase()).slice(0, 24);
     let cache = null;
     try {
       if (typeof CacheService !== 'undefined') {
@@ -660,15 +661,16 @@ const AuthService = {
     };
 
     const allUsers = Database.queryRows(CONFIG.TABLES.USERS.name, () => true);
+    // Pencocokan Case-Sensitive pada email & username
     let users = allUsers.filter(u =>
-      String(u.email || '').toLowerCase() === cleanId ||
-      (u.username && String(u.username).toLowerCase() === cleanId)
+      String(u.email || '').trim() === rawId ||
+      (u.username && String(u.username).trim() === rawId)
     );
 
-    // Fallback untuk akun lama yang belum punya kolom username: cocokkan bagian depan email jika unik
-    if (users.length === 0 && !cleanId.includes('@')) {
+    // Fallback untuk akun lama yang belum punya kolom username: cocokkan bagian depan email (case-sensitive) jika unik
+    if (users.length === 0 && !rawId.includes('@')) {
       const prefixMatches = allUsers.filter(u =>
-        !u.username && String(u.email || '').toLowerCase().split('@')[0] === cleanId
+        !u.username && String(u.email || '').trim().split('@')[0] === rawId
       );
       if (prefixMatches.length === 1) {
         users = prefixMatches;

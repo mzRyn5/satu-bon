@@ -1130,6 +1130,22 @@ const Database = {
   },
 
   /**
+   * Mengambil sheet tabel, atau otomatis membuat tab + header jika tabel terdaftar di CONFIG.TABLES
+   */
+  _getOrCreateTableSheet(ss, tableName) {
+    let sheet = ss.getSheetByName(tableName);
+    if (sheet) return sheet;
+    const schema = Object.values(CONFIG.TABLES || {}).find(t => t.name === tableName);
+    if (!schema || !Array.isArray(schema.columns)) {
+      throw new Error('Tabel ' + tableName + ' tidak ditemukan');
+    }
+    sheet = ss.insertSheet(tableName);
+    sheet.getRange(1, 1, 1, schema.columns.length).setValues([schema.columns]).setFontWeight('bold');
+    try { sheet.setFrozenRows(1); } catch (e) {}
+    return sheet;
+  },
+
+  /**
    * Menambahkan satu baris baru ke tabel (dengan normalisasi otomatis Title Case & formatting)
    * @param {string} tableName
    * @param {Object} rowObject
@@ -1138,8 +1154,7 @@ const Database = {
   insertRow(tableName, rowObject) {
     return this.withWriteLock(() => {
       const ss = this.getSpreadsheet();
-      const sheet = ss.getSheetByName(tableName);
-      if (!sheet) throw new Error('Tabel ' + tableName + ' tidak ditemukan');
+      const sheet = this._getOrCreateTableSheet(ss, tableName);
 
       const cleanRow = this.normalizeRowData(tableName, rowObject);
       let headers = sheet.getRange(1, 1, 1, sheet.getLastColumn()).getValues()[0];
