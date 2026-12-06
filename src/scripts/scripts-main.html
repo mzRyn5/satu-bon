@@ -416,22 +416,7 @@
         if (topbarAvatar) topbarAvatar.innerText = userDisplayName.charAt(0).toUpperCase();
         const greeting = document.getElementById('home-greeting-name');
         if (greeting) greeting.innerText = userDisplayName;
-        const isAdmin = state.currentUser.role === 'SUPER_ADMIN';
-        const pdfBtn = document.getElementById('btn-home-export-pdf');
-        if (pdfBtn) {
-          pdfBtn.classList.toggle('hidden', !isAdmin);
-          pdfBtn.classList.toggle('inline-flex', isAdmin);
-        }
-        const excelBtn = document.getElementById('btn-home-export-excel');
-        if (excelBtn) {
-          excelBtn.classList.toggle('hidden', !isAdmin);
-          excelBtn.classList.toggle('inline-flex', isAdmin);
-        }
       } else {
-        const pdfBtn = document.getElementById('btn-home-export-pdf');
-        if (pdfBtn) { pdfBtn.classList.add('hidden'); pdfBtn.classList.remove('inline-flex'); }
-        const excelBtn = document.getElementById('btn-home-export-excel');
-        if (excelBtn) { excelBtn.classList.add('hidden'); excelBtn.classList.remove('inline-flex'); }
         this.loadPublicGroupsForDatalists();
         this.refreshBiometricUI();
         if (typeof this.restoreRememberedLogin === 'function') {
@@ -464,15 +449,6 @@
           homeBtn.className = 'px-3 py-1.5 rounded-lg text-xs font-bold text-ink bg-surface border border-divider transition-all-fast flex items-center gap-1.5 cursor-pointer';
         } else {
           homeBtn.className = 'px-3 py-1.5 rounded-lg text-xs font-semibold text-muted hover:text-ink hover:bg-surface border border-transparent transition-all-fast flex items-center gap-1.5 cursor-pointer';
-        }
-      }
-
-      const splitBtn = document.getElementById('nav-item-split');
-      if (splitBtn) {
-        if (state.currentView === 'split') {
-          splitBtn.className = 'px-3 py-1.5 rounded-lg text-xs font-bold text-papaya bg-papaya-light border border-papaya transition-all-fast flex items-center gap-1.5 cursor-pointer';
-        } else {
-          splitBtn.className = 'px-3 py-1.5 rounded-lg text-xs font-semibold text-muted hover:text-ink hover:bg-surface border border-transparent transition-all-fast flex items-center gap-1.5 cursor-pointer';
         }
       }
 

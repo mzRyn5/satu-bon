@@ -494,7 +494,7 @@ test('Task 2.7: PDF Khusus Admin, Leading Zero Rekening, Login Username/Biometri
   const authView = fs.readFileSync(path.join(__dirname, '../src/views/view-auth.html'), 'utf8');
   const dbJs = fs.readFileSync(path.join(__dirname, '../src/core/Database.js'), 'utf8');
   assert.ok(!homeView.includes('Precision Ledger'), 'view-home.html tidak boleh menampilkan label Precision Ledger');
-  assert.ok(homeView.includes('id="btn-home-export-pdf"'), 'Tombol Ekspor PDF di view-home.html harus memiliki id="btn-home-export-pdf" yang tersembunyi untuk non-admin');
+  assert.ok(!homeView.includes('id="btn-home-export-pdf"') && !homeView.includes('id="btn-home-export-excel"'), 'Tombol Ekspor PDF & Excel tidak boleh tampil di Beranda (hanya khusus di Panel Admin)');
   assert.ok(adminView.includes('id="admin-panel-overview"') && adminView.includes('id="admin-chart-monthly-trend"'), 'view-admin.html harus memiliki KPI Cards & Grafik Analitik');
   assert.ok(authView.includes('Username atau Email') && authView.includes('id="btn-biometric-login"') && authView.includes('id="reg-group"'), 'view-auth.html harus mendukung login username/email, biometrik, dan input kelompok');
   assert.ok(authView.includes('id="reg-username" required') && authView.includes('id="reg-username-feedback"'), 'view-auth.html harus mewajibkan username & menampilkan feedback rekomendasi');
@@ -594,7 +594,7 @@ test('Task 2.7: PDF Khusus Admin, Leading Zero Rekening, Login Username/Biometri
   const configJs = fs.readFileSync(path.join(__dirname, '../src/core/Config.js'), 'utf8');
   assert.ok(!adminScriptsHtml.includes('data-lucide="edit-2"') && !adminView.includes('data-lucide="edit-3"'), 'Panel Admin tidak boleh memakai ikon Lucide usang edit-2/edit-3');
   assert.ok(!settingsHtml.includes('<span>Tambah Rekening</span>'), 'Tombol Tambah Rekening di Pengaturan harus berbentuk ikon saja');
-  assert.ok(homeView.includes('id="btn-home-export-excel"') && adminView.includes('UI.handleExportExcel()'), 'Tombol Ekspor Excel harus tersedia di Beranda & Panel Admin');
+  assert.ok(!homeView.includes('id="btn-home-export-excel"') && adminView.includes('UI.handleExportPdf()') && adminView.includes('UI.handleExportExcel()'), 'Tombol Ekspor PDF & Excel hanya tersedia di Panel Admin');
   assert.ok(exportSvcJs.includes('_buildMatrixData(') && exportSvcJs.includes('generateExcelReport(') && exportSvcJs.includes('size: A4 landscape') && exportSvcJs.includes('_resolveDisplayName(') && exportSvcJs.includes('<th>Pembayar</th>') && exportSvcJs.includes('table-header-group') && exportSvcJs.includes('page-break-inside: avoid'), 'ExportService.js harus menghasilkan Enterprise PDF matriks landscape & Excel .xls dengan kolom Pembayar dan resolusi nama guest');
   assert.ok(configJs.includes("name: 'GROUPS'") && configJs.includes("'display_name', 'input_value'"), 'Config.js harus mendefinisikan master entity GROUPS dan menyimpan display_name di EXPENSE_SHARES');
 
@@ -631,6 +631,7 @@ test('Task 2.7: PDF Khusus Admin, Leading Zero Rekening, Login Username/Biometri
   assert.ok(adminScriptsHtml.includes('handleResetCurrentEntityTable(') && adminScriptsHtml.includes("document.createElement('tr')") && adminScriptsHtml.includes('stroke="#E11D48"') && adminScriptsHtml.includes('stroke="#F25C19"') && !adminScriptsHtml.includes('sticky right-0'), 'Database Studio Admin harus merender baris via DOM API createElement, SVG eksplisit #E11D48/#F25C19, kolom Aksi di kiri tanpa sticky right-0, dan mendukung Reset Per Tabel');
   assert.ok(adminView.includes('id="btn-admin-reset-table"') && adminView.includes('value="GROUPS"') && adminView.includes('id="admin-entity-cards-mobile"'), 'view-admin.html harus menyediakan tombol Reset Tabel, pilihan tabel GROUPS, dan kontainer kartu mobile Database Studio');
   assert.ok(settingsHtml.includes('max-w-3xl mx-auto') && settingsHtml.includes('Login Biometrik'), 'view-settings.html harus memakai layout single-column simetris & kartu Login Biometrik');
-  assert.ok(homeView.indexOf('id="btn-home-export-pdf"') > homeView.indexOf('<span>Riwayat Bon</span>'), 'Tombol Ekspor PDF & Excel harus berada di header toolbar Riwayat Bon, bukan di samping Catat Bon');
+  assert.ok(!adminScriptsHtml.includes('xmlns="http://'), 'scripts-admin.html tidak boleh mengandung xmlns="http:// agar tidak dipotong oleh GAS HtmlService');
+  assert.ok(topbarHtml.includes('id="nav-item-home"') && !topbarHtml.includes('id="nav-item-split"'), 'Navigasi topbar web cukup Beranda saja tanpa Catat Bon');
   assert.ok(topbarHtml.includes('desktop-only-nav') && stylesHtml.includes('.desktop-only-nav') && !mainHtml.includes("topbarMainNav.classList.add('hidden', 'sm:flex')"), 'Navigasi Beranda versi web harus tampil menggunakan .desktop-only-nav tanpa tertimpa .hidden !important');
 });
