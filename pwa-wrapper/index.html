@@ -79,76 +79,26 @@
       -webkit-overflow-scrolling: touch;
     }
 
-    /* Splash Screen — Solar Ember on Carbon */
-    #splash-screen {
+    /* Slim Top Progress Bar (Menggantikan splash screen ganda — cukup 1 splash native OS PWA) */
+    #top-loader-bar {
       position: fixed;
-      inset: 0;
-      width: 100%;
-      height: 100%;
-      height: 100dvh;
-      background-color: var(--pwa-bg);
-      display: flex;
-      flex-direction: column;
-      align-items: center;
-      justify-content: center;
-      z-index: 20;
-      transition: opacity 0.35s ease, visibility 0.35s ease;
+      top: 0;
+      left: 0;
+      right: 0;
+      height: 3px;
+      z-index: 25;
+      overflow: hidden;
+      background: transparent;
+      transition: opacity 0.25s ease, visibility 0.25s ease;
     }
-
-    #splash-screen.hidden-splash {
+    #top-loader-bar.hidden-loader {
       opacity: 0;
       visibility: hidden;
       pointer-events: none;
     }
-
-    .splash-logo-wrap {
-      width: 84px;
-      height: 84px;
-      border-radius: 22px;
-      overflow: hidden;
-      background: #0F141E;
-      border: 1px solid rgba(255, 255, 255, 0.12);
-      display: flex;
-      align-items: center;
-      justify-content: center;
-      box-shadow: 0 14px 36px rgba(242, 78, 30, 0.24);
-    }
-
-    .splash-logo-img {
-      width: 100%;
-      height: 100%;
-      object-fit: cover;
-      display: block;
-    }
-
-    .splash-title {
-      font-size: 20px;
-      font-weight: 800;
-      color: var(--pwa-ink);
-      margin-top: 16px;
-      letter-spacing: -0.02em;
-    }
-
-    .splash-subtitle {
-      font-size: 12px;
-      font-weight: 500;
-      color: var(--pwa-muted);
-      margin-top: 4px;
-    }
-
-    .splash-loader-track {
-      margin-top: 22px;
-      width: 112px;
-      height: 4px;
-      border-radius: 999px;
-      background: var(--pwa-border);
-      overflow: hidden;
-    }
-
-    .splash-loader-bar {
+    .top-loader-fill {
       width: 45%;
       height: 100%;
-      border-radius: 999px;
       background: var(--pwa-gradient);
       animation: sb-slide 1.15s cubic-bezier(0.4, 0, 0.2, 1) infinite;
     }
@@ -255,93 +205,12 @@
       padding: 4px;
       line-height: 1;
     }
-
-    /* Top-Level Biometric Gesture Sheet (Solar Ember on Carbon) */
-    #biometric-sheet {
-      position: fixed;
-      inset: 0;
-      z-index: 60;
-      background: rgba(11, 13, 17, 0.72);
-      backdrop-filter: blur(6px);
-      display: none;
-      align-items: flex-end;
-      justify-content: center;
-      padding: 16px;
-      padding-bottom: max(20px, env(safe-area-inset-bottom));
-    }
-    #biometric-sheet.open {
-      display: flex;
-    }
-    .bio-card {
-      width: 100%;
-      max-width: 380px;
-      background: var(--pwa-surface);
-      border: 1px solid var(--pwa-border);
-      border-radius: 20px;
-      padding: 22px 20px 18px;
-      text-align: center;
-      box-shadow: 0 18px 48px rgba(0, 0, 0, 0.32);
-    }
-    .bio-icon-wrap {
-      width: 56px;
-      height: 56px;
-      border-radius: 16px;
-      background: var(--pwa-gradient);
-      color: #ffffff;
-      margin: 0 auto 12px;
-      display: flex;
-      align-items: center;
-      justify-content: center;
-      box-shadow: 0 10px 24px rgba(242, 78, 30, 0.28);
-    }
-    .bio-title {
-      font-size: 16px;
-      font-weight: 800;
-      color: var(--pwa-ink);
-      margin-bottom: 4px;
-    }
-    .bio-desc {
-      font-size: 12px;
-      color: var(--pwa-muted);
-      line-height: 1.5;
-      margin-bottom: 18px;
-    }
-    .bio-btn-primary {
-      width: 100%;
-      padding: 12px 16px;
-      border: 0;
-      border-radius: 12px;
-      background: var(--pwa-gradient);
-      color: #ffffff;
-      font-size: 13px;
-      font-weight: 800;
-      cursor: pointer;
-    }
-    .bio-btn-cancel {
-      width: 100%;
-      margin-top: 8px;
-      padding: 10px 16px;
-      border: 1px solid var(--pwa-border);
-      border-radius: 12px;
-      background: transparent;
-      color: var(--pwa-muted);
-      font-size: 12px;
-      font-weight: 700;
-      cursor: pointer;
-    }
   </style>
 </head>
 <body>
 
-  <!-- Loading Splash Screen -->
-  <div id="splash-screen">
-    <div class="splash-logo-wrap">
-      <img src="icons/icon-192.png" alt="Satu Bon" class="splash-logo-img" />
-    </div>
-    <h1 class="splash-title">Satu Bon</h1>
-    <p class="splash-subtitle">Semua bon, beres bareng.</p>
-    <div class="splash-loader-track"><div class="splash-loader-bar"></div></div>
-  </div>
+  <!-- Slim Top Loading Bar (Tanpa splash screen kedua) -->
+  <div id="top-loader-bar"><div class="top-loader-fill"></div></div>
 
   <!-- Fullscreen Edge-to-Edge Application Iframe (Google Apps Script Backend) -->
   <iframe
@@ -350,29 +219,6 @@
     title="Satu Bon Application"
     allow="geolocation; camera; clipboard-read; clipboard-write; publickey-credentials-get *; publickey-credentials-create *;"
   ></iframe>
-
-  <!-- Top-Level Biometric Gesture Sheet (Memenuhi syarat user gesture WebAuthn Chrome Android & Safari iOS) -->
-  <div id="biometric-sheet" role="dialog" aria-modal="true" aria-labelledby="bio-sheet-title">
-    <div class="bio-card">
-      <div class="bio-icon-wrap">
-        <svg width="28" height="28" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">
-          <path d="M12 10a2 2 0 0 0-2 2c0 1.02-.1 2.51-.26 4"/>
-          <path d="M14 13.12c0 2.38 0 6.38-1 8.88"/>
-          <path d="M17.29 21.02c.12-.6.43-2.3.5-3.02"/>
-          <path d="M2 12a10 10 0 0 1 18-6"/>
-          <path d="M2 16h.01"/>
-          <path d="M21.8 16c.2-2 .131-5.354 0-6"/>
-          <path d="M5 19.5C5.5 18 6 15 6 12a6 6 0 0 1 .34-2"/>
-          <path d="M8.65 22c.21-.66.45-1.32.57-2"/>
-          <path d="M9 6.8a6 6 0 0 1 9 5.2v2"/>
-        </svg>
-      </div>
-      <div id="bio-sheet-title" class="bio-title">Verifikasi Sidik Jari / Face ID</div>
-      <div id="bio-sheet-desc" class="bio-desc">Ketuk tombol di bawah untuk memunculkan sensor biometrik perangkat Anda.</div>
-      <button type="button" id="btn-bio-confirm" class="bio-btn-primary">Verifikasi Sekarang</button>
-      <button type="button" id="btn-bio-cancel" class="bio-btn-cancel">Batal</button>
-    </div>
-  </div>
 
   <!-- Install PWA Floating Banner (Solar Ember on Carbon) -->
   <div id="install-banner">
@@ -394,15 +240,15 @@
 
   <script>
     const appFrame = document.getElementById('app-frame');
-    const splash = document.getElementById('splash-screen');
+    const topLoader = document.getElementById('top-loader-bar');
 
-    function hideSplash() {
-      if (splash) splash.classList.add('hidden-splash');
+    function hideTopLoader() {
+      if (topLoader) topLoader.classList.add('hidden-loader');
     }
 
     if (appFrame) {
-      appFrame.addEventListener('load', () => setTimeout(hideSplash, 260));
-      setTimeout(hideSplash, 6000);
+      appFrame.addEventListener('load', () => setTimeout(hideTopLoader, 180));
+      setTimeout(hideTopLoader, 5000);
     }
 
     // Sinkronisasi tema Light/Dark & postMessage Biometric Bridge (WebAuthn Top-Level Origin untuk PWA)
@@ -439,123 +285,57 @@
         return;
       }
 
-      const bioSheet = document.getElementById('biometric-sheet');
-      const bioTitle = document.getElementById('bio-sheet-title');
-      const bioDesc = document.getElementById('bio-sheet-desc');
-      const bioConfirm = document.getElementById('btn-bio-confirm');
-      const bioCancel = document.getElementById('btn-bio-cancel');
-
-      const openBioGestureSheet = (titleText, descText, runWebAuthn) => {
-        if (!bioSheet || !bioConfirm || !bioCancel) {
-          reply({ type: 'SATUBON_BIO_RESULT', ok: false, error: 'Overlay biometrik tidak tersedia.' });
-          return;
-        }
-        if (bioTitle) bioTitle.textContent = titleText;
-        if (bioDesc) bioDesc.textContent = descText;
-        bioSheet.classList.add('open');
-
-        const cleanup = () => {
-          bioSheet.classList.remove('open');
-          bioConfirm.onclick = null;
-          bioCancel.onclick = null;
-        };
-
-        bioCancel.onclick = () => {
-          cleanup();
-          reply({ type: 'SATUBON_BIO_RESULT', ok: false, error: 'Verifikasi sidik jari dibatalkan.' });
-        };
-
-        bioConfirm.onclick = async () => {
-          bioConfirm.disabled = true;
-          bioConfirm.textContent = 'Memindai...';
-          try {
-            const out = await runWebAuthn();
-            cleanup();
-            reply(Object.assign({ type: 'SATUBON_BIO_RESULT', ok: true }, out || {}));
-          } catch (err) {
-            cleanup();
-            reply({ type: 'SATUBON_BIO_RESULT', ok: false, error: (err && err.message) || 'Verifikasi biometrik gagal.' });
-          } finally {
-            bioConfirm.disabled = false;
-            bioConfirm.textContent = 'Verifikasi Sekarang';
-          }
-        };
-      };
-
-      const runDirectFirstWithSheetFallback = async (titleText, descText, runWebAuthn) => {
-        const startedAt = Date.now();
-        try {
-          const out = await runWebAuthn();
-          reply(Object.assign({ type: 'SATUBON_BIO_RESULT', ok: true }, out || {}));
-          return;
-        } catch (directErr) {
-          const elapsed = Date.now() - startedAt;
-          const errName = String((directErr && directErr.name) || '');
-          const isStrictGestureBlock = elapsed < 450 && (errName === 'NotAllowedError' || errName === 'SecurityError');
-          if (!isStrictGestureBlock) {
-            reply({ type: 'SATUBON_BIO_RESULT', ok: false, error: (directErr && directErr.message) || 'Verifikasi sidik jari dibatalkan.' });
-            return;
-          }
-        }
-        // Fallback sheet hanya muncul bila browser mewajibkan tap langsung di top-level (mis. iOS Safari)
-        openBioGestureSheet(titleText, descText, runWebAuthn);
-      };
-
       if (msg.type === 'SATUBON_BIO_REGISTER') {
-        runDirectFirstWithSheetFallback(
-          'Aktifkan Sidik Jari / Face ID',
-          'Ketuk tombol di bawah untuk mendaftarkan biometrik perangkat ini pada Satu Bon.',
-          async () => {
-            if (!window.PublicKeyCredential || !navigator.credentials) {
-              throw new Error('Perangkat tidak mendukung autentikasi biometrik.');
-            }
-            const challenge = new Uint8Array(32);
-            window.crypto.getRandomValues(challenge);
-            const cred = await navigator.credentials.create({
-              publicKey: {
-                challenge: challenge,
-                rp: { name: 'Satu Bon' },
-                user: {
-                  id: new TextEncoder().encode(String(msg.userId || 'satubon_user')),
-                  name: String(msg.email || 'user@satubon'),
-                  displayName: String(msg.displayName || 'Pengguna Satu Bon')
-                },
-                pubKeyCredParams: [{ type: 'public-key', alg: -7 }, { type: 'public-key', alg: -257 }],
-                authenticatorSelection: { authenticatorAttachment: 'platform', userVerification: 'required' },
-                timeout: 60000
-              }
-            });
-            if (!cred || !cred.rawId) throw new Error('Registrasi biometrik dibatalkan.');
-            const credIdB64 = btoa(String.fromCharCode(...new Uint8Array(cred.rawId)));
-            return { credentialId: credIdB64 };
+        try {
+          if (!window.PublicKeyCredential || !navigator.credentials) {
+            throw new Error('Perangkat tidak mendukung autentikasi biometrik.');
           }
-        );
+          const challenge = new Uint8Array(32);
+          window.crypto.getRandomValues(challenge);
+          const cred = await navigator.credentials.create({
+            publicKey: {
+              challenge: challenge,
+              rp: { name: 'Satu Bon' },
+              user: {
+                id: new TextEncoder().encode(String(msg.userId || 'satubon_user')),
+                name: String(msg.email || 'user@satubon'),
+                displayName: String(msg.displayName || 'Pengguna Satu Bon')
+              },
+              pubKeyCredParams: [{ type: 'public-key', alg: -7 }, { type: 'public-key', alg: -257 }],
+              authenticatorSelection: { authenticatorAttachment: 'platform', userVerification: 'required' },
+              timeout: 60000
+            }
+          });
+          if (!cred || !cred.rawId) throw new Error('Registrasi biometrik dibatalkan.');
+          const credIdB64 = btoa(String.fromCharCode(...new Uint8Array(cred.rawId)));
+          reply({ type: 'SATUBON_BIO_RESULT', ok: true, credentialId: credIdB64 });
+        } catch (err) {
+          reply({ type: 'SATUBON_BIO_RESULT', ok: false, error: (err && err.message) || 'Gagal mengaktifkan sidik jari.' });
+        }
         return;
       }
 
       if (msg.type === 'SATUBON_BIO_AUTH') {
-        runDirectFirstWithSheetFallback(
-          'Masuk dengan Sidik Jari / Face ID',
-          'Ketuk tombol di bawah untuk memverifikasi identitas Anda.',
-          async () => {
-            if (!window.PublicKeyCredential || !navigator.credentials) {
-              throw new Error('Perangkat tidak mendukung autentikasi biometrik.');
-            }
-            const challenge = new Uint8Array(32);
-            window.crypto.getRandomValues(challenge);
-            const rawIdBytes = Uint8Array.from(atob(String(msg.credentialId || '')), c => c.charCodeAt(0));
-            const assertion = await navigator.credentials.get({
-              publicKey: {
-                challenge: challenge,
-                allowCredentials: [{ type: 'public-key', id: rawIdBytes }],
-                userVerification: 'required',
-                timeout: 60000
-              }
-            });
-            if (!assertion) throw new Error('Verifikasi sidik jari dibatalkan.');
-            return {};
+        try {
+          if (!window.PublicKeyCredential || !navigator.credentials) {
+            throw new Error('Perangkat tidak mendukung autentikasi biometrik.');
           }
-        );
+          const challenge = new Uint8Array(32);
+          window.crypto.getRandomValues(challenge);
+          const rawIdBytes = Uint8Array.from(atob(String(msg.credentialId || '')), c => c.charCodeAt(0));
+          const assertion = await navigator.credentials.get({
+            publicKey: {
+              challenge: challenge,
+              allowCredentials: [{ type: 'public-key', id: rawIdBytes }],
+              userVerification: 'required',
+              timeout: 60000
+            }
+          });
+          if (!assertion) throw new Error('Verifikasi sidik jari dibatalkan.');
+          reply({ type: 'SATUBON_BIO_RESULT', ok: true });
+        } catch (err) {
+          reply({ type: 'SATUBON_BIO_RESULT', ok: false, error: (err && err.message) || 'Verifikasi sidik jari gagal.' });
+        }
       }
     });
 

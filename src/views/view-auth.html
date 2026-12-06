@@ -137,16 +137,17 @@
           </label>
         </div>
 
-        <button type="submit" class="w-full py-3 rounded-xl btn-primary-ember font-bold text-sm touch-target flex items-center justify-center gap-2 cursor-pointer">
-          <span>Masuk ke Akun</span>
-          <i data-lucide="arrow-right" class="w-4 h-4 text-white"></i>
-        </button>
+        <div class="flex items-center gap-2">
+          <button type="submit" class="flex-1 py-3 rounded-xl btn-primary-ember font-bold text-sm touch-target flex items-center justify-center gap-2 cursor-pointer">
+            <span>Masuk ke Akun</span>
+            <i data-lucide="arrow-right" class="w-4 h-4 text-white"></i>
+          </button>
 
-        <!-- Tombol Login Sidik Jari / Face ID (Aktif di perangkat HP / PWA yang sudah mengaktifkan biometrik) -->
-        <button type="button" id="btn-biometric-login" onclick="UI.handleBiometricLogin()" class="hidden w-full py-2.5 rounded-xl btn-secondary-carbon font-bold text-xs touch-target flex items-center justify-center gap-2 cursor-pointer">
-          <i data-lucide="fingerprint" class="w-4 h-4 text-papaya"></i>
-          <span>Masuk dengan Sidik Jari / Face ID</span>
-        </button>
+          <!-- Tombol Ikon Biometrik (Hanya ikon sidik jari sejajar tombol Masuk) -->
+          <button type="button" id="btn-biometric-login" onclick="UI.handleBiometricLogin()" class="hidden shrink-0 w-12 h-12 rounded-xl btn-secondary-carbon flex items-center justify-center cursor-pointer touch-target" title="Masuk dengan Sidik Jari / Face ID" aria-label="Masuk dengan Sidik Jari / Face ID">
+            <i data-lucide="fingerprint" class="w-5 h-5 text-papaya"></i>
+          </button>
+        </div>
       </form>
 
       <!-- Form Register -->

@@ -398,7 +398,7 @@ test('Task 2.6: PWA SW v2, Motion Slider, Login Rapat, Sharing Per Unit (Cilok 1
   const splitView = fs.readFileSync(path.join(__dirname, '../src/views/view-split.html'), 'utf8');
   const splitScripts = fs.readFileSync(path.join(__dirname, '../src/scripts/scripts-split.html'), 'utf8');
 
-  assert.ok(swJs.includes('satubon-pwa-v5'), 'pwa-wrapper/sw.js harus naik ke cache v5');
+  assert.ok(swJs.includes('satubon-pwa-v6'), 'pwa-wrapper/sw.js harus naik ke cache v6');
   assert.ok(stylesCss.includes('@keyframes sbGuideSlideIn'), 'styles.html harus memiliki animasi motion slider panduan');
   assert.ok(stylesCss.includes('@keyframes sbMockupFloat') && stylesCss.includes('@keyframes sbMockupScan') && stylesCss.includes('@keyframes sbMockupFill'), 'styles.html harus memiliki keyframe animasi mockup panduan');
   const homeView = fs.readFileSync(path.join(__dirname, '../src/views/view-home.html'), 'utf8');
@@ -517,7 +517,8 @@ test('Task 2.7: PDF Khusus Admin, Leading Zero Rekening, Login Username/Biometri
   const pwaIndexHtml = fs.readFileSync(path.join(__dirname, '../pwa-wrapper/index.html'), 'utf8');
   const authExtraJs = fs.readFileSync(path.join(__dirname, '../src/scripts/scripts-auth-extra.html'), 'utf8');
   assert.ok(!pwaGuideModal.includes('>PWA</span>'), 'modal-pwa-guide.html tidak boleh menampilkan badge PWA');
-  assert.ok(pwaIndexHtml.includes('SATUBON_BIO_REGISTER') && pwaIndexHtml.includes('SATUBON_BIO_AUTH') && pwaIndexHtml.includes('runDirectFirstWithSheetFallback'), 'pwa-wrapper/index.html harus memiliki Direct-First Biometric Trigger');
+  assert.ok(pwaIndexHtml.includes('SATUBON_BIO_REGISTER') && pwaIndexHtml.includes('SATUBON_BIO_AUTH') && !pwaIndexHtml.includes('id="biometric-sheet"') && !pwaIndexHtml.includes('id="splash-screen"'), 'pwa-wrapper/index.html harus memanggil biometrik langsung tanpa popup tambahan dan tanpa splash screen ganda');
+  assert.ok(!authView.includes('<span>Masuk dengan Sidik Jari / Face ID</span>'), 'view-auth.html harus menampilkan tombol ikon biometrik saja sejajar tombol Masuk');
   assert.ok(authExtraJs.includes('_pingPwaBiometricBridge(') && authExtraJs.includes("API.call('loginWithBiometric'"), 'scripts-auth-extra.html harus memakai loginWithBiometric persisten');
 
   // 10. Uji persistent biometric device token tetap bisa login meski sudah logout
