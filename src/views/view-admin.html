@@ -236,9 +236,10 @@
       </div>
     </div>
 
-    <!-- Tabel Pengguna -->
+    <!-- Tabel Pengguna (Responsif: Tabel di Desktop, Kartu di HP/PWA) -->
     <div class="bg-canvas border border-divider rounded-2xl overflow-hidden shadow-sm">
-      <div class="overflow-x-auto">
+      <!-- Mode Desktop: Tabel Pengguna -->
+      <div class="admin-studio-desktop overflow-x-auto">
         <table class="w-full text-left text-xs">
           <thead class="bg-surface border-b border-divider text-muted uppercase text-[10px] tracking-wider">
             <tr>
@@ -255,6 +256,12 @@
           </tbody>
         </table>
       </div>
+
+      <!-- Mode Mobile / PWA: Kartu Ringkas per Pengguna (Setara Database Studio) -->
+      <div id="admin-users-cards-mobile" class="admin-studio-mobile p-3 space-y-2.5">
+        <!-- Kartu pengguna dinamis -->
+      </div>
+
       <div id="admin-users-empty" class="hidden text-center py-8 text-xs text-muted">
         Tidak ada data pengguna yang sesuai dengan filter pencarian.
       </div>

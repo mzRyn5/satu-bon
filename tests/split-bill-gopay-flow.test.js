@@ -365,8 +365,8 @@ test('Task 2.5: Progressive Disclosure Catat Bon, Panduan Accordion Inline, dan 
   const authView = fs.readFileSync(path.join(__dirname, '../src/views/view-auth.html'), 'utf8');
   const stylesCss = fs.readFileSync(path.join(__dirname, '../src/styles/styles.html'), 'utf8');
   const configJs = fs.readFileSync(path.join(__dirname, '../src/core/Config.js'), 'utf8');
-  assert.ok(authView.includes('max-w-md lg:max-w-3xl mx-auto'), 'view-auth.html harus memusatkan kartu login dengan mx-auto');
-  assert.ok(authView.includes('max-w-sm mx-auto'), 'view-auth.html harus memusatkan form di dalam kolom kanan');
+  assert.ok(authView.includes('w-full max-w-md mx-auto sb-card'), 'view-auth.html harus memusatkan kartu login compact dengan max-w-md mx-auto');
+  assert.ok(!authView.includes('lg:grid-cols-12'), 'view-auth.html tidak boleh memakai lg:grid-cols-12 yang menyisakan space kosong di kanan');
   assert.ok(!authView.includes('100% Klop'), 'view-auth.html tidak boleh menampilkan badge 100% Klop');
   assert.ok(stylesCss.includes('.bg-divider'), 'styles.html harus mendefinisikan .bg-divider untuk garis penghubung stepper');
   assert.ok(!configJs.includes('#ff7a59'), 'Config.js APP_LOGO_URL tidak boleh memakai warna legacy #ff7a59');
@@ -632,6 +632,8 @@ test('Task 2.7: PDF Khusus Admin, Leading Zero Rekening, Login Username/Biometri
   assert.ok(adminView.includes('id="btn-admin-reset-table"') && adminView.includes('value="GROUPS"') && adminView.includes('id="admin-entity-cards-mobile"'), 'view-admin.html harus menyediakan tombol Reset Tabel, pilihan tabel GROUPS, dan kontainer kartu mobile Database Studio');
   assert.ok(settingsHtml.includes('max-w-3xl mx-auto') && settingsHtml.includes('Login Biometrik'), 'view-settings.html harus memakai layout single-column simetris & kartu Login Biometrik');
   assert.ok(!adminScriptsHtml.includes('xmlns="http://'), 'scripts-admin.html tidak boleh mengandung xmlns="http:// agar tidak dipotong oleh GAS HtmlService');
+  assert.ok(authView.includes('w-full max-w-md mx-auto sb-card') && !authView.includes('lg:grid-cols-12'), 'view-auth.html harus memakai single-card compact rata tengah tanpa lg:grid-cols-12');
+  assert.ok(adminView.includes('id="admin-users-cards-mobile"') && adminScriptsHtml.includes("getElementById('admin-users-cards-mobile')"), 'Panel Admin menu Pengguna harus memiliki kontainer & renderer kartu mobile/PWA setara Database Studio');
   assert.ok(topbarHtml.includes('id="nav-item-home"') && !topbarHtml.includes('id="nav-item-split"'), 'Navigasi topbar web cukup Beranda saja tanpa Catat Bon');
   assert.ok(topbarHtml.includes('desktop-only-nav') && stylesHtml.includes('.desktop-only-nav') && !mainHtml.includes("topbarMainNav.classList.add('hidden', 'sm:flex')"), 'Navigasi Beranda versi web harus tampil menggunakan .desktop-only-nav tanpa tertimpa .hidden !important');
 });

@@ -681,17 +681,22 @@
 
     renderAdminUsersTable(users) {
       const tbody = document.getElementById('admin-users-table-body');
+      const mobileContainer = document.getElementById('admin-users-cards-mobile');
       const emptyState = document.getElementById('admin-users-empty');
       if (!tbody) return;
 
       if (!users || users.length === 0) {
         tbody.innerHTML = '';
+        if (mobileContainer) mobileContainer.innerHTML = '';
         if (emptyState) emptyState.classList.remove('hidden');
         return;
       }
       if (emptyState) emptyState.classList.add('hidden');
 
       const myId = State.get().currentUser ? State.get().currentUser.user_id : null;
+      const editIconSvg = '<svg width="14" height="14" style="display:block;width:14px;height:14px;flex-shrink:0;" viewBox="0 0 24 24" fill="none" stroke="#F25C19" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M17 3a2.85 2.83 0 1 1 4 4L7.5 20.5 2 22l1.5-5.5Z"/><path d="m15 5 4 4"/></svg>';
+      const keyIconSvg = '<svg width="14" height="14" style="display:block;width:14px;height:14px;flex-shrink:0;" viewBox="0 0 24 24" fill="none" stroke="#B45309" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="7.5" cy="15.5" r="5.5"/><path d="m21 2-9.6 9.6"/><path d="m15.5 7.5 3 3L22 7l-3-3"/></svg>';
+      const trashIconSvg = '<svg width="14" height="14" style="display:block;width:14px;height:14px;flex-shrink:0;" viewBox="0 0 24 24" fill="none" stroke="#E11D48" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 6h18"/><path d="M19 6v14c0 1-1 2-2 2H7c-1 0-2-1-2-2V6"/><path d="M8 6V4c0-1 1-2 2-2h4c1 0 2 1 2 2v2"/><line x1="10" x2="10" y1="11" y2="17"/><line x1="14" x2="14" y1="11" y2="17"/></svg>';
 
       tbody.innerHTML = users.map(u => {
         const isMe = (u.user_id === myId);
@@ -773,35 +778,179 @@
                 <button 
                   type="button" 
                   onclick="UI.openEditUserModal('${u.user_id}')" 
-                  class="p-1.5 rounded-lg border border-divider bg-canvas hover:bg-surface text-ink transition-all shadow-xs cursor-pointer" 
+                  class="w-7 h-7 rounded-lg border border-divider bg-canvas hover:bg-surface hover:border-papaya inline-flex items-center justify-center transition-all shadow-xs cursor-pointer" 
                   title="Edit Data Pengguna"
                 >
-                  <svg class="w-3.5 h-3.5 text-papaya" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M17 3a2.85 2.83 0 1 1 4 4L7.5 20.5 2 22l1.5-5.5Z"/><path d="m15 5 4 4"/></svg>
+                  ${editIconSvg}
                 </button>
 
                 <button 
                   type="button" 
                   onclick="UI.handleQuickResetUserPassword('${u.user_id}', '${(u.display_name || '').replace(/'/g, "\\'")}', '${u.email}')" 
-                  class="p-1.5 rounded-lg border border-amber-300 bg-amber-50/70 hover:bg-amber-100 text-amber-800 transition-all shadow-xs cursor-pointer" 
+                  class="w-7 h-7 rounded-lg border border-amber-300 bg-amber-50/70 hover:bg-amber-100 inline-flex items-center justify-center transition-all shadow-xs cursor-pointer" 
                   title="Reset Kata Sandi Sementara"
                 >
-                  <i data-lucide="key" class="w-3.5 h-3.5 text-amber-700"></i>
+                  ${keyIconSvg}
                 </button>
 
                 <button 
                   type="button" 
                   onclick="UI.handleDeleteUser('${u.user_id}', '${u.display_name}')" 
-                  class="p-1.5 rounded-lg border border-rose-200 bg-canvas hover:bg-rose-50 text-rose-600 transition-all shadow-xs disabled:opacity-30 disabled:cursor-not-allowed cursor-pointer" 
+                  class="w-7 h-7 rounded-lg border border-rose-200 bg-rose-50/70 hover:bg-rose-100 inline-flex items-center justify-center transition-all shadow-xs disabled:opacity-30 disabled:cursor-not-allowed cursor-pointer" 
                   title="${isMe ? 'Tidak bisa menghapus diri sendiri' : 'Hapus Pengguna'}"
                   ${isMe ? 'disabled' : ''}
                 >
-                  <i data-lucide="trash-2" class="w-3.5 h-3.5"></i>
+                  ${trashIconSvg}
                 </button>
               </div>
             </td>
           </tr>
         `;
       }).join('');
+
+      // Render Kartu Mobile / PWA (Setara Database Studio) via DOM API murni
+      if (mobileContainer) {
+        mobileContainer.innerHTML = '';
+        const frag = document.createDocumentFragment();
+        users.forEach(u => {
+          const isMe = (u.user_id === myId);
+          const isSuperAdmin = (u.role === 'SUPER_ADMIN');
+          const userStatus = String(u.status || 'ACTIVE').trim().toUpperCase();
+          const isActive = (userStatus === 'ACTIVE');
+          const nextStatus = isActive ? 'SUSPENDED' : 'ACTIVE';
+          const dateStr = u.created_at ? new Date(u.created_at).toLocaleDateString('id-ID', { year: 'numeric', month: 'short', day: 'numeric' }) : '-';
+
+          const card = document.createElement('div');
+          card.className = 'p-3.5 rounded-xl border border-divider bg-surface space-y-2.5';
+
+          // Header Kartu: Avatar + Profil di kiri, 3 Tombol Aksi di kanan atas
+          const head = document.createElement('div');
+          head.className = 'flex items-start justify-between gap-2 pb-2.5 border-b border-divider';
+
+          const profileWrap = document.createElement('div');
+          profileWrap.className = 'flex items-center gap-2.5 min-w-0';
+
+          const avatar = document.createElement('div');
+          avatar.className = 'w-8 h-8 rounded-xl bg-papaya-light text-coffee font-extrabold flex items-center justify-center text-xs shadow-xs shrink-0';
+          avatar.textContent = (u.display_name || 'U').charAt(0).toUpperCase();
+
+          const info = document.createElement('div');
+          info.className = 'min-w-0';
+
+          const nameRow = document.createElement('div');
+          nameRow.className = 'text-xs font-bold text-ink flex flex-wrap items-center gap-1';
+          const nameSpan = document.createElement('span');
+          nameSpan.className = 'truncate';
+          nameSpan.textContent = u.display_name || '-';
+          nameRow.appendChild(nameSpan);
+
+          if (isMe) {
+            const meTag = document.createElement('span');
+            meTag.className = 'text-[9px] px-1.5 py-0.5 rounded bg-coffee text-white font-extrabold';
+            meTag.textContent = 'Saya';
+            nameRow.appendChild(meTag);
+          }
+          if (u.group_name) {
+            const grpTag = document.createElement('span');
+            grpTag.className = 'text-[9px] px-1.5 py-0.5 rounded bg-papaya-light text-papaya border border-papaya/40 font-bold';
+            grpTag.textContent = u.group_name;
+            nameRow.appendChild(grpTag);
+          }
+
+          const subInfo = document.createElement('div');
+          subInfo.className = 'text-[10px] text-muted font-mono truncate mt-0.5';
+          subInfo.textContent = (u.username ? '@' + u.username + ' · ' : '') + (u.email || '-');
+
+          info.appendChild(nameRow);
+          info.appendChild(subInfo);
+          profileWrap.appendChild(avatar);
+          profileWrap.appendChild(info);
+
+          const actions = document.createElement('div');
+          actions.className = 'inline-flex items-center gap-1.5 shrink-0';
+
+          const btnEdit = document.createElement('button');
+          btnEdit.type = 'button';
+          btnEdit.className = 'w-7 h-7 rounded-lg border border-divider bg-canvas hover:border-papaya inline-flex items-center justify-center shadow-xs cursor-pointer';
+          btnEdit.title = 'Edit Data Pengguna';
+          btnEdit.setAttribute('aria-label', 'Edit Data Pengguna');
+          btnEdit.innerHTML = editIconSvg;
+          btnEdit.addEventListener('click', () => this.openEditUserModal(u.user_id));
+
+          const btnReset = document.createElement('button');
+          btnReset.type = 'button';
+          btnReset.className = 'w-7 h-7 rounded-lg border border-amber-300 bg-amber-50/70 hover:bg-amber-100 inline-flex items-center justify-center shadow-xs cursor-pointer';
+          btnReset.title = 'Reset Kata Sandi Sementara';
+          btnReset.setAttribute('aria-label', 'Reset Kata Sandi Sementara');
+          btnReset.innerHTML = keyIconSvg;
+          btnReset.addEventListener('click', () => this.handleQuickResetUserPassword(u.user_id, u.display_name || '', u.email || ''));
+
+          const btnDel = document.createElement('button');
+          btnDel.type = 'button';
+          btnDel.className = 'w-7 h-7 rounded-lg border border-rose-200 bg-rose-50/70 hover:bg-rose-100 inline-flex items-center justify-center shadow-xs disabled:opacity-30 disabled:cursor-not-allowed cursor-pointer';
+          btnDel.title = isMe ? 'Tidak bisa menghapus diri sendiri' : 'Hapus Pengguna';
+          btnDel.setAttribute('aria-label', 'Hapus Pengguna');
+          btnDel.disabled = isMe;
+          btnDel.innerHTML = trashIconSvg;
+          btnDel.addEventListener('click', () => this.handleDeleteUser(u.user_id, u.display_name || ''));
+
+          actions.appendChild(btnEdit);
+          actions.appendChild(btnReset);
+          actions.appendChild(btnDel);
+
+          head.appendChild(profileWrap);
+          head.appendChild(actions);
+          card.appendChild(head);
+
+          // Footer Kartu: Role Switcher + Status Toggle + Tanggal Terdaftar
+          const foot = document.createElement('div');
+          foot.className = 'flex flex-wrap items-center justify-between gap-2';
+
+          const pills = document.createElement('div');
+          pills.className = 'flex flex-wrap items-center gap-1.5';
+
+          const btnRole = document.createElement('button');
+          btnRole.type = 'button';
+          btnRole.disabled = isMe;
+          btnRole.className = 'px-2.5 py-1 rounded-lg text-[10px] font-extrabold inline-flex items-center gap-1 shadow-xs cursor-pointer disabled:opacity-60 disabled:cursor-not-allowed ' + (
+            isSuperAdmin
+              ? 'bg-coffee text-white'
+              : 'bg-canvas border border-divider text-muted hover:text-coffee'
+          );
+          btnRole.textContent = u.role || 'USER';
+          btnRole.addEventListener('click', () => this.toggleAdminUserRole(u.user_id, isSuperAdmin ? 'USER' : 'SUPER_ADMIN'));
+
+          const btnStatus = document.createElement('button');
+          btnStatus.type = 'button';
+          btnStatus.disabled = isMe;
+          btnStatus.className = 'px-2.5 py-1 rounded-lg text-[10px] font-extrabold inline-flex items-center gap-1.5 shadow-xs cursor-pointer disabled:opacity-60 disabled:cursor-not-allowed ' + (
+            isActive
+              ? 'bg-emerald-50 text-emerald-800 border border-emerald-300'
+              : 'bg-rose-50 text-rose-800 border border-rose-300'
+          );
+          const dot = document.createElement('span');
+          dot.className = 'w-1.5 h-1.5 rounded-full ' + (isActive ? 'bg-emerald-600' : 'bg-rose-600');
+          const statusLbl = document.createElement('span');
+          statusLbl.textContent = userStatus;
+          btnStatus.appendChild(dot);
+          btnStatus.appendChild(statusLbl);
+          btnStatus.addEventListener('click', () => this.toggleUserStatus(u.user_id, nextStatus));
+
+          pills.appendChild(btnRole);
+          pills.appendChild(btnStatus);
+
+          const dateEl = document.createElement('span');
+          dateEl.className = 'text-[10px] text-muted font-mono';
+          dateEl.textContent = dateStr;
+
+          foot.appendChild(pills);
+          foot.appendChild(dateEl);
+          card.appendChild(foot);
+
+          frag.appendChild(card);
+        });
+        mobileContainer.appendChild(frag);
+      }
 
       this.initLucide();
     },
