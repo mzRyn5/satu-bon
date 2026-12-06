@@ -1,7 +1,7 @@
 <script>
   /**
    * scripts/scripts-auth-extra.html — Custom Combobox Kelompok, Validasi & Rekomendasi Username,
-   * Simpan Profil, dan PWA postMessage Biometric Bridge (Sidik Jari / Face ID).
+   * Simpan Profil, dan PWA postMessage Biometric Bridge (Biometrik).
    */
   window.UI = window.UI || {};
   Object.assign(window.UI, {
@@ -400,7 +400,7 @@
         const u = State.get().currentUser;
         if (!u) return;
 
-        const saveRegisteredDevice = async (credIdB64) => {
+        const saveRegisteredDevice = async (credIdB64, transports) => {
           const regRes = await API.call('registerBiometricDevice', { credentialId: credIdB64 });
           if (!regRes || !regRes.biometricToken) {
             throw new Error('Gagal mendaftarkan token biometrik di server.');
@@ -408,6 +408,7 @@
           localStorage.setItem('satubon_biometric_v1', JSON.stringify({
             enabled: true,
             credentialId: credIdB64,
+            transports: Array.isArray(transports) && transports.length > 0 ? transports : ['internal'],
             biometricToken: regRes.biometricToken,
             email: u.email,
             identifier: (u.username || u.email).toLowerCase(),
@@ -434,8 +435,11 @@
             });
             if (cred && cred.rawId) {
               const credIdB64 = btoa(String.fromCharCode(...new Uint8Array(cred.rawId)));
-              await saveRegisteredDevice(credIdB64);
-              API.showToast('Login Sidik Jari / Face ID berhasil diaktifkan di perangkat ini!', 'success');
+              const transports = (cred.response && typeof cred.response.getTransports === 'function')
+                ? cred.response.getTransports()
+                : ['internal'];
+              await saveRegisteredDevice(credIdB64, transports);
+              API.showToast('Login Biometrik berhasil diaktifkan di perangkat ini!', 'success');
             }
           } catch (err) {
             API.showToast('Gagal mengaktifkan biometrik: ' + (err.message || 'dibatalkan'), 'error');
@@ -455,8 +459,8 @@
             if (!res || !res.ok || !res.credentialId) {
               throw new Error((res && res.error) || 'Registrasi sidik jari dibatalkan.');
             }
-            await saveRegisteredDevice(res.credentialId);
-            API.showToast('Login Sidik Jari / Face ID berhasil diaktifkan di PWA!', 'success');
+            await saveRegisteredDevice(res.credentialId, res.transports);
+            API.showToast('Login Biometrik berhasil diaktifkan di PWA!', 'success');
           } catch (err) {
             API.showToast(err.message || 'Gagal mengaktifkan sidik jari.', 'error');
           }
@@ -489,19 +493,24 @@
           const challenge = new Uint8Array(32);
           window.crypto.getRandomValues(challenge);
           const rawIdBytes = Uint8Array.from(atob(saved.credentialId), c => c.charCodeAt(0));
+          const allowItem = { type: 'public-key', id: rawIdBytes.buffer };
+          if (Array.isArray(saved.transports) && saved.transports.length > 0) allowItem.transports = saved.transports;
           const assertion = await navigator.credentials.get({
             publicKey: {
               challenge,
               rpId: window.location.hostname,
-              allowCredentials: [{ type: 'public-key', id: rawIdBytes, transports: ['internal'] }],
+              allowCredentials: [allowItem],
               userVerification: 'preferred',
               timeout: 60000
             }
           });
-          if (!assertion) throw new Error('Verifikasi sidik jari dibatalkan.');
+          if (!assertion) throw new Error('Verifikasi biometrik dibatalkan.');
         } else if (this._pwaBioBridgeSupported) {
-          const res = await this._callPwaBiometricBridge('SATUBON_BIO_AUTH', { credentialId: saved.credentialId });
-          if (!res || !res.ok) throw new Error((res && res.error) || 'Verifikasi sidik jari gagal.');
+          const res = await this._callPwaBiometricBridge('SATUBON_BIO_AUTH', {
+            credentialId: saved.credentialId,
+            transports: Array.isArray(saved.transports) ? saved.transports : undefined
+          });
+          if (!res || !res.ok) throw new Error((res && res.error) || 'Verifikasi biometrik gagal.');
         } else {
           throw new Error('Bridge biometrik PWA belum siap.');
         }

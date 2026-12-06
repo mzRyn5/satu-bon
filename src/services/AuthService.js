@@ -767,7 +767,7 @@ const AuthService = {
   },
 
   /**
-   * Mendaftarkan perangkat biometrik (Sidik Jari / Face ID) milik user yang sedang login
+   * Mendaftarkan perangkat biometrik milik user yang sedang login
    * @param {string} userId
    * @param {string} credentialId
    * @returns {Object} { biometricToken }

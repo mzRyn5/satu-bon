@@ -602,7 +602,7 @@
       const itemizedCats = activeCats.filter(c => this._isItemizedCategory(c));
       if (foodWrap) foodWrap.classList.toggle('hidden', itemizedCats.length === 0);
       if (foodHeading) {
-        foodHeading.innerText = itemizedCats.length > 0 ? `Daftar Item (${itemizedCats.join(' & ')})` : 'Daftar Item';
+        foodHeading.innerText = 'Daftar Item';
       }
       if (badge) {
         badge.innerText = activeCats.length === 1 ? activeCats[0] : `${activeCats.length} Kategori`;

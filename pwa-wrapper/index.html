@@ -505,10 +505,10 @@
     </div>
   </div>
 
-  <!-- Fallback Top-Level User Gesture (Hanya aktif di browser yang memblokir WebAuthn via postMessage) -->
+  <!-- Fallback Top-Level User Gesture (Hanya aktif jika browser memblokir / menunda WebAuthn via postMessage) -->
   <div id="bio-gesture-fallback" role="dialog" aria-modal="true" aria-labelledby="bio-fallback-title">
     <div class="bio-fallback-card">
-      <div id="bio-fallback-title" class="bio-fallback-title">Verifikasi Sidik Jari / Face ID</div>
+      <div id="bio-fallback-title" class="bio-fallback-title">Verifikasi Biometrik</div>
       <p class="bio-fallback-desc">Ketuk tombol di bawah untuk membuka sensor biometrik perangkat Anda.</p>
       <div class="bio-fallback-actions">
         <button id="btn-bio-fallback-cancel" class="btn-bio-cancel" type="button">Batal</button>
@@ -614,55 +614,110 @@
         return;
       }
 
-      const runWebAuthnWithGestureFallback = async (execFn, titleText) => {
-        const startedAt = Date.now();
-        try {
-          return await execFn();
-        } catch (firstErr) {
-          const elapsed = Date.now() - startedAt;
-          const errName = firstErr && firstErr.name ? String(firstErr.name) : '';
-          const isInstantGestureBlock = elapsed < 700 && (errName === 'NotAllowedError' || errName === 'SecurityError');
+      const runWebAuthnWithGestureFallback = (execFn, titleText) => {
+        return new Promise((resolve, reject) => {
+          let settled = false;
+          let fallbackShown = false;
+          let watchdogTimer = null;
           const overlay = document.getElementById('bio-gesture-fallback');
           const titleEl = document.getElementById('bio-fallback-title');
           const btnGo = document.getElementById('btn-bio-fallback-go');
           const btnCancel = document.getElementById('btn-bio-fallback-cancel');
-          if (!isInstantGestureBlock || !overlay || !btnGo || !btnCancel) {
-            throw firstErr;
-          }
-          if (titleEl && titleText) titleEl.textContent = titleText;
-          overlay.classList.add('open');
-          return await new Promise((resolve, reject) => {
-            const cleanup = () => {
-              overlay.classList.remove('open');
+
+          const cleanupFallback = () => {
+            if (watchdogTimer) { clearTimeout(watchdogTimer); watchdogTimer = null; }
+            if (overlay) overlay.classList.remove('open');
+            if (btnGo) btnGo.onclick = null;
+            if (btnCancel) btnCancel.onclick = null;
+          };
+
+          const finishOk = (val) => {
+            if (settled) return;
+            settled = true;
+            cleanupFallback();
+            resolve(val);
+          };
+
+          const finishErr = (err) => {
+            if (settled) return;
+            settled = true;
+            cleanupFallback();
+            reject(err);
+          };
+
+          const openTopLevelFallback = () => {
+            if (settled || fallbackShown || !overlay || !btnGo || !btnCancel) return false;
+            fallbackShown = true;
+            if (watchdogTimer) { clearTimeout(watchdogTimer); watchdogTimer = null; }
+            if (titleEl && titleText) titleEl.textContent = titleText;
+            overlay.classList.add('open');
+
+            btnCancel.onclick = () => {
+              abortPendingBiometric();
+              finishErr(new Error('Verifikasi biometrik dibatalkan.'));
+            };
+
+            btnGo.onclick = async () => {
+              if (overlay) overlay.classList.remove('open');
               btnGo.onclick = null;
               btnCancel.onclick = null;
-            };
-            btnCancel.onclick = () => {
-              cleanup();
-              reject(new Error('Verifikasi biometrik dibatalkan.'));
-            };
-            btnGo.onclick = async () => {
-              cleanup();
+              abortPendingBiometric();
+              const freshController = typeof AbortController !== 'undefined' ? new AbortController() : null;
+              activeBioAbortController = freshController;
               try {
-                const res = await execFn();
-                resolve(res);
+                try { window.focus(); } catch (e) {}
+                const retryRes = await execFn(freshController);
+                finishOk(retryRes);
               } catch (retryErr) {
-                reject(retryErr);
+                finishErr(retryErr);
+              } finally {
+                if (activeBioAbortController === freshController) activeBioAbortController = null;
               }
             };
-          });
-        }
+            return true;
+          };
+
+          // Mulai percobaan langsung (1 ketuk tanpa popup jika browser mengizinkan)
+          abortPendingBiometric();
+          setTimeout(async () => {
+            if (settled) return;
+            const firstController = typeof AbortController !== 'undefined' ? new AbortController() : null;
+            activeBioAbortController = firstController;
+            const startedAt = Date.now();
+            try { window.focus(); } catch (e) {}
+
+            // Watchdog 2.5 detik: jika sensor diam karena fokus terjebak di iframe GAS, tampilkan tombol tap top-level
+            watchdogTimer = setTimeout(() => {
+              if (!settled && document.visibilityState === 'visible') {
+                openTopLevelFallback();
+              }
+            }, 2500);
+
+            try {
+              const res = await execFn(firstController);
+              finishOk(res);
+            } catch (firstErr) {
+              if (fallbackShown) return; // Aborted because user triggered top-level fallback
+              const elapsed = Date.now() - startedAt;
+              const errName = firstErr && firstErr.name ? String(firstErr.name) : '';
+              const isInstantGestureBlock = elapsed < 800 && (errName === 'NotAllowedError' || errName === 'SecurityError');
+              if (isInstantGestureBlock && openTopLevelFallback()) {
+                return;
+              }
+              finishErr(firstErr);
+            } finally {
+              if (activeBioAbortController === firstController) activeBioAbortController = null;
+            }
+          }, 30);
+        });
       };
 
       if (msg.type === 'SATUBON_BIO_REGISTER') {
-        abortPendingBiometric();
-        const controller = typeof AbortController !== 'undefined' ? new AbortController() : null;
-        activeBioAbortController = controller;
         try {
           if (!window.PublicKeyCredential || !navigator.credentials) {
             throw new Error('Perangkat tidak mendukung autentikasi biometrik.');
           }
-          const doCreate = async () => {
+          const doCreate = async (controller) => {
             const challenge = new Uint8Array(32);
             window.crypto.getRandomValues(challenge);
             const createOpts = {
@@ -686,49 +741,71 @@
             if (controller) createOpts.signal = controller.signal;
             return await navigator.credentials.create(createOpts);
           };
-          const cred = await runWebAuthnWithGestureFallback(doCreate, 'Aktifkan Sidik Jari / Face ID');
+          const cred = await runWebAuthnWithGestureFallback(doCreate, 'Aktifkan Biometrik');
           if (!cred || !cred.rawId) throw new Error('Registrasi biometrik dibatalkan.');
           const credIdB64 = btoa(String.fromCharCode(...new Uint8Array(cred.rawId)));
-          reply({ type: 'SATUBON_BIO_RESULT', ok: true, credentialId: credIdB64 });
+          const transports = (cred.response && typeof cred.response.getTransports === 'function')
+            ? cred.response.getTransports()
+            : ['internal'];
+          reply({ type: 'SATUBON_BIO_RESULT', ok: true, credentialId: credIdB64, transports: transports });
         } catch (err) {
-          reply({ type: 'SATUBON_BIO_RESULT', ok: false, error: (err && err.message) || 'Gagal mengaktifkan sidik jari.' });
-        } finally {
-          if (activeBioAbortController === controller) activeBioAbortController = null;
+          reply({ type: 'SATUBON_BIO_RESULT', ok: false, error: (err && err.message) || 'Gagal mengaktifkan biometrik.' });
         }
         return;
       }
 
       if (msg.type === 'SATUBON_BIO_AUTH') {
-        abortPendingBiometric();
-        const controller = typeof AbortController !== 'undefined' ? new AbortController() : null;
-        activeBioAbortController = controller;
         try {
           if (!window.PublicKeyCredential || !navigator.credentials) {
             throw new Error('Perangkat tidak mendukung autentikasi biometrik.');
           }
           const rawIdBytes = Uint8Array.from(atob(String(msg.credentialId || '')), c => c.charCodeAt(0));
-          const doGet = async () => {
+          const savedTransports = Array.isArray(msg.transports) && msg.transports.length > 0 ? msg.transports : null;
+          const buildAllowCred = (withTransports) => {
+            const item = { type: 'public-key', id: rawIdBytes.buffer };
+            if (withTransports && savedTransports) item.transports = savedTransports;
+            return [item];
+          };
+          const doGet = async (controller) => {
             const challenge = new Uint8Array(32);
             window.crypto.getRandomValues(challenge);
             const getOpts = {
               publicKey: {
                 challenge: challenge,
                 rpId: window.location.hostname,
-                allowCredentials: [{ type: 'public-key', id: rawIdBytes, transports: ['internal'] }],
+                allowCredentials: buildAllowCred(Boolean(savedTransports)),
                 userVerification: 'preferred',
                 timeout: 60000
               }
             };
             if (controller) getOpts.signal = controller.signal;
-            return await navigator.credentials.get(getOpts);
+            try {
+              return await navigator.credentials.get(getOpts);
+            } catch (getErr) {
+              const errName = getErr && getErr.name ? String(getErr.name) : '';
+              if (savedTransports && errName !== 'AbortError' && errName !== 'NotAllowedError') {
+                const retryChallenge = new Uint8Array(32);
+                window.crypto.getRandomValues(retryChallenge);
+                const retryOpts = {
+                  publicKey: {
+                    challenge: retryChallenge,
+                    rpId: window.location.hostname,
+                    allowCredentials: buildAllowCred(false),
+                    userVerification: 'preferred',
+                    timeout: 60000
+                  }
+                };
+                if (controller) retryOpts.signal = controller.signal;
+                return await navigator.credentials.get(retryOpts);
+              }
+              throw getErr;
+            }
           };
-          const assertion = await runWebAuthnWithGestureFallback(doGet, 'Masuk dengan Sidik Jari / Face ID');
-          if (!assertion) throw new Error('Verifikasi sidik jari dibatalkan.');
+          const assertion = await runWebAuthnWithGestureFallback(doGet, 'Masuk dengan Biometrik');
+          if (!assertion) throw new Error('Verifikasi biometrik dibatalkan.');
           reply({ type: 'SATUBON_BIO_RESULT', ok: true });
         } catch (err) {
-          reply({ type: 'SATUBON_BIO_RESULT', ok: false, error: (err && err.message) || 'Verifikasi sidik jari gagal.' });
-        } finally {
-          if (activeBioAbortController === controller) activeBioAbortController = null;
+          reply({ type: 'SATUBON_BIO_RESULT', ok: false, error: (err && err.message) || 'Verifikasi biometrik gagal.' });
         }
       }
     });
