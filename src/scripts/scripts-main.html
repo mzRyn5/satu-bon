@@ -775,11 +775,13 @@
 
     updatePWAStatusUI() {
       const isStandalone = Boolean(this._pwaTopStandalone) || window.matchMedia('(display-mode: standalone)').matches || window.navigator.standalone;
+      const pwaCard = document.getElementById('settings-pwa-install-card');
       const statusBadge = document.getElementById('pwa-status-badge');
       const installBtn = document.getElementById('btn-pwa-install');
       const instructions = document.getElementById('pwa-instructions-ios');
 
       if (isStandalone) {
+        if (pwaCard) pwaCard.classList.add('hidden');
         if (statusBadge) {
           statusBadge.className = 'px-2.5 py-0.5 rounded-full text-[11px] font-extrabold bg-emerald-100 text-emerald-800 border border-emerald-300 inline-flex items-center gap-1';
           statusBadge.innerHTML = '<i data-lucide="check-circle" class="w-3.5 h-3.5 text-emerald-600"></i> <span>Aplikasi Terpasang (Standalone)</span>';
@@ -787,6 +789,7 @@
         if (installBtn) installBtn.classList.add('hidden');
         if (instructions) instructions.classList.add('hidden');
       } else {
+        if (pwaCard) pwaCard.classList.remove('hidden');
         if (statusBadge) {
           statusBadge.className = 'px-2.5 py-0.5 rounded-full text-[11px] font-semibold bg-surface text-muted border border-divider';
           statusBadge.innerText = 'Mode Peramban Web';

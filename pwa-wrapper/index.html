@@ -776,7 +776,7 @@
               }
             });
           };
-          const cred = await promptTopLevelGesture('Aktifkan Biometrik', doCreate);
+          const cred = await runWebAuthnWithGestureFallback('Aktifkan Biometrik', doCreate);
           if (!cred || !cred.rawId) throw new Error('Registrasi biometrik dibatalkan.');
           const credIdB64 = btoa(String.fromCharCode(...new Uint8Array(cred.rawId)));
           const transports = (cred.response && typeof cred.response.getTransports === 'function')
@@ -815,8 +815,8 @@
               }
             });
           };
-          // Best Practice WebAuthn lintas-iframe: panggil get() langsung dari klik top-level agar sensor 100% langsung muncul tanpa dialog "Create passkey"
-          const assertion = await promptTopLevelGesture('Masuk dengan Biometrik', doGet);
+          // Panggil get() langsung agar sensor biometrik segera muncul tanpa popup konfirmasi tambahan (fallback hanya jika browser memblokir gesture)
+          const assertion = await runWebAuthnWithGestureFallback('Masuk dengan Biometrik', doGet);
           if (!assertion) throw new Error('Verifikasi biometrik dibatalkan.');
           reply({ type: 'SATUBON_BIO_RESULT', ok: true });
         } catch (err) {
