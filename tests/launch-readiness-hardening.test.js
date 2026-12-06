@@ -915,6 +915,7 @@ test('Food & Belanja Additional Cards Use 1-Line Qty Stepper (No Row Subtotal), 
   const ocrJs = fs.readFileSync(path.join(process.cwd(), 'src/scripts/scripts-split-ocr.html'), 'utf8');
 
   assert.ok(splitJs.includes('_isQtyPriceCategory(catName)') && splitJs.includes('stepCategoryBillRowQty('), 'scripts-split.html must define _isQtyPriceCategory & qty stepper for Makan & Minum / Belanja cards');
+  assert.equal((splitJs.match(/container\.querySelectorAll\('textarea'\)/g) || []).length, 1, 'container.querySelectorAll(textarea) must only appear once inside renderOtherCategoriesForm');
   assert.ok(splitJs.includes('autoGrowTextarea(') && itemsJs.includes('UI.autoGrowTextarea(this)'), 'Item names in Step 1 must auto-wrap via autoGrowTextarea without row subtotal');
   assert.ok(!itemsJs.includes('id="item-subtotal-'), 'renderBillItems must not render per-row subtotal');
   assert.ok(allocJs.includes('setCustomExpenseAllocationMode(') && allocJs.includes('stepCustomExpenseParticipantUnit('), 'Step 3 must provide Bagi Rata & Per Unit allocation for Food/Belanja cards');

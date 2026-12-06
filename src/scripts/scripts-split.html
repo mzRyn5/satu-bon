@@ -705,7 +705,6 @@
           </span>
         `;
       }).join('');
-      container.querySelectorAll('textarea').forEach(ta => this.autoGrowTextarea(ta));
     },
 
     addCategoryBillRow(catName, silent = false) {
@@ -1660,7 +1659,6 @@
         const isMe = (uid === myId);
         return `<option value="${uid}" ${uid === currentPayer ? 'selected' : ''}>${name}${isMe ? ' (Saya)' : ''}</option>`;
       }).join('');
-      container.querySelectorAll('textarea').forEach(ta => this.autoGrowTextarea(ta));
     },
 
     handlePayerChange(val) {
