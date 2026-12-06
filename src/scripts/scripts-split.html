@@ -712,11 +712,25 @@
         this._itemizedState.categoryFees[catName] = {
           taxEnabled: false,
           taxRate: 0,
+          taxMode: 'ALL',
+          taxParticipantIds: [],
           serviceEnabled: false,
           serviceAmount: 0,
+          serviceMode: 'ALL',
+          serviceParticipantIds: [],
           discountEnabled: false,
-          discountAmount: 0
+          discountAmount: 0,
+          discountMode: 'ALL',
+          discountParticipantIds: []
         };
+      } else {
+        const cf = this._itemizedState.categoryFees[catName];
+        if (!cf.taxMode) cf.taxMode = 'ALL';
+        if (!Array.isArray(cf.taxParticipantIds)) cf.taxParticipantIds = [];
+        if (!cf.serviceMode) cf.serviceMode = 'ALL';
+        if (!Array.isArray(cf.serviceParticipantIds)) cf.serviceParticipantIds = [];
+        if (!cf.discountMode) cf.discountMode = 'ALL';
+        if (!Array.isArray(cf.discountParticipantIds)) cf.discountParticipantIds = [];
       }
       return this._itemizedState.categoryFees[catName];
     },
@@ -738,6 +752,7 @@
       if (!this._categoryFeeAccordionOpen) this._categoryFeeAccordionOpen = {};
       this._categoryFeeAccordionOpen[catName] = true;
       this.renderOtherCategoriesForm();
+      this.renderOptionalFeeTargets();
       this.calculateItemizedLivePreview();
       this.initLucide();
     },
@@ -1084,21 +1099,106 @@
       this.calculateItemizedLivePreview();
     },
 
+    _optionalFeeTargetsExpanded: false,
+
+    toggleOptionalFeeTargetsPanel() {
+      this._optionalFeeTargetsExpanded = !this._optionalFeeTargetsExpanded;
+      this.renderOptionalFeeTargets();
+      this.initLucide();
+    },
+
+    setCategoryFeeTargetMode(catName, feeKey, mode) {
+      const cf = this._ensureCategoryFee(catName);
+      const modeProp = feeKey + 'Mode';
+      const idsProp = feeKey + 'ParticipantIds';
+      cf[modeProp] = (mode === 'CUSTOM') ? 'CUSTOM' : 'ALL';
+      if (cf[modeProp] === 'CUSTOM' && (!Array.isArray(cf[idsProp]) || cf[idsProp].length === 0)) {
+        cf[idsProp] = [...(this._itemizedState.participantIds || [])];
+      }
+      this._optionalFeeTargetsExpanded = true;
+      this.renderOptionalFeeTargets();
+      this.calculateItemizedLivePreview();
+      this.initLucide();
+    },
+
+    toggleCategoryFeeTargetParticipant(catName, feeKey, userId) {
+      const cf = this._ensureCategoryFee(catName);
+      const idsProp = feeKey + 'ParticipantIds';
+      const list = Array.isArray(cf[idsProp]) ? cf[idsProp] : [];
+      if (list.includes(userId)) {
+        cf[idsProp] = list.filter(id => id !== userId);
+      } else {
+        cf[idsProp] = [...list, userId];
+      }
+      this._optionalFeeTargetsExpanded = true;
+      this.renderOptionalFeeTargets();
+      this.calculateItemizedLivePreview();
+      this.initLucide();
+    },
+
     renderOptionalFeeTargets() {
       const box = document.getElementById('split-optional-fees-target-box');
       if (!box) return;
       const cfg = this._ensureFeeConfig();
-      const activeFees = [
-        { key: 'tax', label: 'Pajak / PPN', icon: 'percent' },
-        { key: 'service', label: 'Service Charge', icon: 'concierge-bell' },
-        { key: 'discount', label: 'Diskon / Promo', icon: 'tag' }
-      ].filter(f => cfg[f.key] && cfg[f.key].enabled);
+      const activeCats = this._itemizedState.activeCategories || ['Makan & Minum'];
+      const itemizedCats = activeCats.filter(c => this._isItemizedCategory(c));
+      const nonItemizedCats = activeCats.filter(c => !this._isItemizedCategory(c));
+      const foodCatLabel = itemizedCats.length > 0 ? itemizedCats.join(' & ') : 'Makan & Minum';
 
-      if (activeFees.length === 0) {
+      const feeDefs = [
+        { key: 'tax', label: 'Pajak / PPN' },
+        { key: 'service', label: 'Service Charge' },
+        { key: 'discount', label: 'Diskon / Promo' }
+      ];
+
+      // Kumpulkan daftar grup kategori yang punya minimal 1 biaya opsional aktif
+      const categoryGroups = [];
+
+      if (itemizedCats.length > 0) {
+        const foodActiveFees = feeDefs
+          .filter(f => cfg[f.key] && cfg[f.key].enabled)
+          .map(f => ({
+            key: f.key,
+            label: f.label,
+            mode: cfg[f.key].mode || 'ALL',
+            participantIds: cfg[f.key].participantIds || []
+          }));
+        if (foodActiveFees.length > 0) {
+          categoryGroups.push({
+            catName: foodCatLabel,
+            isItemized: true,
+            fees: foodActiveFees
+          });
+        }
+      }
+
+      nonItemizedCats.forEach(cat => {
+        const cf = this._ensureCategoryFee(cat);
+        const catActiveFees = feeDefs
+          .filter(f => Boolean(cf[f.key + 'Enabled']))
+          .map(f => ({
+            key: f.key,
+            label: f.label,
+            mode: cf[f.key + 'Mode'] || 'ALL',
+            participantIds: cf[f.key + 'ParticipantIds'] || []
+          }));
+        if (catActiveFees.length > 0) {
+          categoryGroups.push({
+            catName: cat,
+            isItemized: false,
+            fees: catActiveFees
+          });
+        }
+      });
+
+      if (categoryGroups.length === 0) {
         box.classList.add('hidden');
         box.innerHTML = '';
         return;
       }
+
+      const hasAnyCustom = categoryGroups.some(g => g.fees.some(f => f.mode === 'CUSTOM'));
+      const isExpanded = Boolean(this._optionalFeeTargetsExpanded || hasAnyCustom);
 
       const allKnown = this._getKnownParticipantsPool();
       const activeIds = this._itemizedState.participantIds || [];
@@ -1106,42 +1206,82 @@
 
       box.classList.remove('hidden');
       box.innerHTML = `
-        <div class="flex items-center justify-between">
-          <h4 class="text-xs font-bold text-ink uppercase tracking-wider flex items-center gap-1.5">
-            <i data-lucide="sliders-horizontal" class="w-3.5 h-3.5 text-papaya"></i>
-            <span>Pembebanan Biaya Opsional</span>
-          </h4>
-          <span class="text-[11px] text-muted">Pilih siapa saja yang terkena</span>
-        </div>
-        <div class="space-y-2">
-          ${activeFees.map(f => {
-            const fc = cfg[f.key];
-            const isCustom = fc.mode === 'CUSTOM';
-            const selectedSet = new Set(fc.participantIds || []);
-            return `
-              <div class="p-3 rounded-xl border border-divider bg-surface space-y-2">
-                <div class="flex items-center justify-between gap-2">
-                  <span class="text-xs font-bold text-ink">${f.label}</span>
-                  <div class="p-0.5 rounded-lg bg-canvas border border-divider inline-flex items-center gap-0.5 text-[10px]">
-                    <button type="button" onclick="UI.setFeeTargetMode('${f.key}', 'ALL')" class="px-2 py-0.5 rounded-md font-bold cursor-pointer transition-all-fast ${!isCustom ? 'bg-papaya-light text-papaya' : 'text-muted hover:text-ink'}">Semua Pemesan</button>
-                    <button type="button" onclick="UI.setFeeTargetMode('${f.key}', 'CUSTOM')" class="px-2 py-0.5 rounded-md font-bold cursor-pointer transition-all-fast ${isCustom ? 'bg-papaya-light text-papaya' : 'text-muted hover:text-ink'}">Pilih Teman</button>
+        <div class="p-3 rounded-xl border border-divider bg-surface/60 space-y-2.5">
+          <div class="flex items-center justify-between gap-2">
+            <div class="min-w-0">
+              <h4 class="text-xs font-bold text-ink uppercase tracking-wider flex items-center gap-1.5">
+                <i data-lucide="sliders-horizontal" class="w-3.5 h-3.5 text-papaya shrink-0"></i>
+                <span class="truncate">Pembebanan Biaya Opsional</span>
+              </h4>
+              <p class="text-[11px] text-muted mt-0.5">
+                ${hasAnyCustom ? 'Sebagian diatur manual per kategori' : 'Otomatis ikut pemesan di kategori masing-masing'}
+              </p>
+            </div>
+            <button
+              type="button"
+              onclick="UI.toggleOptionalFeeTargetsPanel()"
+              class="px-2.5 py-1 rounded-lg border border-divider bg-canvas hover:border-papaya text-[11px] font-bold text-ink inline-flex items-center gap-1 shrink-0 cursor-pointer transition-all-fast"
+            >
+              <span>${isExpanded ? 'Tutup' : 'Ubah'}</span>
+              <i data-lucide="chevron-down" class="w-3.5 h-3.5 text-muted transition-transform duration-200" style="${isExpanded ? 'transform: rotate(180deg);' : ''}"></i>
+            </button>
+          </div>
+
+          ${isExpanded ? `
+            <div class="space-y-3 pt-2 border-t border-divider">
+              ${categoryGroups.map(grp => {
+                const safeCatHtml = State.escapeHtml(grp.catName);
+                const safeCatJs = State.escapeJsAttr(grp.catName);
+                return `
+                  <div class="space-y-1.5">
+                    <div class="text-[10px] font-extrabold uppercase tracking-wider text-papaya flex items-center gap-1.5">
+                      <span class="w-1.5 h-1.5 rounded-full bg-papaya shrink-0"></span>
+                      <span>${safeCatHtml}</span>
+                    </div>
+                    <div class="space-y-1.5">
+                      ${grp.fees.map(f => {
+                        const isCustom = f.mode === 'CUSTOM';
+                        const selectedSet = new Set(f.participantIds || []);
+                        const onAll = grp.isItemized
+                          ? `UI.setFeeTargetMode('${f.key}', 'ALL')`
+                          : `UI.setCategoryFeeTargetMode('${safeCatJs}', '${f.key}', 'ALL')`;
+                        const onCustom = grp.isItemized
+                          ? `UI.setFeeTargetMode('${f.key}', 'CUSTOM')`
+                          : `UI.setCategoryFeeTargetMode('${safeCatJs}', '${f.key}', 'CUSTOM')`;
+                        return `
+                          <div class="p-2.5 rounded-xl border border-divider bg-canvas space-y-2">
+                            <div class="flex items-center justify-between gap-2">
+                              <span class="text-xs font-bold text-ink">${f.label}</span>
+                              <div class="p-0.5 rounded-lg bg-surface border border-divider inline-flex items-center gap-0.5 text-[10px]">
+                                <button type="button" onclick="${onAll}" class="px-2 py-0.5 rounded-md font-bold cursor-pointer transition-all-fast ${!isCustom ? 'bg-papaya-light text-papaya' : 'text-muted hover:text-ink'}">Pemesan Kategori</button>
+                                <button type="button" onclick="${onCustom}" class="px-2 py-0.5 rounded-md font-bold cursor-pointer transition-all-fast ${isCustom ? 'bg-papaya-light text-papaya' : 'text-muted hover:text-ink'}">Pilih Teman</button>
+                              </div>
+                            </div>
+                            ${isCustom ? `
+                              <div class="flex flex-wrap gap-1.5 pt-0.5">
+                                ${participants.map(p => {
+                                  const checked = selectedSet.has(p.user_id);
+                                  const safeUidJs = State.escapeJsAttr(p.user_id);
+                                  const onToggleP = grp.isItemized
+                                    ? `UI.toggleFeeTargetParticipant('${f.key}', '${safeUidJs}')`
+                                    : `UI.toggleCategoryFeeTargetParticipant('${safeCatJs}', '${f.key}', '${safeUidJs}')`;
+                                  return `
+                                    <button type="button" onclick="${onToggleP}" class="px-2.5 py-1 rounded-full text-[11px] font-bold border transition-all-fast cursor-pointer ${checked ? 'border-papaya bg-papaya-light text-papaya' : 'border-divider bg-surface text-muted hover:text-ink'}">
+                                      ${checked ? '✓ ' : ''}${State.escapeHtml(p.display_name)}
+                                    </button>
+                                  `;
+                                }).join('')}
+                              </div>
+                            ` : ''}
+                          </div>
+                        `;
+                      }).join('')}
+                    </div>
                   </div>
-                </div>
-                ${isCustom ? `
-                  <div class="flex flex-wrap gap-1.5 pt-0.5">
-                    ${participants.map(p => {
-                      const checked = selectedSet.has(p.user_id);
-                      return `
-                        <button type="button" onclick="UI.toggleFeeTargetParticipant('${f.key}', '${p.user_id}')" class="px-2.5 py-1 rounded-full text-[11px] font-bold border transition-all-fast cursor-pointer ${checked ? 'border-papaya bg-papaya-light text-papaya' : 'border-divider bg-canvas text-muted hover:text-ink'}">
-                          ${checked ? '✓ ' : ''}${State.escapeHtml(p.display_name)}
-                        </button>
-                      `;
-                    }).join('')}
-                  </div>
-                ` : ''}
-              </div>
-            `;
-          }).join('')}
+                `;
+              }).join('')}
+            </div>
+          ` : ''}
         </div>
       `;
     },
@@ -1855,7 +1995,7 @@
 
       const breakdowns = this._itemizedState.userBreakdowns || {};
       const participantsPayload = allParticipants.map(p => {
-        const bd = breakdowns[p.user_id] || { finalShare: 0, items: [], discountShare: 0, taxShare: 0, serviceShare: 0, otherShares: [] };
+        const bd = breakdowns[p.user_id] || { finalShare: 0, items: [], discountShare: 0, taxShare: 0, serviceShare: 0, otherShares: [], categoryFeeShares: {} };
         return {
           user_id: p.user_id,
           display_name: p.display_name,
@@ -1864,7 +2004,8 @@
           discount_share: bd.discountShare || 0,
           tax_share: bd.taxShare || 0,
           service_share: bd.serviceShare || 0,
-          other_shares: bd.otherShares || []
+          other_shares: bd.otherShares || [],
+          category_fee_shares: bd.categoryFeeShares || {}
         };
       });
 

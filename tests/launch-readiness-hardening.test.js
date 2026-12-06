@@ -776,3 +776,20 @@ test('Uniform Other-Category Fee UI/UX, Popover Tagihan Wrap-Text & Mobile Verti
   assert.ok(adminHtml.includes('id="admin-entity-cards-mobile"') && adminHtml.includes('max-h-[calc(100dvh-260px)]'), 'Database Studio mobile cards must stay scrollable above bottom nav');
   assert.ok(homeHtml.includes('id="split-detail-panel"') && homeHtml.includes('max-h-[calc(100dvh-10.5rem)]'), 'Detail Bon panel must have mobile vertical scrollbar above bottom nav');
 });
+
+test('Per-Category Optional Fee Targets (Collapsed Default) & Per-Category Detail Bon Popover', () => {
+  const splitJs = fs.readFileSync(path.join(process.cwd(), 'src/scripts/scripts-split.html'), 'utf8');
+  const allocJs = fs.readFileSync(path.join(process.cwd(), 'src/scripts/scripts-split-allocation.html'), 'utf8');
+  const expensesJs = fs.readFileSync(path.join(process.cwd(), 'src/scripts/scripts-expenses.html'), 'utf8');
+
+  // 1. Step 3 optional fee targets grouped per category & collapsed by default
+  assert.ok(splitJs.includes('setCategoryFeeTargetMode(') && splitJs.includes('toggleCategoryFeeTargetParticipant('), 'Step 3 must support per-category fee target mode & participant selection');
+  assert.ok(splitJs.includes('toggleOptionalFeeTargetsPanel()') && splitJs.includes('Otomatis ikut pemesan di kategori masing-masing'), 'Optional fee targets panel must be collapsed by default with smart per-category summary');
+  assert.ok(splitJs.includes('category_fee_shares: bd.categoryFeeShares || {}'), 'handleSaveItemizedSplit must persist category_fee_shares per participant');
+
+  // 2. Allocation engine tracks categoryFeeShares & resolves per-category targets
+  assert.ok(allocJs.includes('categoryFeeShares: {}') && allocJs.includes('const resolveCatTargets = (feeKey) =>'), 'Allocation engine must resolve per-category fee targets and record categoryFeeShares');
+
+  // 3. Detail Bon popover renders breakdown grouped by category
+  assert.ok(expensesJs.includes('pData.category_fee_shares') && expensesJs.includes('const ensureCatGroup = (catName) =>'), 'Detail Bon popover must group items and fees per category');
+});
