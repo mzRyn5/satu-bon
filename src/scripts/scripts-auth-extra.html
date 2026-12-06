@@ -11,6 +11,38 @@
     _pwaBioBridgeInitialized: false,
     _pwaBioPending: {},
 
+    // --- Ingat Saya: Hanya Prefill Username & Password (Tanpa Auto-Login Sesi) ---
+    saveRememberedLogin(identifier, password) {
+      try {
+        const payload = JSON.stringify({ id: String(identifier || ''), pw: String(password || '') });
+        const encoded = btoa(unescape(encodeURIComponent(payload)));
+        localStorage.setItem('sb_remembered_cred_v1', encoded);
+      } catch (e) {}
+    },
+
+    clearRememberedLogin() {
+      try {
+        localStorage.removeItem('sb_remembered_cred_v1');
+      } catch (e) {}
+    },
+
+    restoreRememberedLogin() {
+      try {
+        const encoded = localStorage.getItem('sb_remembered_cred_v1');
+        const idEl = document.getElementById('login-email');
+        const pwEl = document.getElementById('login-password');
+        const cbEl = document.getElementById('login-remember-me');
+        if (!encoded) {
+          if (cbEl) cbEl.checked = false;
+          return;
+        }
+        const decoded = JSON.parse(decodeURIComponent(escape(atob(encoded))));
+        if (idEl && decoded && decoded.id && !idEl.value) idEl.value = decoded.id;
+        if (pwEl && decoded && decoded.pw && !pwEl.value) pwEl.value = decoded.pw;
+        if (cbEl) cbEl.checked = true;
+      } catch (e) {}
+    },
+
     async loadPublicGroupsForDatalists() {
       try {
         const groups = await API.call('getPublicGroups');

@@ -398,7 +398,7 @@ test('Task 2.6: PWA SW v2, Motion Slider, Login Rapat, Sharing Per Unit (Cilok 1
   const splitView = fs.readFileSync(path.join(__dirname, '../src/views/view-split.html'), 'utf8');
   const splitScripts = fs.readFileSync(path.join(__dirname, '../src/scripts/scripts-split.html'), 'utf8');
 
-  assert.ok(swJs.includes('satubon-pwa-v6'), 'pwa-wrapper/sw.js harus naik ke cache v6');
+  assert.ok(swJs.includes('satubon-pwa-v7'), 'pwa-wrapper/sw.js harus naik ke cache v7');
   assert.ok(stylesCss.includes('@keyframes sbGuideSlideIn'), 'styles.html harus memiliki animasi motion slider panduan');
   assert.ok(stylesCss.includes('@keyframes sbMockupFloat') && stylesCss.includes('@keyframes sbMockupScan') && stylesCss.includes('@keyframes sbMockupFill'), 'styles.html harus memiliki keyframe animasi mockup panduan');
   const homeView = fs.readFileSync(path.join(__dirname, '../src/views/view-home.html'), 'utf8');
@@ -517,9 +517,15 @@ test('Task 2.7: PDF Khusus Admin, Leading Zero Rekening, Login Username/Biometri
   const pwaIndexHtml = fs.readFileSync(path.join(__dirname, '../pwa-wrapper/index.html'), 'utf8');
   const authExtraJs = fs.readFileSync(path.join(__dirname, '../src/scripts/scripts-auth-extra.html'), 'utf8');
   assert.ok(!pwaGuideModal.includes('>PWA</span>'), 'modal-pwa-guide.html tidak boleh menampilkan badge PWA');
-  assert.ok(pwaIndexHtml.includes('SATUBON_BIO_REGISTER') && pwaIndexHtml.includes('SATUBON_BIO_AUTH') && !pwaIndexHtml.includes('id="biometric-sheet"') && !pwaIndexHtml.includes('id="splash-screen"'), 'pwa-wrapper/index.html harus memanggil biometrik langsung tanpa popup tambahan dan tanpa splash screen ganda');
+  assert.ok(pwaIndexHtml.includes('SATUBON_BIO_REGISTER') && pwaIndexHtml.includes('SATUBON_BIO_AUTH') && !pwaIndexHtml.includes('id="biometric-sheet"') && pwaIndexHtml.includes('id="pwa-splash-premium"'), 'pwa-wrapper/index.html harus memiliki biometrik tanpa popup tambahan dan splash screen premium');
   assert.ok(!authView.includes('<span>Masuk dengan Sidik Jari / Face ID</span>'), 'view-auth.html harus menampilkan tombol ikon biometrik saja sejajar tombol Masuk');
-  assert.ok(authExtraJs.includes('_pingPwaBiometricBridge(') && authExtraJs.includes("API.call('loginWithBiometric'"), 'scripts-auth-extra.html harus memakai loginWithBiometric persisten');
+  assert.ok(authExtraJs.includes('_pingPwaBiometricBridge(') && authExtraJs.includes("API.call('loginWithBiometric'") && authExtraJs.includes('restoreRememberedLogin('), 'scripts-auth-extra.html harus memakai loginWithBiometric persisten & restoreRememberedLogin');
+
+  // 9b. Guardrail sesi hanya di sessionStorage (tanpa auto-login localStorage) & Keluar dari Akun di paling bawah Pengaturan
+  const stateHtml = fs.readFileSync(path.join(__dirname, '../src/scripts/scripts-state.html'), 'utf8');
+  const settingsHtml = fs.readFileSync(path.join(__dirname, '../src/views/view-settings.html'), 'utf8');
+  assert.ok(!stateHtml.includes("localStorage.setItem('sb_persistent_token'"), 'scripts-state.html tidak boleh menyimpan sesi auto-login di localStorage');
+  assert.ok(settingsHtml.indexOf('id="settings-logout-card"') > settingsHtml.indexOf('Aplikasi di Layar Utama'), 'Kartu Keluar dari Akun harus berada di paling bawah halaman Pengaturan');
 
   // 10. Uji persistent biometric device token tetap bisa login meski sudah logout
   const bioReg = handleLocalApi('registerBiometricDevice', { credentialId: 'cred_device_andi_123456' }, andi.sessionToken);

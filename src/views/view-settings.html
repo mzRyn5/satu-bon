@@ -118,21 +118,6 @@
           </button>
         </div>
       </div>
-
-      <!-- Card 4: Logout -->
-      <div class="sb-card p-5 flex items-center justify-between gap-3">
-        <div class="flex items-center gap-3">
-          <div class="w-9 h-9 rounded-xl bg-rose-50 border border-rose-200 text-rose-600 flex items-center justify-center shrink-0">
-            <i data-lucide="log-out" class="w-4 h-4"></i>
-          </div>
-          <div>
-            <h4 class="text-sm font-bold text-ink">Keluar dari Akun</h4>
-          </div>
-        </div>
-        <button type="button" onclick="UI.logout()" class="px-4 py-2 text-xs font-bold rounded-xl border border-rose-300 text-rose-600 hover:bg-rose-50 transition-all-fast cursor-pointer touch-target">
-          Logout
-        </button>
-      </div>
     </div>
 
     <!-- Kolom Kanan (7 Kolom): Rekening Bank & PWA -->
@@ -163,18 +148,22 @@
       <div class="sb-card p-5 space-y-4">
         <div class="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3 pb-3 border-b border-divider">
           <div class="flex items-center gap-2.5">
-            <div class="w-9 h-9 rounded-xl flex items-center justify-center shrink-0 bg-[#0F141E] border border-white/10 shadow-xs">
-              <svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" aria-hidden="true">
+            <div class="w-9 h-9 rounded-xl flex items-center justify-center shrink-0 bg-[#0F141E] border border-white/15 shadow-md" style="box-shadow: 0 6px 14px rgba(242,78,30,0.22), inset 0 1px 1px rgba(255,255,255,0.22);">
+              <svg class="w-5 h-5" viewBox="0 0 24 24" fill="none" aria-hidden="true" style="filter: drop-shadow(0 2px 3px rgba(0,0,0,0.45));">
                 <rect x="6" y="4.5" width="13.5" height="16.5" rx="2.5" fill="url(#sb-ember-settings)"/>
-                <path d="M4.5 5A2 2 0 0 1 6.5 3h9.5a2 2 0 0 1 2 2v13.5l-1.9 1.5-1.9-1.5-1.9 1.5-1.9-1.5-1.9 1.5-1.9-1.5-2.1 1.5V5Z" fill="#FFFFFF"/>
+                <path d="M4.5 5A2 2 0 0 1 6.5 3h9.5a2 2 0 0 1 2 2v13.5l-1.9 1.5-1.9-1.5-1.9 1.5-1.9-1.5-1.9 1.5-1.9-1.5-2.1 1.5V5Z" fill="url(#sb-paper-settings)"/>
                 <rect x="7.5" y="7" width="7.5" height="1.8" rx="0.9" fill="#0F141E"/>
                 <rect x="7.5" y="10.6" width="5.2" height="1.8" rx="0.9" fill="url(#sb-ember-settings)"/>
                 <circle cx="14.2" cy="11.5" r="1.1" fill="url(#sb-ember-settings)"/>
-                <rect x="7.5" y="14" width="3.8" height="1.5" rx="0.75" fill="#94A3B8"/>
                 <defs>
                   <linearGradient id="sb-ember-settings" x1="4" y1="3" x2="20" y2="21" gradientUnits="userSpaceOnUse">
-                    <stop stop-color="#FF7A18"/>
-                    <stop offset="1" stop-color="#F24E1E"/>
+                    <stop stop-color="#FF9233"/>
+                    <stop offset="0.55" stop-color="#FF7A18"/>
+                    <stop offset="1" stop-color="#E13E12"/>
+                  </linearGradient>
+                  <linearGradient id="sb-paper-settings" x1="4.5" y1="3" x2="18" y2="20" gradientUnits="userSpaceOnUse">
+                    <stop stop-color="#FFFFFF"/>
+                    <stop offset="1" stop-color="#E2E8F0"/>
                   </linearGradient>
                 </defs>
               </svg>
@@ -237,5 +226,20 @@
       </div>
     </div>
 
+  </div>
+
+  <!-- Card Logout: Selalu di posisi paling bawah (Mobile & Desktop) -->
+  <div id="settings-logout-card" class="sb-card p-5 flex items-center justify-between gap-3">
+    <div class="flex items-center gap-3">
+      <div class="w-9 h-9 rounded-xl bg-rose-50 border border-rose-200 text-rose-600 flex items-center justify-center shrink-0">
+        <i data-lucide="log-out" class="w-4 h-4"></i>
+      </div>
+      <div>
+        <h4 class="text-sm font-bold text-ink">Keluar dari Akun</h4>
+      </div>
+    </div>
+    <button type="button" onclick="UI.logout()" class="px-4 py-2 text-xs font-bold rounded-xl border border-rose-300 text-rose-600 hover:bg-rose-50 transition-all-fast cursor-pointer touch-target">
+      Logout
+    </button>
   </div>
 </section>

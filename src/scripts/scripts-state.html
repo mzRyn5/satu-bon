@@ -9,7 +9,10 @@
     _data: {
       currentUser: (function() {
         try {
-          const cached = sessionStorage.getItem('sb_current_user') || localStorage.getItem('sb_persistent_user');
+          // Sesi HANYA hidup di sessionStorage agar keluar web/PWA selalu mereset sesi (tanpa auto-login)
+          localStorage.removeItem('sb_persistent_user');
+          localStorage.removeItem('sb_persistent_token');
+          const cached = sessionStorage.getItem('sb_current_user');
           return cached ? JSON.parse(cached) : null;
         } catch (e) { return null; }
       })(),
@@ -17,9 +20,11 @@
         try {
           localStorage.removeItem('sb_session_token');
           localStorage.removeItem('sb_current_user');
+          localStorage.removeItem('sb_persistent_token');
+          localStorage.removeItem('sb_persistent_user');
         } catch (e) {}
         try {
-          return sessionStorage.getItem('sb_session_token') || localStorage.getItem('sb_persistent_token') || '';
+          return sessionStorage.getItem('sb_session_token') || '';
         } catch (e) { return ''; }
       })(),
       currentView: 'auth', // 'auth', 'home', 'split', 'settings', 'admin'
@@ -45,31 +50,24 @@
       return this._data;
     },
 
-    setSession(user, token, isRemember = false) {
+    setSession(user, token) {
       this._data.currentUser = user || null;
       this._data.sessionToken = token || '';
       try {
         localStorage.removeItem('sb_session_token');
         localStorage.removeItem('sb_current_user');
+        localStorage.removeItem('sb_persistent_token');
+        localStorage.removeItem('sb_persistent_user');
       } catch (e) {}
       if (token && user) {
         try {
           sessionStorage.setItem('sb_session_token', token);
           sessionStorage.setItem('sb_current_user', JSON.stringify(user));
-          if (isRemember) {
-            localStorage.setItem('sb_persistent_token', token);
-            localStorage.setItem('sb_persistent_user', JSON.stringify(user));
-          } else {
-            localStorage.removeItem('sb_persistent_token');
-            localStorage.removeItem('sb_persistent_user');
-          }
         } catch (e) {}
       } else {
         try {
           sessionStorage.removeItem('sb_session_token');
           sessionStorage.removeItem('sb_current_user');
-          localStorage.removeItem('sb_persistent_token');
-          localStorage.removeItem('sb_persistent_user');
         } catch (e) {}
       }
       this.notify();
