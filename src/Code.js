@@ -72,8 +72,12 @@ function apiHandler(action, payload, sessionToken) {
     let result = null;
 
     // Aksi Publik (tanpa token sesi)
+    if (action === 'getPublicGroups') {
+      result = AuthService.getPublicGroups();
+      return { success: true, data: result };
+    }
     if (action === 'beginRegistration') {
-      result = AuthService.beginRegistration(payload.email, payload.password, payload.displayName);
+      result = AuthService.beginRegistration(payload.email, payload.password, payload.displayName, payload.username, payload.groupName);
       return { success: true, data: result };
     }
     if (action === 'verifyRegistration') {
@@ -81,7 +85,7 @@ function apiHandler(action, payload, sessionToken) {
       return { success: true, data: result };
     }
     if (action === 'login') {
-      result = AuthService.login(payload.email, payload.password);
+      result = AuthService.login(payload.identifier || payload.email, payload.password);
       return { success: true, data: result };
     }
     if (action === 'beginPasswordReset') {
@@ -126,15 +130,29 @@ function apiHandler(action, payload, sessionToken) {
       case 'verifySession':
         result = currentUser;
         break;
-      case 'getAllUsersForPicker':
+      case 'updateProfile':
+        result = AuthService.updateProfile(userId, payload);
+        break;
+      case 'getAllUsersForPicker': {
+        const myGroup = String(currentUser.group_name || '').trim().toLowerCase();
         result = Database.getTableRows(CONFIG.TABLES.USERS.name)
-          .filter(u => u.role !== CONFIG.ROLES.SUPER_ADMIN && u.status !== CONFIG.USER_STATUS.SUSPENDED)
+          .filter(u => {
+            if (u.status === CONFIG.USER_STATUS.SUSPENDED) return false;
+            if (u.user_id === userId) return true;
+            if (u.role === CONFIG.ROLES.SUPER_ADMIN) return false;
+            // Isolasi kelompok: user hanya melihat teman di kelompok yang sama
+            if (!myGroup) return false;
+            return String(u.group_name || '').trim().toLowerCase() === myGroup;
+          })
           .map(u => ({
             user_id: u.user_id,
             display_name: u.display_name,
+            username: u.username || '',
+            group_name: u.group_name || '',
             email: u.email
           }));
         break;
+      }
       case 'getBankAccounts':
         result = AuthService.getBankAccounts(payload.targetUserId || userId, userId);
         break;
@@ -195,8 +213,9 @@ function apiHandler(action, payload, sessionToken) {
         result = ReimbursementService.getPaymentProof(userId, payload.reimbursementId);
         break;
 
-      // --- Export ---
+      // --- Export (Ekspor PDF Khusus Super Admin) ---
       case 'generatePdfReport':
+        AdminService.validateSuperAdmin(userId);
         result = ExportService.generatePdfReport(userId, payload);
         break;
       case 'generateCsvReport':
@@ -204,6 +223,9 @@ function apiHandler(action, payload, sessionToken) {
         break;
 
       // --- Super Admin ---
+      case 'getAdminDashboardStats':
+        result = AdminService.getAdminDashboardStats(userId);
+        break;
       case 'getAllUsers':
         result = AdminService.getAllUsers(userId);
         break;

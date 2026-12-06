@@ -19,6 +19,15 @@
           <span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-papaya-light text-coffee border border-papaya/40">
             Super Admin
           </span>
+          <button
+            type="button"
+            onclick="UI.handleExportPdf()"
+            class="px-2.5 py-1 rounded-lg text-[11px] font-bold border border-divider bg-surface hover:bg-canvas text-coffee inline-flex items-center gap-1 cursor-pointer transition-all"
+            title="Ekspor Rekap Laporan PDF (Khusus Admin)"
+          >
+            <i data-lucide="file-down" class="w-3.5 h-3.5 text-papaya"></i>
+            <span class="hidden sm:inline">Ekspor PDF</span>
+          </button>
         </div>
       </div>
     </div>
@@ -28,11 +37,21 @@
       <div class="inline-flex p-1 rounded-xl bg-surface border border-divider shadow-xs whitespace-nowrap">
         <button 
           type="button" 
-          onclick="UI.switchAdminView('users')" 
-          id="admin-nav-btn-users"
+          onclick="UI.switchAdminView('overview')" 
+          id="admin-nav-btn-overview"
           class="admin-nav-pill px-3.5 py-1.5 rounded-lg text-xs font-bold transition-all flex items-center gap-1.5 cursor-pointer bg-canvas text-coffee shadow-xs shrink-0"
         >
-          <i data-lucide="users" class="w-3.5 h-3.5 text-papaya"></i>
+          <i data-lucide="bar-chart-3" class="w-3.5 h-3.5 text-papaya"></i>
+          <span>Ringkasan</span>
+        </button>
+
+        <button 
+          type="button" 
+          onclick="UI.switchAdminView('users')" 
+          id="admin-nav-btn-users"
+          class="admin-nav-pill px-3.5 py-1.5 rounded-lg text-xs font-semibold text-muted hover:text-coffee transition-all flex items-center gap-1.5 cursor-pointer shrink-0"
+        >
+          <i data-lucide="users" class="w-3.5 h-3.5"></i>
           <span>Pengguna</span>
         </button>
 
@@ -69,13 +88,90 @@
     </div>
   </div>
 
-  <!-- Datalist Autocomplete Pengguna untuk Form ID Relasi -->
-  <datalist id="admin-user-id-datalist">
-    <!-- Diisi dinamis oleh UI.populateAdminUserDatalist() -->
-  </datalist>
+  <!-- Datalist Autocomplete Pengguna & Kelompok -->
+  <datalist id="admin-user-id-datalist"></datalist>
+  <datalist id="admin-group-datalist"></datalist>
+
+  <!-- TAB 0: RINGKASAN KPI & GRAFIK ANALITIK SUPER ADMIN -->
+  <div id="admin-panel-overview" class="space-y-4">
+    <!-- 4 KPI Cards -->
+    <div class="grid grid-cols-2 lg:grid-cols-4 gap-3">
+      <div class="sb-card p-4 space-y-1.5">
+        <div class="flex items-center justify-between">
+          <span class="text-[11px] font-bold text-muted uppercase tracking-wider">Pengguna</span>
+          <span class="w-7 h-7 rounded-lg bg-papaya-light text-papaya flex items-center justify-center">
+            <i data-lucide="users" class="w-3.5 h-3.5"></i>
+          </span>
+        </div>
+        <div id="admin-kpi-users" class="text-xl sm:text-2xl font-extrabold font-mono-num text-ink">0</div>
+        <div id="admin-kpi-users-sub" class="text-[11px] text-muted">0 aktif &middot; 0 kelompok</div>
+      </div>
+
+      <div class="sb-card p-4 space-y-1.5">
+        <div class="flex items-center justify-between">
+          <span class="text-[11px] font-bold text-muted uppercase tracking-wider">Total Bon</span>
+          <span class="w-7 h-7 rounded-lg bg-papaya-light text-papaya flex items-center justify-center">
+            <i data-lucide="receipt" class="w-3.5 h-3.5"></i>
+          </span>
+        </div>
+        <div id="admin-kpi-expenses" class="text-xl sm:text-2xl font-extrabold font-mono-num text-ink">0</div>
+        <div id="admin-kpi-volume-sub" class="text-[11px] text-muted font-mono-num">Volume Rp0</div>
+      </div>
+
+      <div class="sb-card p-4 space-y-1.5">
+        <div class="flex items-center justify-between">
+          <span class="text-[11px] font-bold text-muted uppercase tracking-wider">Pelunasan</span>
+          <span class="w-7 h-7 rounded-lg bg-emerald-500/15 text-emerald-600 flex items-center justify-center">
+            <i data-lucide="check-circle-2" class="w-3.5 h-3.5"></i>
+          </span>
+        </div>
+        <div id="admin-kpi-settlement-rate" class="text-xl sm:text-2xl font-extrabold font-mono-num text-emerald-600">0%</div>
+        <div id="admin-kpi-settlement-sub" class="text-[11px] text-muted">0 lunas &middot; 0 menunggu</div>
+      </div>
+
+      <div class="sb-card p-4 space-y-1.5">
+        <div class="flex items-center justify-between">
+          <span class="text-[11px] font-bold text-muted uppercase tracking-wider">Bulan Ini</span>
+          <span class="w-7 h-7 rounded-lg bg-papaya-light text-papaya flex items-center justify-center">
+            <i data-lucide="trending-up" class="w-3.5 h-3.5"></i>
+          </span>
+        </div>
+        <div id="admin-kpi-month-volume" class="text-lg sm:text-xl font-extrabold font-mono-num text-ink truncate">Rp0</div>
+        <div id="admin-kpi-month-sub" class="text-[11px] text-muted">0 transaksi bulan ini</div>
+      </div>
+    </div>
+
+    <!-- 2 Grafik Visual: Tren 6 Bulan & Distribusi Kategori -->
+    <div class="grid grid-cols-1 lg:grid-cols-12 gap-4">
+      <div class="lg:col-span-7 sb-card p-4 sm:p-5 space-y-3">
+        <div class="flex items-center justify-between">
+          <div>
+            <h3 class="text-xs font-bold text-ink uppercase tracking-wider">Tren Transaksi 6 Bulan Terakhir</h3>
+            <p class="text-[11px] text-muted">Volume nominal dan jumlah bon aktif per bulan</p>
+          </div>
+          <span class="px-2 py-0.5 rounded-md text-[10px] font-bold bg-surface border border-divider text-muted">6 Bulan</span>
+        </div>
+        <div id="admin-chart-monthly-trend" class="w-full min-h-[180px] flex items-end justify-center">
+          <div class="text-xs text-muted py-10">Memuat grafik tren...</div>
+        </div>
+      </div>
+
+      <div class="lg:col-span-5 sb-card p-4 sm:p-5 space-y-3">
+        <div class="flex items-center justify-between">
+          <div>
+            <h3 class="text-xs font-bold text-ink uppercase tracking-wider">Distribusi Kategori</h3>
+            <p class="text-[11px] text-muted">Proporsi nominal berdasarkan kategori biaya</p>
+          </div>
+        </div>
+        <div id="admin-chart-category-breakdown" class="space-y-2.5">
+          <div class="text-xs text-muted py-6 text-center">Memuat distribusi kategori...</div>
+        </div>
+      </div>
+    </div>
+  </div>
 
   <!-- TAB 1: MANAJEMEN PENGGUNA & ROLE -->
-  <div id="admin-panel-users" class="space-y-4">
+  <div id="admin-panel-users" class="space-y-4 hidden">
     <!-- Toolbar Kontrol Pengguna -->
     <div class="bg-surface/70 border border-divider rounded-xl p-2.5 shadow-xs flex flex-col md:flex-row items-stretch md:items-center justify-between gap-2.5">
       <div class="flex flex-wrap items-center gap-2 flex-1">
@@ -519,7 +615,18 @@
 
         <div>
           <label class="block font-bold text-coffee mb-1">Alamat Email</label>
-          <input type="email" id="admin-user-form-email" required placeholder="contoh@satubon.local" class="w-full px-3 py-2 rounded-xl border border-divider bg-surface focus:bg-canvas focus:border-papaya focus:outline-none">
+          <input type="email" id="admin-user-form-email" required placeholder="contoh@gmail.com" class="w-full px-3 py-2 rounded-xl border border-divider bg-surface focus:bg-canvas focus:border-papaya focus:outline-none">
+        </div>
+
+        <div class="grid grid-cols-1 sm:grid-cols-2 gap-3">
+          <div>
+            <label class="block font-bold text-coffee mb-1">Username</label>
+            <input type="text" id="admin-user-form-username" placeholder="contoh: dimas.s" class="w-full px-3 py-2 rounded-xl border border-divider bg-surface focus:bg-canvas focus:border-papaya focus:outline-none font-mono">
+          </div>
+          <div>
+            <label class="block font-bold text-coffee mb-1">Kelompok</label>
+            <input type="text" id="admin-user-form-group" list="admin-group-datalist" placeholder="Mis. Kantor DP3" class="w-full px-3 py-2 rounded-xl border border-divider bg-surface focus:bg-canvas focus:border-papaya focus:outline-none">
+          </div>
         </div>
 
         <div>

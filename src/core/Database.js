@@ -917,12 +917,53 @@ const Database = {
         } else if (cellVal === undefined) {
           cellVal = '';
         }
+        if (headers[c] === 'account_number' && cellVal !== '' && cellVal !== null && cellVal !== undefined) {
+          cellVal = String(cellVal).trim();
+        }
         row[headers[c]] = cellVal;
       }
       rows.push(row);
     }
     try { CacheService.getScriptCache().put(this._cacheKey(tableName), JSON.stringify(rows), 20); } catch (e) {}
     return rows;
+  },
+
+  /**
+   * Memastikan kolom skema terbaru (mis. username, group_name) tersedia di baris header Sheet produksi
+   * @param {GoogleAppsScript.Spreadsheet.Sheet} sheet
+   * @param {string} tableName
+   * @param {Array<string>} headers
+   * @returns {Array<string>}
+   */
+  _ensureSheetHeaders(sheet, tableName, headers) {
+    const schema = Object.values(CONFIG.TABLES || {}).find(t => t.name === tableName);
+    if (!schema || !Array.isArray(schema.columns)) return headers;
+    const missing = schema.columns.filter(col => headers.indexOf(col) === -1);
+    if (missing.length === 0) return headers;
+
+    const startCol = headers.length + 1;
+    sheet.getRange(1, startCol, 1, missing.length).setValues([missing]).setFontWeight('bold');
+    return headers.concat(missing);
+  },
+
+  /**
+   * Menerapkan format Plain Text ('@') sebelum setValues agar angka 0 di depan (mis. 08123...) tidak hilang di Google Sheets
+   * @param {GoogleAppsScript.Spreadsheet.Sheet} sheet
+   * @param {number} startRow
+   * @param {number} numRows
+   * @param {Array<string>} headers
+   */
+  _applyPlainTextColumns(sheet, startRow, numRows, headers) {
+    if (!sheet || numRows <= 0 || !Array.isArray(headers)) return;
+    const textCols = ['account_number', 'username', 'group_name'];
+    textCols.forEach(colName => {
+      const colIdx = headers.indexOf(colName);
+      if (colIdx !== -1) {
+        try {
+          sheet.getRange(startRow, colIdx + 1, numRows, 1).setNumberFormat('@');
+        } catch (e) {}
+      }
+    });
   },
 
   /**
@@ -937,13 +978,16 @@ const Database = {
     if (!sheet) throw new Error('Tabel ' + tableName + ' tidak ditemukan');
 
     const cleanRow = this.normalizeRowData(tableName, rowObject);
-    const headers = sheet.getRange(1, 1, 1, sheet.getLastColumn()).getValues()[0];
+    let headers = sheet.getRange(1, 1, 1, sheet.getLastColumn()).getValues()[0];
+    headers = this._ensureSheetHeaders(sheet, tableName, headers);
     const rowValues = headers.map(header => {
       const val = cleanRow[header];
       return val !== undefined && val !== null ? val : '';
     });
 
-    sheet.getRange(sheet.getLastRow() + 1, 1, 1, rowValues.length).setValues([rowValues]);
+    const targetRow = sheet.getLastRow() + 1;
+    this._applyPlainTextColumns(sheet, targetRow, 1, headers);
+    sheet.getRange(targetRow, 1, 1, rowValues.length).setValues([rowValues]);
     this._invalidateTableCache(tableName);
     return cleanRow;
   },
@@ -961,7 +1005,8 @@ const Database = {
     if (!sheet) throw new Error('Tabel ' + tableName + ' tidak ditemukan');
 
     const cleanRows = rowsArray.map(r => this.normalizeRowData(tableName, r));
-    const headers = sheet.getRange(1, 1, 1, sheet.getLastColumn()).getValues()[0];
+    let headers = sheet.getRange(1, 1, 1, sheet.getLastColumn()).getValues()[0];
+    headers = this._ensureSheetHeaders(sheet, tableName, headers);
     const matrix = cleanRows.map(obj => {
       return headers.map(header => {
         const val = obj[header];
@@ -970,6 +1015,7 @@ const Database = {
     });
 
     const startRow = sheet.getLastRow() + 1;
+    this._applyPlainTextColumns(sheet, startRow, matrix.length, headers);
     sheet.getRange(startRow, 1, matrix.length, headers.length).setValues(matrix);
     this._invalidateTableCache(tableName);
     return matrix.length;
@@ -1001,7 +1047,8 @@ const Database = {
 
     // 2. Tulis data baru secara batch
     const cleanRows = rowsArray.map(r => this.normalizeRowData(tableName, r));
-    const headers = sheet.getRange(1, 1, 1, Math.max(lastCol, 1)).getValues()[0];
+    let headers = sheet.getRange(1, 1, 1, Math.max(lastCol, 1)).getValues()[0];
+    headers = this._ensureSheetHeaders(sheet, tableName, headers);
     const matrix = cleanRows.map(obj => {
       return headers.map(header => {
         const val = obj[header];
@@ -1009,6 +1056,7 @@ const Database = {
       });
     });
 
+    this._applyPlainTextColumns(sheet, 2, matrix.length, headers);
     sheet.getRange(2, 1, matrix.length, headers.length).setValues(matrix);
     this._invalidateTableCache(tableName);
     return matrix.length;
@@ -1027,10 +1075,12 @@ const Database = {
     const sheet = ss.getSheetByName(tableName);
     if (!sheet) return false;
 
+    let headers = sheet.getRange(1, 1, 1, Math.max(sheet.getLastColumn(), 1)).getValues()[0];
+    headers = this._ensureSheetHeaders(sheet, tableName, headers);
+
     const data = sheet.getDataRange().getValues();
     if (data.length < 2) return false;
 
-    const headers = data[0];
     const idColIdx = headers.indexOf(idColumn);
     if (idColIdx === -1) return false;
 
@@ -1038,13 +1088,14 @@ const Database = {
 
     for (let r = 1; r < data.length; r++) {
       if (String(data[r][idColIdx]) === String(idValue)) {
-      const updated = data[r].slice();
-      Object.keys(cleanUpdates).forEach(field => {
+        const updated = headers.map((_, idx) => (data[r][idx] !== undefined ? data[r][idx] : ''));
+        Object.keys(cleanUpdates).forEach(field => {
           const colIdx = headers.indexOf(field);
           if (colIdx !== -1) {
             updated[colIdx] = cleanUpdates[field];
           }
         });
+        this._applyPlainTextColumns(sheet, r + 1, 1, headers);
         sheet.getRange(r + 1, 1, 1, headers.length).setValues([updated]);
         this._invalidateTableCache(tableName);
         return true;

@@ -437,7 +437,15 @@
         if (topbarAvatar) topbarAvatar.innerText = userDisplayName.charAt(0).toUpperCase();
         const greeting = document.getElementById('home-greeting-name');
         if (greeting) greeting.innerText = userDisplayName;
+        const pdfBtn = document.getElementById('btn-home-export-pdf');
+        if (pdfBtn) {
+          pdfBtn.classList.toggle('hidden', state.currentUser.role !== 'SUPER_ADMIN');
+        }
       } else {
+        const pdfBtn = document.getElementById('btn-home-export-pdf');
+        if (pdfBtn) pdfBtn.classList.add('hidden');
+        this.loadPublicGroupsForDatalists();
+        this.refreshBiometricUI();
         if (topbarUserSection) topbarUserSection.classList.add('hidden');
         if (topbarMainNav) topbarMainNav.classList.add('hidden');
         if (topbarUsername) topbarUsername.innerText = '';
@@ -949,6 +957,22 @@
       document.getElementById('settings-avatar').innerText = (u.display_name || 'U').charAt(0).toUpperCase();
       document.getElementById('settings-role-badge').innerText = u.role === 'SUPER_ADMIN' ? 'Super Admin' : 'Pengguna';
 
+      const grpBadge = document.getElementById('settings-group-badge');
+      if (grpBadge) {
+        if (u.group_name) {
+          grpBadge.innerText = u.group_name;
+          grpBadge.classList.remove('hidden');
+        } else {
+          grpBadge.classList.add('hidden');
+        }
+      }
+      const unInput = document.getElementById('settings-username-input');
+      const grpInput = document.getElementById('settings-group-input');
+      if (unInput) unInput.value = u.username || '';
+      if (grpInput) grpInput.value = u.group_name || '';
+      this.loadPublicGroupsForDatalists();
+      this.refreshBiometricUI();
+
       const bankCard = document.getElementById('settings-bank-card');
       if (bankCard) {
         bankCard.classList.toggle('hidden', u.role === 'SUPER_ADMIN');
@@ -1173,6 +1197,167 @@
       }
     },
 
+    // --- Kelompok Publik, Simpan Profil & Login Biometrik (Sidik Jari / Face ID) ---
+    async loadPublicGroupsForDatalists() {
+      try {
+        const groups = await API.call('getPublicGroups');
+        if (!Array.isArray(groups)) return;
+        const optsHtml = groups.map(g => `<option value="${String(g).replace(/"/g, '&quot;')}"></option>`).join('');
+        const authDl = document.getElementById('auth-group-datalist');
+        const settingsDl = document.getElementById('settings-group-datalist');
+        if (authDl) authDl.innerHTML = optsHtml;
+        if (settingsDl) settingsDl.innerHTML = optsHtml;
+      } catch (e) {}
+    },
+
+    async handleSaveProfile(e) {
+      e.preventDefault();
+      const btn = document.getElementById('btn-save-profile');
+      const username = (document.getElementById('settings-username-input')?.value || '').trim();
+      const groupName = (document.getElementById('settings-group-input')?.value || '').trim();
+      this.setButtonLoading(btn, true, 'Menyimpan...');
+      try {
+        const updatedUser = await API.call('updateProfile', { username, groupName });
+        if (updatedUser) {
+          const token = State.get().sessionToken;
+          State.setSession(updatedUser, token, true);
+          await this.loadSettingsData();
+          API.showToast('Profil & kelompok berhasil diperbarui!', 'success');
+        }
+      } catch (err) {
+        API.showToast(err.message || 'Gagal memperbarui profil', 'error');
+      } finally {
+        this.setButtonLoading(btn, false);
+      }
+    },
+
+    isBiometricAvailable() {
+      try {
+        return Boolean(window.PublicKeyCredential && navigator.credentials && window.top === window);
+      } catch (e) {
+        return false;
+      }
+    },
+
+    refreshBiometricUI() {
+      const loginBtn = document.getElementById('btn-biometric-login');
+      const settingsLabel = document.getElementById('settings-biometric-label');
+      let savedBio = null;
+      try {
+        const raw = localStorage.getItem('satubon_biometric_v1');
+        if (raw) savedBio = JSON.parse(raw);
+      } catch (e) {}
+
+      if (loginBtn) {
+        const showLoginBio = Boolean(savedBio && savedBio.enabled && savedBio.credentialId && this.isBiometricAvailable());
+        loginBtn.classList.toggle('hidden', !showLoginBio);
+      }
+      if (settingsLabel) {
+        settingsLabel.innerText = (savedBio && savedBio.enabled) ? 'Nonaktifkan Sidik Jari' : 'Aktifkan Sidik Jari';
+      }
+    },
+
+    async toggleBiometricSetup() {
+      let existing = null;
+      try {
+        const raw = localStorage.getItem('satubon_biometric_v1');
+        if (raw) existing = JSON.parse(raw);
+      } catch (e) {}
+
+      if (existing && existing.enabled) {
+        localStorage.removeItem('satubon_biometric_v1');
+        this.refreshBiometricUI();
+        API.showToast('Login sidik jari dinonaktifkan di perangkat ini.', 'info');
+        return;
+      }
+
+      if (!this.isBiometricAvailable()) {
+        API.showToast('Sidik jari langsung aktif saat aplikasi dibuka lewat PWA di HP (browser memblokir WebAuthn di dalam iframe Google Apps Script).', 'info');
+        return;
+      }
+
+      try {
+        const u = State.get().currentUser;
+        if (!u) return;
+        const challenge = new Uint8Array(32);
+        window.crypto.getRandomValues(challenge);
+        const cred = await navigator.credentials.create({
+          publicKey: {
+            challenge,
+            rp: { name: 'Satu Bon' },
+            user: {
+              id: new TextEncoder().encode(u.user_id),
+              name: u.email,
+              displayName: u.display_name
+            },
+            pubKeyCredParams: [{ type: 'public-key', alg: -7 }, { type: 'public-key', alg: -257 }],
+            authenticatorSelection: { authenticatorAttachment: 'platform', userVerification: 'required' },
+            timeout: 60000
+          }
+        });
+        if (cred && cred.rawId) {
+          const credIdB64 = btoa(String.fromCharCode(...new Uint8Array(cred.rawId)));
+          localStorage.setItem('satubon_biometric_v1', JSON.stringify({
+            enabled: true,
+            credentialId: credIdB64,
+            email: u.email,
+            identifier: (u.username || u.email).toLowerCase(),
+            sessionToken: State.get().sessionToken,
+            user: u
+          }));
+          this.refreshBiometricUI();
+          API.showToast('Login Sidik Jari / Face ID berhasil diaktifkan di perangkat ini!', 'success');
+        }
+      } catch (err) {
+        API.showToast('Gagal mengaktifkan biometrik: ' + (err.message || 'dibatalkan'), 'error');
+      }
+    },
+
+    async handleBiometricLogin() {
+      if (!this.isBiometricAvailable()) {
+        API.showToast('Biometrik tidak didukung pada mode iframe ini.', 'info');
+        return;
+      }
+      try {
+        const raw = localStorage.getItem('satubon_biometric_v1');
+        if (!raw) throw new Error('Biometrik belum diaktifkan.');
+        const saved = JSON.parse(raw);
+        const challenge = new Uint8Array(32);
+        window.crypto.getRandomValues(challenge);
+        const rawIdBytes = Uint8Array.from(atob(saved.credentialId), c => c.charCodeAt(0));
+
+        const assertion = await navigator.credentials.get({
+          publicKey: {
+            challenge,
+            allowCredentials: [{ type: 'public-key', id: rawIdBytes }],
+            userVerification: 'required',
+            timeout: 60000
+          }
+        });
+        if (!assertion) throw new Error('Verifikasi sidik jari dibatalkan.');
+
+        if (saved.sessionToken && saved.user) {
+          State.setSession(saved.user, saved.sessionToken, true);
+          try {
+            const verifiedUser = await API.call('verifySession');
+            if (verifiedUser) {
+              State.setSession(verifiedUser, saved.sessionToken, true);
+              API.showToast(`Selamat datang kembali, ${verifiedUser.display_name}!`, 'success');
+              this.navigate('home');
+              return;
+            }
+          } catch (sessErr) {
+            State.clearSession();
+          }
+        }
+        const loginInput = document.getElementById('login-email');
+        if (loginInput && saved.identifier) loginInput.value = saved.identifier;
+        API.showToast('Sesi biometrik kedaluwarsa. Masukkan kata sandi sekali lagi untuk memperbarui sesi.', 'info');
+      } catch (err) {
+        API.showToast(err.message || 'Verifikasi sidik jari gagal.', 'error');
+      }
+    },
+
     closeModal(id) {
       const el = document.getElementById(id);
       if (el) el.classList.add('hidden');
@@ -1201,10 +1386,12 @@
         formVerify.classList.add('hidden');
         tabLogin.className = 'py-2 rounded-lg text-xs font-bold text-ink bg-canvas border border-divider transition-all-fast cursor-pointer';
         tabReg.className = 'py-2 rounded-lg text-xs font-semibold text-muted hover:text-ink border border-transparent transition-all-fast cursor-pointer';
+        this.refreshBiometricUI();
       } else {
         formLogin.classList.add('hidden');
         formReg.classList.remove('hidden');
         formVerify.classList.add('hidden');
+        this.loadPublicGroupsForDatalists();
         tabReg.className = 'py-2 rounded-lg text-xs font-bold text-ink bg-canvas border border-divider transition-all-fast cursor-pointer';
         tabLogin.className = 'py-2 rounded-lg text-xs font-semibold text-muted hover:text-ink border border-transparent transition-all-fast cursor-pointer';
       }
@@ -1352,7 +1539,7 @@
       if (passInput) passInput.value = '';
 
       if (!email || !pass) {
-        API.showToast('Email dan password wajib diisi', 'error');
+        API.showToast('Username/email dan password wajib diisi', 'error');
         return;
       }
 
@@ -1360,11 +1547,22 @@
       let res = null;
       let loginSuccess = false;
       try {
-        res = await API.call('login', { email, password: pass });
+        res = await API.call('login', { identifier: email, email, password: pass });
         if (!res || !res.user || !res.sessionToken) {
           throw new Error('Data login tidak valid dari server.');
         }
         loginSuccess = true;
+        try {
+          const bioRaw = localStorage.getItem('satubon_biometric_v1');
+          if (bioRaw) {
+            const bio = JSON.parse(bioRaw);
+            if (bio && bio.enabled && (bio.identifier === email.toLowerCase() || bio.email === res.user.email)) {
+              bio.sessionToken = res.sessionToken;
+              bio.user = res.user;
+              localStorage.setItem('satubon_biometric_v1', JSON.stringify(bio));
+            }
+          }
+        } catch (bioErr) {}
       } catch (err) {
         console.error('[Login] Gagal autentikasi:', err);
         State.clearSession();
@@ -1407,6 +1605,8 @@
       State.clearSession();
       const name = document.getElementById('reg-name').value;
       const email = document.getElementById('reg-email').value;
+      const username = (document.getElementById('reg-username')?.value || '').trim();
+      const groupName = (document.getElementById('reg-group')?.value || '').trim();
       const pass = document.getElementById('reg-password').value;
 
       const cleanEmail = String(email || '').trim().toLowerCase();
@@ -1419,7 +1619,7 @@
 
       this.setButtonLoading(submitBtn, true, 'Mendaftarkan...');
       try {
-        const result = await API.call('beginRegistration', { displayName: name, email: cleanEmail, password: pass });
+        const result = await API.call('beginRegistration', { displayName: name, email: cleanEmail, username, groupName, password: pass });
         this._pendingRegistrationEmail = result.email;
         document.getElementById('verify-email-label').innerText = result.email;
         document.getElementById('form-register').classList.add('hidden');

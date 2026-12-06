@@ -126,7 +126,7 @@ const CONFIG = {
   TABLES: {
     USERS: {
       name: 'USERS',
-      columns: ['user_id', 'email', 'password_hash', 'auth_provider', 'auth_subject', 'display_name', 'role', 'status', 'created_at', 'updated_at']
+      columns: ['user_id', 'email', 'username', 'group_name', 'password_hash', 'auth_provider', 'auth_subject', 'display_name', 'role', 'status', 'created_at', 'updated_at']
     },
     BANK_ACCOUNTS: {
       name: 'BANK_ACCOUNTS',

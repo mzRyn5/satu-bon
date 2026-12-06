@@ -200,9 +200,29 @@ function handleLocalApi(action, payload, token) {
     return { spreadsheetUrl: '#local-database-file', createdTabs: [] };
   }
 
+  if (action === 'getPublicGroups') {
+    const map = {};
+    (db.users || []).forEach(u => {
+      if (u.status === 'SUSPENDED') return;
+      const g = String(u.group_name || '').trim();
+      if (g) {
+        const key = g.toLowerCase();
+        if (!map[key]) map[key] = g;
+      }
+    });
+    return Object.keys(map).map(k => map[k]).sort();
+  }
+
   if (action === 'login') {
-    const email = String(payload.email || '').trim().toLowerCase();
-    const user = db.users.find(u => u.email.toLowerCase() === email);
+    const cleanId = String(payload.identifier || payload.email || '').trim().toLowerCase().replace(/^@+/, '');
+    let user = db.users.find(u =>
+      String(u.email || '').toLowerCase() === cleanId ||
+      (u.username && String(u.username).toLowerCase() === cleanId)
+    );
+    if (!user && !cleanId.includes('@')) {
+      const prefixMatches = db.users.filter(u => !u.username && String(u.email || '').toLowerCase().split('@')[0] === cleanId);
+      if (prefixMatches.length === 1) user = prefixMatches[0];
+    }
     if (!user) throw new Error('Email atau password salah');
     
     const inputHash = hashPassword(payload.password);
@@ -238,9 +258,17 @@ function handleLocalApi(action, payload, token) {
     const code = String(crypto.randomInt(100000, 1000000));
     const now = Date.now();
 
+    const cleanUsername = String(payload.username || email.split('@')[0]).trim().toLowerCase().replace(/^@+/, '').replace(/[^a-z0-9._-]/g, '').slice(0, 32);
+    if (cleanUsername && db.users.some(u => String(u.username || '').toLowerCase() === cleanUsername)) {
+      throw new Error('Username sudah digunakan. Silakan pilih username lain.');
+    }
+    const cleanGroup = String(payload.groupName || '').trim().replace(/\s+/g, ' ').slice(0, 80);
+
     if (!db.pendingSignups) db.pendingSignups = {};
     db.pendingSignups[email] = {
       email,
+      username: cleanUsername,
+      group_name: cleanGroup,
       display_name: payload.displayName || email.split('@')[0],
       password_hash: hashPassword(payload.password),
       code_hash: hashPassword(email + ':' + code),
@@ -286,6 +314,8 @@ function handleLocalApi(action, payload, token) {
     const newUser = {
       user_id: 'usr_' + Date.now().toString(36) + Math.random().toString(36).substring(2, 6),
       email: pending.email,
+      username: pending.username || pending.email.split('@')[0],
+      group_name: pending.group_name || '',
       password_hash: pending.password_hash,
       display_name: pending.display_name,
       role: 'USER',
@@ -607,10 +637,34 @@ function handleLocalApi(action, payload, token) {
     return sanitizeUser(myUser);
   }
 
+  if (action === 'updateProfile') {
+    if (payload.displayName !== undefined) myUser.display_name = String(payload.displayName || '').trim() || myUser.display_name;
+    if (payload.username !== undefined) {
+      const cleanUn = String(payload.username || '').trim().toLowerCase().replace(/^@+/, '').replace(/[^a-z0-9._-]/g, '').slice(0, 32);
+      if (cleanUn && db.users.some(u => u.user_id !== myId && String(u.username || '').toLowerCase() === cleanUn)) {
+        throw new Error('Username sudah digunakan akun lain.');
+      }
+      myUser.username = cleanUn;
+    }
+    if (payload.groupName !== undefined) {
+      myUser.group_name = String(payload.groupName || '').trim().replace(/\s+/g, ' ').slice(0, 80);
+    }
+    myUser.updated_at = new Date().toISOString();
+    saveDb();
+    return sanitizeUser(myUser);
+  }
+
   if (action === 'getAllUsersForPicker') {
+    const myGroup = String(myUser.group_name || '').trim().toLowerCase();
     return db.users
-      .filter(u => u.role !== 'SUPER_ADMIN' && u.email !== 'admin@gmail.com' && u.email !== 'admin@satubon.local' && u.status !== 'SUSPENDED')
-      .map(u => ({ user_id: u.user_id, display_name: u.display_name, email: u.email }));
+      .filter(u => {
+        if (u.status === 'SUSPENDED') return false;
+        if (u.user_id === myId) return true;
+        if (u.role === 'SUPER_ADMIN' || u.email === 'admin@gmail.com' || u.email === 'admin@satubon.local') return false;
+        if (!myGroup) return false;
+        return String(u.group_name || '').trim().toLowerCase() === myGroup;
+      })
+      .map(u => ({ user_id: u.user_id, display_name: u.display_name, username: u.username || '', group_name: u.group_name || '', email: u.email }));
   }
 
   if (action === 'getHomeDashboardData') {
@@ -1251,7 +1305,8 @@ function handleLocalApi(action, payload, token) {
   if (action === 'addBankAccount') {
     const cleanBankName = toTitleCase(payload.bank_name);
     const cleanHolder = toTitleCase(payload.account_holder);
-    const existing = db.banks.find(b => b.user_id === myId && b.bank_name.toLowerCase() === cleanBankName.toLowerCase() && b.account_number === payload.account_number && b.status === 'ACTIVE');
+    const cleanAccNum = String(payload.account_number || '').trim();
+    const existing = db.banks.find(b => b.user_id === myId && b.bank_name.toLowerCase() === cleanBankName.toLowerCase() && String(b.account_number) === cleanAccNum && b.status === 'ACTIVE');
     if (existing) {
       return { success: true, bankAccount: existing, already_exists: true };
     }
@@ -1260,7 +1315,7 @@ function handleLocalApi(action, payload, token) {
       user_id: myId,
       bank_name: cleanBankName,
       account_holder: cleanHolder,
-      account_number: payload.account_number,
+      account_number: cleanAccNum,
       label: toTitleCase(payload.label || cleanBankName),
       visibility: payload.visibility || 'PUBLIC',
       is_default: Boolean(payload.is_default),
@@ -1282,12 +1337,69 @@ function handleLocalApi(action, payload, token) {
   }
 
   if (action === 'generatePdfReport') {
+    if (myUser.role !== 'SUPER_ADMIN') {
+      throw new Error('Akses ditolak: Operasi ini memerlukan hak akses Super Admin');
+    }
     return {
       success: true,
       reportUrl: '#local-pdf-preview',
       fileName: 'Laporan_Satu_Bon.pdf',
       mimeType: 'application/pdf',
       fileData: 'data:application/pdf;base64,JVBERi0xLjQKJcTl8uXrp/Og0MTGCjQgMCBvYmoKPDw...'
+    };
+  }
+
+  if (action === 'getAdminDashboardStats') {
+    if (myUser.role !== 'SUPER_ADMIN') {
+      throw new Error('Akses ditolak: Operasi ini memerlukan hak akses Super Admin');
+    }
+    const activeUsers = (db.users || []).filter(u => u.status !== 'SUSPENDED');
+    const groupSet = {};
+    (db.users || []).forEach(u => {
+      const g = String(u.group_name || '').trim();
+      if (g) groupSet[g.toLowerCase()] = g;
+    });
+    const activeExpenses = (db.expenses || []).filter(e => e.status === 'ACTIVE');
+    const totalVolume = activeExpenses.reduce((s, e) => s + (Number(e.total_amount) || 0), 0);
+    const validReimbs = (db.reimbursements || []).filter(r => r.status !== 'CANCELLED');
+    const paidReimbs = validReimbs.filter(r => r.status === 'PAID');
+    const pendingReimbs = validReimbs.filter(r => r.status === 'RECORDED');
+    const settlementRate = validReimbs.length > 0 ? Math.round((paidReimbs.length / validReimbs.length) * 100) : 100;
+    const now = new Date();
+    const monthNames = ['Jan', 'Feb', 'Mar', 'Apr', 'Mei', 'Jun', 'Jul', 'Agu', 'Sep', 'Okt', 'Nov', 'Des'];
+    const monthlyTrend = [];
+    for (let i = 5; i >= 0; i--) {
+      const d = new Date(now.getFullYear(), now.getMonth() - i, 1);
+      monthlyTrend.push({ ym: `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`, label: monthNames[d.getMonth()], count: 0, volume: 0 });
+    }
+    const catMap = {};
+    activeExpenses.forEach(e => {
+      const amt = Number(e.total_amount) || 0;
+      const ym = String(e.expense_date || e.created_at || '').slice(0, 7);
+      const slot = monthlyTrend.find(m => m.ym === ym);
+      if (slot) { slot.count += 1; slot.volume += amt; }
+      const c = String(e.category || 'Lainnya').split(',')[0].trim() || 'Lainnya';
+      if (!catMap[c]) catMap[c] = { category: c, count: 0, volume: 0 };
+      catMap[c].count += 1;
+      catMap[c].volume += amt;
+    });
+    return {
+      kpi: {
+        totalUsers: (db.users || []).length,
+        activeUsers: activeUsers.length,
+        totalGroups: Object.keys(groupSet).length,
+        totalExpenses: activeExpenses.length,
+        totalVolume,
+        paidCount: paidReimbs.length,
+        pendingCount: pendingReimbs.length,
+        paidAmount: paidReimbs.reduce((s, r) => s + (Number(r.amount) || 0), 0),
+        pendingAmount: pendingReimbs.reduce((s, r) => s + (Number(r.amount) || 0), 0),
+        settlementRate,
+        thisMonthCount: monthlyTrend[5].count,
+        thisMonthVolume: monthlyTrend[5].volume
+      },
+      monthlyTrend,
+      categoryBreakdown: Object.values(catMap).sort((a, b) => b.volume - a.volume)
     };
   }
 

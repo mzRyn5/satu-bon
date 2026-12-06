@@ -123,6 +123,8 @@ const AdminService = {
     this.validateSuperAdmin(adminUserId);
     const email = String(data.email || '').trim().toLowerCase();
     const displayName = String(data.displayName || data.display_name || '').trim();
+    const username = AuthService.normalizeUsername(data.username || email.split('@')[0]);
+    const groupName = String(data.groupName !== undefined ? data.groupName : (data.group_name || '')).trim().replace(/\s+/g, ' ').slice(0, 80);
     const password = data.password ? String(data.password).trim() : 'user123';
     const role = data.role === CONFIG.ROLES.SUPER_ADMIN ? CONFIG.ROLES.SUPER_ADMIN : CONFIG.ROLES.USER;
     const status = data.status || CONFIG.USER_STATUS.ACTIVE;
@@ -135,11 +137,16 @@ const AdminService = {
     if (allUsers.some(u => u.email.toLowerCase() === email)) {
       throw new Error(`Email '${email}' sudah digunakan`);
     }
+    if (username && allUsers.some(u => String(u.username || '').toLowerCase() === username)) {
+      throw new Error(`Username '${username}' sudah digunakan`);
+    }
 
     const now = Database.getCurrentTimestamp();
     const newUser = {
       user_id: Database.generateUUID(),
       email: email,
+      username: username,
+      group_name: groupName,
       password_hash: AuthService.hashPassword(password),
       auth_provider: 'local',
       auth_subject: email,
@@ -179,6 +186,10 @@ const AdminService = {
     const updateFields = {
       display_name: data.displayName !== undefined ? String(data.displayName).trim() : user.display_name,
       email: data.email !== undefined ? String(data.email).trim().toLowerCase() : user.email,
+      username: data.username !== undefined ? AuthService.normalizeUsername(data.username) : (user.username || ''),
+      group_name: (data.groupName !== undefined || data.group_name !== undefined)
+        ? String(data.groupName !== undefined ? data.groupName : data.group_name).trim().replace(/\s+/g, ' ').slice(0, 80)
+        : (user.group_name || ''),
       role: data.role !== undefined ? data.role : user.role,
       status: data.status !== undefined ? String(data.status).trim().toUpperCase() : user.status,
       updated_at: now
@@ -464,6 +475,102 @@ const AdminService = {
     });
 
     return success;
+  },
+
+  /**
+   * Menghitung statistik KPI & data grafik analitik untuk Dashboard Super Admin
+   * @param {string} adminUserId
+   * @returns {Object}
+   */
+  getAdminDashboardStats(adminUserId) {
+    this.validateSuperAdmin(adminUserId);
+    const users = Database.getTableRows(CONFIG.TABLES.USERS.name);
+    const expenses = Database.getTableRows(CONFIG.TABLES.EXPENSES.name);
+    const reimbs = Database.getTableRows(CONFIG.TABLES.REIMBURSEMENTS.name);
+
+    const activeUsers = users.filter(u => u.status === CONFIG.USER_STATUS.ACTIVE);
+    const groupSet = {};
+    users.forEach(u => {
+      const g = String(u.group_name || '').trim();
+      if (g) groupSet[g.toLowerCase()] = g;
+    });
+
+    const activeExpenses = expenses.filter(e => e.status === CONFIG.EXPENSE_STATUS.ACTIVE);
+    const totalVolume = activeExpenses.reduce((sum, e) => sum + (Number(e.total_amount) || 0), 0);
+
+    const validReimbs = reimbs.filter(r => r.status !== CONFIG.REIMBURSEMENT_STATUS.CANCELLED);
+    const paidReimbs = validReimbs.filter(r => r.status === CONFIG.REIMBURSEMENT_STATUS.PAID);
+    const pendingReimbs = validReimbs.filter(r => r.status === CONFIG.REIMBURSEMENT_STATUS.RECORDED);
+    const paidAmount = paidReimbs.reduce((s, r) => s + (Number(r.amount) || 0), 0);
+    const pendingAmount = pendingReimbs.reduce((s, r) => s + (Number(r.amount) || 0), 0);
+    const settlementRate = validReimbs.length > 0 ? Math.round((paidReimbs.length / validReimbs.length) * 100) : 100;
+
+    // Tren 6 bulan terakhir
+    const now = new Date();
+    const monthNames = ['Jan', 'Feb', 'Mar', 'Apr', 'Mei', 'Jun', 'Jul', 'Agu', 'Sep', 'Okt', 'Nov', 'Des'];
+    const monthlyTrend = [];
+    for (let i = 5; i >= 0; i--) {
+      const d = new Date(now.getFullYear(), now.getMonth() - i, 1);
+      const ym = `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}`;
+      monthlyTrend.push({
+        ym: ym,
+        label: monthNames[d.getMonth()],
+        count: 0,
+        volume: 0
+      });
+    }
+
+    const thisMonthYm = monthlyTrend[monthlyTrend.length - 1].ym;
+    let thisMonthCount = 0;
+    let thisMonthVolume = 0;
+    const categoryMap = {};
+
+    activeExpenses.forEach(e => {
+      const amt = Number(e.total_amount) || 0;
+      const dateStr = String(e.expense_date || e.created_at || '');
+      const ym = dateStr.slice(0, 7);
+      const slot = monthlyTrend.find(m => m.ym === ym);
+      if (slot) {
+        slot.count += 1;
+        slot.volume += amt;
+      }
+      if (ym === thisMonthYm) {
+        thisMonthCount += 1;
+        thisMonthVolume += amt;
+      }
+
+      const rawCats = String(e.category || 'Lainnya').split(',').map(c => c.trim()).filter(Boolean);
+      const primaryCat = rawCats[0] || 'Lainnya';
+      if (!categoryMap[primaryCat]) {
+        categoryMap[primaryCat] = { category: primaryCat, count: 0, volume: 0 };
+      }
+      categoryMap[primaryCat].count += 1;
+      categoryMap[primaryCat].volume += amt;
+    });
+
+    const categoryBreakdown = Object.keys(categoryMap)
+      .map(k => categoryMap[k])
+      .sort((a, b) => b.volume - a.volume)
+      .slice(0, 6);
+
+    return {
+      kpi: {
+        totalUsers: users.length,
+        activeUsers: activeUsers.length,
+        totalGroups: Object.keys(groupSet).length,
+        totalExpenses: activeExpenses.length,
+        totalVolume: totalVolume,
+        paidCount: paidReimbs.length,
+        pendingCount: pendingReimbs.length,
+        paidAmount: paidAmount,
+        pendingAmount: pendingAmount,
+        settlementRate: settlementRate,
+        thisMonthCount: thisMonthCount,
+        thisMonthVolume: thisMonthVolume
+      },
+      monthlyTrend: monthlyTrend,
+      categoryBreakdown: categoryBreakdown
+    };
   },
 
   /**

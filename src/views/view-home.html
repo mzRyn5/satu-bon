@@ -6,8 +6,6 @@
     <div class="min-w-0">
       <div class="flex items-center gap-2">
         <span id="home-current-date" class="text-xs font-medium text-muted">Hari ini</span>
-        <span class="w-1 h-1 rounded-full bg-divider"></span>
-        <span class="text-xs font-semibold text-papaya">Precision Ledger</span>
       </div>
       <h2 class="text-xl sm:text-2xl font-extrabold text-ink leading-tight mt-0.5 truncate">
         Halo, <span id="home-greeting-name">Teman</span>!
@@ -16,10 +14,11 @@
 
     <div class="flex items-center gap-2 w-full sm:w-auto">
       <button
+        id="btn-home-export-pdf"
         type="button"
         onclick="UI.handleExportPdf()"
-        class="px-3.5 py-2.5 text-xs font-semibold rounded-xl btn-secondary-carbon flex items-center justify-center gap-2 touch-target cursor-pointer shrink-0"
-        title="Ekspor Rekap Laporan PDF"
+        class="hidden px-3.5 py-2.5 text-xs font-semibold rounded-xl btn-secondary-carbon flex items-center justify-center gap-2 touch-target cursor-pointer shrink-0"
+        title="Ekspor Rekap Laporan PDF (Khusus Admin)"
       >
         <i data-lucide="file-down" class="w-4 h-4 text-muted"></i>
         <span>Ekspor PDF</span>

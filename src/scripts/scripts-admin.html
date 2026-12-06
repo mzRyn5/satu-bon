@@ -13,8 +13,8 @@
     _adminEntityFilterQuery: '',
     _adminUserFilterQuery: '',
 
-// --- Admin Console Views (Dropdown Selector Terpadu) ---
-    _adminActiveView: 'users',
+    // --- Admin Console Views (Dropdown Selector Terpadu) ---
+    _adminActiveView: 'overview',
 
     populateAdminUserDatalist() {
       const datalist = document.getElementById('admin-user-id-datalist');
@@ -507,21 +507,21 @@
     },
 
     switchAdminView(value) {
-      const targetVal = value || this._adminActiveView || 'users';
+      const targetVal = value || this._adminActiveView || 'overview';
       this._adminActiveView = targetVal;
 
       // Update segmented pill button states
       const activeTabKey = targetVal.startsWith('entities') ? 'entities' : targetVal;
-      ['users', 'entities', 'audit', 'system'].forEach(tab => {
+      ['overview', 'users', 'entities', 'audit', 'system'].forEach(tab => {
         const btn = document.getElementById('admin-nav-btn-' + tab);
         if (btn) {
           const isActive = (tab === activeTabKey);
           if (isActive) {
-            btn.className = 'admin-nav-pill px-3.5 py-1.5 rounded-lg text-xs font-bold transition-all flex items-center gap-1.5 cursor-pointer bg-canvas text-coffee shadow-xs';
+            btn.className = 'admin-nav-pill px-3.5 py-1.5 rounded-lg text-xs font-bold transition-all flex items-center gap-1.5 cursor-pointer bg-canvas text-coffee shadow-xs shrink-0';
             const icon = btn.querySelector('i, [data-lucide]');
             if (icon) icon.classList.add('text-papaya');
           } else {
-            btn.className = 'admin-nav-pill px-3.5 py-1.5 rounded-lg text-xs font-semibold text-muted hover:text-coffee transition-all flex items-center gap-1.5 cursor-pointer';
+            btn.className = 'admin-nav-pill px-3.5 py-1.5 rounded-lg text-xs font-semibold text-muted hover:text-coffee transition-all flex items-center gap-1.5 cursor-pointer shrink-0';
             const icon = btn.querySelector('i, [data-lucide]');
             if (icon) icon.classList.remove('text-papaya');
           }
@@ -533,41 +533,116 @@
         selectorEl.value = targetVal;
       }
 
+      const panelOverview = document.getElementById('admin-panel-overview');
       const panelUsers = document.getElementById('admin-panel-users');
       const panelEntities = document.getElementById('admin-panel-entities');
       const panelAudit = document.getElementById('admin-panel-audit');
       const panelSystem = document.getElementById('admin-panel-system');
 
-      if (targetVal === 'users') {
+      [panelOverview, panelUsers, panelEntities, panelAudit, panelSystem].forEach(p => {
+        if (p) p.classList.add('hidden');
+      });
+
+      if (targetVal === 'overview') {
+        if (panelOverview) panelOverview.classList.remove('hidden');
+        this.loadAdminOverview();
+      } else if (targetVal === 'users') {
         if (panelUsers) panelUsers.classList.remove('hidden');
-        if (panelEntities) panelEntities.classList.add('hidden');
-        if (panelAudit) panelAudit.classList.add('hidden');
-        if (panelSystem) panelSystem.classList.add('hidden');
         this.loadAdminUsers();
       } else if (targetVal === 'audit') {
         if (panelAudit) panelAudit.classList.remove('hidden');
-        if (panelUsers) panelUsers.classList.add('hidden');
-        if (panelEntities) panelEntities.classList.add('hidden');
-        if (panelSystem) panelSystem.classList.add('hidden');
         this.loadAdminAudit();
       } else if (targetVal === 'system') {
         if (panelSystem) panelSystem.classList.remove('hidden');
-        if (panelUsers) panelUsers.classList.add('hidden');
-        if (panelEntities) panelEntities.classList.add('hidden');
-        if (panelAudit) panelAudit.classList.add('hidden');
         this.loadAdminResetConfig();
       } else if (targetVal.startsWith('entities:') || targetVal === 'entities') {
         if (panelEntities) panelEntities.classList.remove('hidden');
-        if (panelUsers) panelUsers.classList.add('hidden');
-        if (panelAudit) panelAudit.classList.add('hidden');
-        if (panelSystem) panelSystem.classList.add('hidden');
-        
         const tName = targetVal.includes(':') ? targetVal.split(':')[1] : (this._adminEntityCurrentTable || 'USERS');
         this.loadAdminEntityTable(tName);
       }
 
       this.populateAdminUserDatalist();
       this.initLucide();
+    },
+
+    // --- TAB 0: Ringkasan KPI Cards & Grafik Analitik ---
+    async loadAdminOverview() {
+      try {
+        const stats = await API.call('getAdminDashboardStats');
+        if (!stats || !stats.kpi) return;
+        const k = stats.kpi;
+
+        const setEl = (id, text) => {
+          const el = document.getElementById(id);
+          if (el) el.innerText = text;
+        };
+
+        setEl('admin-kpi-users', String(k.totalUsers || 0));
+        setEl('admin-kpi-users-sub', `${k.activeUsers || 0} aktif · ${k.totalGroups || 0} kelompok`);
+        setEl('admin-kpi-expenses', String(k.totalExpenses || 0));
+        setEl('admin-kpi-volume-sub', `Volume ${State.formatCurrency(k.totalVolume || 0)}`);
+        setEl('admin-kpi-settlement-rate', `${k.settlementRate || 0}%`);
+        setEl('admin-kpi-settlement-sub', `${k.paidCount || 0} lunas · ${k.pendingCount || 0} menunggu`);
+        setEl('admin-kpi-month-volume', State.formatCurrency(k.thisMonthVolume || 0));
+        setEl('admin-kpi-month-sub', `${k.thisMonthCount || 0} transaksi bulan ini`);
+
+        // Render Grafik Tren 6 Bulan (SVG Bar Chart)
+        const trendEl = document.getElementById('admin-chart-monthly-trend');
+        const trend = Array.isArray(stats.monthlyTrend) ? stats.monthlyTrend : [];
+        if (trendEl) {
+          const maxVol = Math.max(1, ...trend.map(t => Number(t.volume) || 0));
+          trendEl.innerHTML = `
+            <div class="w-full grid grid-cols-6 gap-2 sm:gap-3 items-end pt-4" style="height: 185px;">
+              ${trend.map(t => {
+                const vol = Number(t.volume) || 0;
+                const pct = Math.max(6, Math.round((vol / maxVol) * 100));
+                const shortVol = vol >= 1000000 ? `${(vol / 1000000).toFixed(1)}jt` : (vol >= 1000 ? `${Math.round(vol / 1000)}rb` : `${vol}`);
+                return `
+                  <div class="flex flex-col items-center justify-end h-full gap-1.5 group">
+                    <span class="text-[10px] font-mono-num font-bold text-ink opacity-80 group-hover:text-papaya transition-colors">${shortVol}</span>
+                    <div class="w-full max-w-[36px] flex-1 flex items-end">
+                      <div
+                        class="w-full rounded-t-lg transition-all duration-300"
+                        style="height: ${pct}%; background: ${vol > 0 ? 'var(--brand-gradient)' : 'var(--border-strong)'};"
+                        title="${t.label}: ${t.count} bon · ${State.formatCurrency(vol)}"
+                      ></div>
+                    </div>
+                    <span class="text-[10px] font-semibold text-muted">${t.label}</span>
+                  </div>
+                `;
+              }).join('')}
+            </div>
+          `;
+        }
+
+        // Render Distribusi Kategori
+        const catEl = document.getElementById('admin-chart-category-breakdown');
+        const cats = Array.isArray(stats.categoryBreakdown) ? stats.categoryBreakdown : [];
+        if (catEl) {
+          if (cats.length === 0) {
+            catEl.innerHTML = '<div class="text-xs text-muted py-6 text-center">Belum ada data transaksi aktif.</div>';
+          } else {
+            const totalCatVol = Math.max(1, cats.reduce((s, c) => s + (Number(c.volume) || 0), 0));
+            catEl.innerHTML = cats.map(c => {
+              const pct = Math.round(((Number(c.volume) || 0) / totalCatVol) * 100);
+              return `
+                <div class="space-y-1">
+                  <div class="flex items-center justify-between text-xs gap-2">
+                    <span class="font-bold text-ink truncate">${c.category} <span class="text-[10px] font-normal text-muted">(${c.count} bon)</span></span>
+                    <span class="font-mono-num font-bold text-ink shrink-0">${State.formatCurrency(c.volume)} <span class="text-[10px] text-muted">(${pct}%)</span></span>
+                  </div>
+                  <div class="w-full h-2 rounded-full bg-surface border border-divider overflow-hidden">
+                    <div class="h-full rounded-full" style="width: ${Math.max(4, pct)}%; background: var(--brand-gradient);"></div>
+                  </div>
+                </div>
+              `;
+            }).join('');
+          }
+        }
+        this.initLucide();
+      } catch (err) {
+        console.warn('Gagal memuat KPI Admin:', err);
+      }
     },
 
     // Kompatibilitas mundur
@@ -636,11 +711,12 @@
                   ${(u.display_name || 'U').charAt(0).toUpperCase()}
                 </div>
                 <div>
-                  <div class="font-bold text-coffee flex items-center gap-1.5">
+                  <div class="font-bold text-coffee flex flex-wrap items-center gap-1.5">
                     <span>${u.display_name}</span>
                     ${isMe ? '<span class="text-[9px] px-1.5 py-0.2 rounded bg-coffee text-white font-extrabold">(Saya)</span>' : ''}
+                    ${u.group_name ? `<span class="text-[9px] px-1.5 py-0.2 rounded bg-papaya-light text-papaya border border-papaya/40 font-bold">${u.group_name}</span>` : ''}
                   </div>
-                  <div class="text-[10px] text-muted font-mono sm:hidden">${u.email}</div>
+                  <div class="text-[10px] text-muted font-mono">${u.username ? '@' + u.username + ' · ' : ''}<span class="sm:hidden">${u.email}</span></div>
                 </div>
               </div>
             </td>
@@ -760,11 +836,16 @@
       document.getElementById('admin-user-form-id').value = '';
       document.getElementById('admin-user-form-name').value = '';
       document.getElementById('admin-user-form-email').value = '';
+      const unEl = document.getElementById('admin-user-form-username');
+      const grpEl = document.getElementById('admin-user-form-group');
+      if (unEl) unEl.value = '';
+      if (grpEl) grpEl.value = '';
       document.getElementById('admin-user-form-password').value = '';
       document.getElementById('admin-user-form-password').required = true;
       document.getElementById('admin-user-form-password-hint').innerText = '(Wajib untuk pengguna baru)';
       document.getElementById('admin-user-form-role').value = 'USER';
       document.getElementById('admin-user-form-status').value = 'ACTIVE';
+      this._populateAdminGroupDatalist();
 
       document.getElementById('modal-admin-user').classList.remove('hidden');
       this.initLucide();
@@ -778,14 +859,30 @@
       document.getElementById('admin-user-form-id').value = user.user_id;
       document.getElementById('admin-user-form-name').value = user.display_name || '';
       document.getElementById('admin-user-form-email').value = user.email || '';
+      const unEl = document.getElementById('admin-user-form-username');
+      const grpEl = document.getElementById('admin-user-form-group');
+      if (unEl) unEl.value = user.username || '';
+      if (grpEl) grpEl.value = user.group_name || '';
       document.getElementById('admin-user-form-password').value = '';
       document.getElementById('admin-user-form-password').required = false;
       document.getElementById('admin-user-form-password-hint').innerText = '(Kosongkan jika tidak ingin ganti password)';
       document.getElementById('admin-user-form-role').value = user.role || 'USER';
       document.getElementById('admin-user-form-status').value = user.status || 'ACTIVE';
+      this._populateAdminGroupDatalist();
 
       document.getElementById('modal-admin-user').classList.remove('hidden');
       this.initLucide();
+    },
+
+    _populateAdminGroupDatalist() {
+      const dl = document.getElementById('admin-group-datalist');
+      if (!dl) return;
+      const set = {};
+      (this._adminUsersList || []).forEach(u => {
+        const g = String(u.group_name || '').trim();
+        if (g) set[g.toLowerCase()] = g;
+      });
+      dl.innerHTML = Object.keys(set).sort().map(k => `<option value="${set[k]}"></option>`).join('');
     },
 
     async handleSaveAdminUser(e) {
@@ -793,6 +890,8 @@
       const id = document.getElementById('admin-user-form-id').value;
       const name = document.getElementById('admin-user-form-name').value.trim();
       const email = document.getElementById('admin-user-form-email').value.trim();
+      const username = (document.getElementById('admin-user-form-username')?.value || '').trim();
+      const groupName = (document.getElementById('admin-user-form-group')?.value || '').trim();
       const password = document.getElementById('admin-user-form-password').value;
       const role = document.getElementById('admin-user-form-role').value;
       const status = document.getElementById('admin-user-form-status').value;
@@ -805,13 +904,15 @@
         if (id) {
           await API.call('updateUser', {
             targetUserId: id,
-            data: { displayName: name, email, password, role, status }
+            data: { displayName: name, email, username, groupName, password, role, status }
           });
           API.showToast('Data pengguna berhasil diperbarui!', 'success');
         } else {
           await API.call('createUser', {
             displayName: name,
             email,
+            username,
+            groupName,
             password,
             role,
             status

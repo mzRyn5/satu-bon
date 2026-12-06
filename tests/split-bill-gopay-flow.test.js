@@ -445,3 +445,55 @@ test('Task 2.6: PWA SW v2, Motion Slider, Login Rapat, Sharing Per Unit (Cilok 1
   assert.deepEqual(shares, [4000, 3000, 3000]);
   assert.equal(shares.reduce((a, b) => a + b, 0), itemTotal);
 });
+
+
+test('Task 2.7: PDF Khusus Admin, Leading Zero Rekening, Login Username/Biometrik, KPI Admin & Isolasi Kelompok', () => {
+  // 1. Daftar 3 user di 2 kelompok berbeda (Tim Alpha vs Tim Beta)
+  const b1 = handleLocalApi('beginRegistration', { displayName: 'Andi', email: 'andi@gmail.com', username: 'andi_dp3', groupName: 'Tim Alpha', password: 'password123' });
+  const andi = handleLocalApi('verifyRegistration', { email: 'andi@gmail.com', code: b1.verificationCode });
+
+  const b2 = handleLocalApi('beginRegistration', { displayName: 'Budi', email: 'budi@gmail.com', username: 'budi_dp3', groupName: 'Tim Alpha', password: 'password123' });
+  const budi = handleLocalApi('verifyRegistration', { email: 'budi@gmail.com', code: b2.verificationCode });
+
+  const b3 = handleLocalApi('beginRegistration', { displayName: 'Citra', email: 'citra@gmail.com', username: 'citra_ext', groupName: 'Tim Beta', password: 'password123' });
+  const citra = handleLocalApi('verifyRegistration', { email: 'citra@gmail.com', code: b3.verificationCode });
+
+  // 2. Login via username (bukan email) harus berhasil
+  const loginByUsername = handleLocalApi('login', { identifier: 'andi_dp3', password: 'password123' });
+  assert.equal(loginByUsername.user.email, 'andi@gmail.com');
+  assert.equal(loginByUsername.user.group_name, 'Tim Alpha');
+
+  // 3. Isolasi kelompok di getAllUsersForPicker & daftar publik getPublicGroups
+  const publicGroups = handleLocalApi('getPublicGroups');
+  assert.ok(publicGroups.includes('Tim Alpha') && publicGroups.includes('Tim Beta'));
+
+  const andiPeers = handleLocalApi('getAllUsersForPicker', {}, andi.sessionToken);
+  assert.ok(andiPeers.some(u => u.user_id === budi.user.user_id), 'Andi harus melihat Budi yang satu kelompok (Tim Alpha)');
+  assert.ok(!andiPeers.some(u => u.user_id === citra.user.user_id), 'Andi tidak boleh melihat Citra dari kelompok lain (Tim Beta)');
+
+  // 4. Tambah rekening diawali angka 0 harus tetap mempertahankan leading 0
+  const bankRes = handleLocalApi('addBankAccount', { bank_name: 'GoPay', account_holder: 'Andi', account_number: '081234567890', visibility: 'PUBLIC' }, andi.sessionToken);
+  assert.equal(bankRes.bankAccount.account_number, '081234567890');
+
+  // 5. Ekspor PDF ditolak untuk user biasa, diizinkan untuk Super Admin
+  assert.throws(() => handleLocalApi('generatePdfReport', {}, andi.sessionToken), /Super Admin/i);
+  const adminLogin = handleLocalApi('login', { email: 'admin@gmail.com', password: 'admin340' });
+  const pdfRes = handleLocalApi('generatePdfReport', {}, adminLogin.sessionToken);
+  assert.equal(pdfRes.success, true);
+
+  // 6. Statistik KPI & Grafik Admin Console
+  const stats = handleLocalApi('getAdminDashboardStats', {}, adminLogin.sessionToken);
+  assert.ok(stats.kpi && stats.kpi.totalGroups >= 2);
+  assert.equal(stats.monthlyTrend.length, 6);
+
+  // 7. Guardrail static source: Precision Ledger dihapus, Plain Text '@' di Database.js, UI Admin KPI & Biometrik
+  const homeView = fs.readFileSync(path.join(__dirname, '../src/views/view-home.html'), 'utf8');
+  const adminView = fs.readFileSync(path.join(__dirname, '../src/views/view-admin.html'), 'utf8');
+  const authView = fs.readFileSync(path.join(__dirname, '../src/views/view-auth.html'), 'utf8');
+  const dbJs = fs.readFileSync(path.join(__dirname, '../src/core/Database.js'), 'utf8');
+  assert.ok(!homeView.includes('Precision Ledger'), 'view-home.html tidak boleh menampilkan label Precision Ledger');
+  assert.ok(homeView.includes('id="btn-home-export-pdf"'), 'Tombol Ekspor PDF di view-home.html harus memiliki id="btn-home-export-pdf" yang tersembunyi untuk non-admin');
+  assert.ok(adminView.includes('id="admin-panel-overview"') && adminView.includes('id="admin-chart-monthly-trend"'), 'view-admin.html harus memiliki KPI Cards & Grafik Analitik');
+  assert.ok(authView.includes('Username atau Email') && authView.includes('id="btn-biometric-login"') && authView.includes('id="reg-group"'), 'view-auth.html harus mendukung login username/email, biometrik, dan input kelompok');
+  assert.ok(dbJs.includes("setNumberFormat('@')"), 'Database.js harus memformat kolom account_number sebagai Plain Text (@) agar leading zero tidak hilang');
+});

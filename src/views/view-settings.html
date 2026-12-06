@@ -24,11 +24,46 @@
           <div class="min-w-0">
             <div id="settings-name" class="text-base sm:text-lg font-extrabold text-ink truncate">Nama Pengguna</div>
             <div id="settings-email" class="text-xs text-muted truncate">email@satubon.local</div>
-            <span id="settings-role-badge" class="inline-block mt-1.5 px-2.5 py-0.5 rounded-md text-[10px] font-bold bg-surface text-muted border border-divider">
-              Pengguna
-            </span>
+            <div class="flex flex-wrap items-center gap-1.5 mt-1.5">
+              <span id="settings-role-badge" class="inline-block px-2.5 py-0.5 rounded-md text-[10px] font-bold bg-surface text-muted border border-divider">
+                Pengguna
+              </span>
+              <span id="settings-group-badge" class="hidden inline-block px-2.5 py-0.5 rounded-md text-[10px] font-bold bg-papaya-light text-papaya border border-papaya/40"></span>
+            </div>
           </div>
         </div>
+
+        <!-- Edit Username & Kelompok -->
+        <form onsubmit="UI.handleSaveProfile(event)" class="mt-4 pt-3.5 border-t border-divider space-y-2.5 text-xs">
+          <datalist id="settings-group-datalist"></datalist>
+          <div class="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
+            <div>
+              <label for="settings-username-input" class="block text-[11px] font-semibold text-ink mb-1">Username</label>
+              <input type="text" id="settings-username-input" placeholder="username" autocapitalize="none" class="w-full px-3 py-1.5 text-xs font-mono rounded-lg border border-divider bg-surface focus:bg-canvas focus:border-papaya focus:outline-none">
+            </div>
+            <div>
+              <div class="flex items-center gap-1 mb-1">
+                <label for="settings-group-input" class="text-[11px] font-semibold text-ink">Kelompok</label>
+                <span class="relative group inline-flex items-center cursor-help">
+                  <i data-lucide="info" class="w-3 h-3 text-papaya"></i>
+                  <span class="pointer-events-none opacity-0 group-hover:opacity-100 transition-opacity duration-150 absolute bottom-full right-0 mb-1.5 z-50 w-52 p-2 rounded-lg bg-[#0F141E] text-white text-[10px] leading-snug shadow-lg border border-white/10">
+                    Pilih kelompok tersimpan atau ketik nama baru. Daftar teman saat patungan otomatis mengikuti kelompok ini.
+                  </span>
+                </span>
+              </div>
+              <input type="text" id="settings-group-input" list="settings-group-datalist" placeholder="Pilih / ketik kelompok" class="w-full px-3 py-1.5 text-xs rounded-lg border border-divider bg-surface focus:bg-canvas focus:border-papaya focus:outline-none">
+            </div>
+          </div>
+          <div class="flex items-center justify-between gap-2 pt-1">
+            <button type="button" id="btn-settings-biometric" onclick="UI.toggleBiometricSetup()" class="px-3 py-1.5 text-[11px] font-bold rounded-lg border border-divider bg-surface hover:bg-canvas text-ink inline-flex items-center gap-1.5 cursor-pointer">
+              <i data-lucide="fingerprint" class="w-3.5 h-3.5 text-papaya"></i>
+              <span id="settings-biometric-label">Aktifkan Sidik Jari</span>
+            </button>
+            <button type="submit" id="btn-save-profile" class="px-3.5 py-1.5 text-[11px] font-bold rounded-lg btn-primary-ember text-white cursor-pointer">
+              Simpan Profil
+            </button>
+          </div>
+        </form>
       </div>
 
       <!-- Card 2: Tampilan (Light / Dark / Sistem) -->

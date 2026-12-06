@@ -85,7 +85,7 @@ const AuthService = {
   },
 
   /** Menyimpan signup sementara dan mengirim kode verifikasi sebelum user dibuat. */
-  beginRegistration(email, password, displayName) {
+  beginRegistration(email, password, displayName, username, groupName) {
     const cleanEmail = this.normalizeEmail(email);
     if (!cleanEmail || !/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(cleanEmail)) {
       throw new Error('Alamat email tidak valid');
@@ -94,9 +94,21 @@ const AuthService = {
       throw new Error('Pendaftaran akun Satu Bon wajib menggunakan alamat email @gmail.com');
     }
     if (String(password || '').length < 6) throw new Error('Password minimal 6 karakter');
-    if (Database.queryRows(CONFIG.TABLES.USERS.name, u => String(u.email).toLowerCase() === cleanEmail).length) {
+
+    const allUsers = Database.queryRows(CONFIG.TABLES.USERS.name, () => true);
+    if (allUsers.some(u => String(u.email || '').toLowerCase() === cleanEmail)) {
       throw new Error('Email sudah terdaftar. Silakan login.');
     }
+
+    const cleanUsername = this.normalizeUsername(username || cleanEmail.split('@')[0]);
+    if (username && !cleanUsername) {
+      throw new Error('Username hanya boleh huruf, angka, titik, garis bawah, atau tanda hubung (min. 3 karakter).');
+    }
+    if (cleanUsername && allUsers.some(u => String(u.username || '').toLowerCase() === cleanUsername)) {
+      throw new Error('Username sudah digunakan. Silakan pilih username lain.');
+    }
+
+    const cleanGroup = String(groupName || '').trim().replace(/\s+/g, ' ').slice(0, 80);
 
     const cache = CacheService.getScriptCache();
     const key = this.pendingSignupKey(cleanEmail);
@@ -106,6 +118,8 @@ const AuthService = {
     const code = String(parseInt(randomHex, 16) % 1000000).padStart(6, '0');
     const pending = {
       email: cleanEmail,
+      username: cleanUsername,
+      groupName: cleanGroup,
       passwordHash: this.hashPassword(String(password)),
       displayName: String(displayName || '').trim().slice(0, 100) || cleanEmail.split('@')[0],
       codeHash: this.hashPassword(cleanEmail + ':' + code),
@@ -267,6 +281,8 @@ const AuthService = {
       }
       const user = this.createUserRecord({
         email: cleanEmail,
+        username: pending.username || this.normalizeUsername(cleanEmail.split('@')[0]),
+        groupName: pending.groupName || '',
         passwordHash: pending.passwordHash,
         provider: 'local',
         subject: cleanEmail,
@@ -288,6 +304,11 @@ const AuthService = {
     return String(email || '').trim().toLowerCase();
   },
 
+  normalizeUsername(raw) {
+    const cleaned = String(raw || '').trim().toLowerCase().replace(/^@+/, '').replace(/[^a-z0-9._-]/g, '');
+    return cleaned.length >= 3 ? cleaned.slice(0, 32) : '';
+  },
+
   pendingSignupKey(email) {
     return 'pending_signup_' + this.hashPassword(email).slice(0, 32);
   },
@@ -297,6 +318,8 @@ const AuthService = {
     return {
       user_id: Database.generateUUID(),
       email: profile.email,
+      username: profile.username || this.normalizeUsername(String(profile.email || '').split('@')[0]),
+      group_name: String(profile.groupName || '').trim(),
       password_hash: profile.passwordHash || '',
       auth_provider: profile.provider,
       auth_subject: profile.subject,
@@ -313,14 +336,32 @@ const AuthService = {
   },
 
   /**
-   * Login pengguna dengan email & password
-   * @param {string} email
+   * Login pengguna dengan username atau email & password
+   * @param {string} identifier - Email atau username
    * @param {string} password
    * @returns {Object}
    */
-  login(email, password) {
-    const cleanEmail = String(email).trim().toLowerCase();
-    const users = Database.queryRows(CONFIG.TABLES.USERS.name, u => u.email.toLowerCase() === cleanEmail);
+  login(identifier, password) {
+    const cleanId = String(identifier || '').trim().toLowerCase().replace(/^@+/, '');
+    if (!cleanId) {
+      throw new Error('Username/email dan password wajib diisi');
+    }
+
+    const allUsers = Database.queryRows(CONFIG.TABLES.USERS.name, () => true);
+    let users = allUsers.filter(u =>
+      String(u.email || '').toLowerCase() === cleanId ||
+      (u.username && String(u.username).toLowerCase() === cleanId)
+    );
+
+    // Fallback untuk akun lama yang belum punya kolom username: cocokkan bagian depan email jika unik
+    if (users.length === 0 && !cleanId.includes('@')) {
+      const prefixMatches = allUsers.filter(u =>
+        !u.username && String(u.email || '').toLowerCase().split('@')[0] === cleanId
+      );
+      if (prefixMatches.length === 1) {
+        users = prefixMatches;
+      }
+    }
 
     if (users.length === 0) {
       throw new Error('Email atau password salah');
@@ -341,6 +382,63 @@ const AuthService = {
       user: this.sanitizeUser(user),
       sessionToken: token
     };
+  },
+
+  /**
+   * Daftar nama kelompok unik yang sudah tersimpan (publik untuk combobox pendaftaran & profil)
+   * @returns {Array<string>}
+   */
+  getPublicGroups() {
+    const users = Database.queryRows(CONFIG.TABLES.USERS.name, () => true);
+    const map = {};
+    users.forEach(u => {
+      if (u.status === CONFIG.USER_STATUS.SUSPENDED) return;
+      const g = String(u.group_name || '').trim();
+      if (g) {
+        const key = g.toLowerCase();
+        if (!map[key]) map[key] = g;
+      }
+    });
+    return Object.keys(map).map(k => map[k]).sort((a, b) => a.localeCompare(b, 'id'));
+  },
+
+  /**
+   * Perbarui profil pengguna (nama, username, dan kelompok)
+   * @param {string} userId
+   * @param {Object} data { displayName?, username?, groupName? }
+   * @returns {Object} User terbarui
+   */
+  updateProfile(userId, data) {
+    const allUsers = Database.queryRows(CONFIG.TABLES.USERS.name, () => true);
+    const user = allUsers.find(u => u.user_id === userId);
+    if (!user) throw new Error('Pengguna tidak ditemukan');
+
+    const updateFields = { updated_at: Database.getCurrentTimestamp() };
+
+    if (data.displayName !== undefined) {
+      const cleanName = String(data.displayName || '').trim().slice(0, 100);
+      if (!cleanName) throw new Error('Nama tampilan tidak boleh kosong');
+      updateFields.display_name = cleanName;
+    }
+
+    if (data.username !== undefined) {
+      const rawUser = String(data.username || '').trim();
+      const cleanUsername = rawUser ? this.normalizeUsername(rawUser) : '';
+      if (rawUser && !cleanUsername) {
+        throw new Error('Username hanya boleh huruf, angka, titik, garis bawah, atau tanda hubung (min. 3 karakter).');
+      }
+      if (cleanUsername && allUsers.some(u => u.user_id !== userId && String(u.username || '').toLowerCase() === cleanUsername)) {
+        throw new Error('Username sudah digunakan akun lain.');
+      }
+      updateFields.username = cleanUsername;
+    }
+
+    if (data.groupName !== undefined) {
+      updateFields.group_name = String(data.groupName || '').trim().replace(/\s+/g, ' ').slice(0, 80);
+    }
+
+    Database.updateRowById(CONFIG.TABLES.USERS.name, 'user_id', userId, updateFields);
+    return this.sanitizeUser(Object.assign({}, user, updateFields));
   },
 
   /** Memvalidasi Google ID token melalui endpoint resmi dan memeriksa audience aplikasi. */
