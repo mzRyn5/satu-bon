@@ -276,31 +276,36 @@ test('Task 2.3: scanReceiptOCR, model Gemini 3.8 Flash (Free Tier) + fallback/au
   assert.equal(typeof ocrRes.discount, 'number');
   assert.equal(typeof ocrRes.grandTotal, 'number');
 
+  // Uji simpan API Key & default model fallback di dev-server
+  const saved = handleLocalApi('setGeminiApiKey', { apiKey: 'AIzaSyTestKey123', model: '' }, adminLogin.sessionToken);
+  assert.equal(saved.configured, true);
+  assert.equal(saved.model, 'gemini-3.5-flash-lite');
+
   const cfg = handleLocalApi('getGeminiConfigStatus', {}, adminLogin.sessionToken);
   assert.equal(typeof cfg.configured, 'boolean');
-  assert.equal(cfg.model, 'gemini-3.8-flash');
-
-  // Uji simpan API Key & tes koneksi di dev-server
-  const saved = handleLocalApi('setGeminiApiKey', { apiKey: 'AIzaSyTestKey123', model: 'gemini-3.8-flash' }, adminLogin.sessionToken);
-  assert.equal(saved.configured, true);
-  assert.equal(saved.model, 'gemini-3.8-flash');
+  assert.equal(cfg.model, 'gemini-3.5-flash-lite');
 
   const tested = handleLocalApi('testGeminiApiKey', {}, adminLogin.sessionToken);
   assert.equal(tested.ok, true);
-  assert.equal(tested.modelUsed, 'gemini-3.8-flash');
+  assert.equal(tested.modelUsed, 'gemini-3.5-flash-lite');
 
   const expenseSvc = fs.readFileSync(path.join(__dirname, '../src/services/ExpenseService.js'), 'utf8');
-  assert.ok(expenseSvc.includes('gemini-3.8-flash'), 'ExpenseService.js harus menggunakan model utama gemini-3.8-flash');
-  assert.ok(expenseSvc.includes('gemini-flash-latest') && expenseSvc.includes('gemini-3.5-flash-lite'), 'ExpenseService.js harus memiliki fallback gemini-flash-latest & gemini-3.5-flash-lite');
+  const codeJs = fs.readFileSync(path.join(__dirname, '../src/Code.js'), 'utf8');
+  assert.ok(expenseSvc.includes('gemini-3.5-flash-lite'), 'ExpenseService.js harus menggunakan model utama cepat gemini-3.5-flash-lite');
+  assert.ok(expenseSvc.includes('gemini-flash-latest') && expenseSvc.includes('gemini-3.8-flash'), 'ExpenseService.js harus memiliki fallback gemini-3.8-flash & gemini-flash-latest');
   assert.ok(expenseSvc.includes('_discoverGeminiFlashModels'), 'ExpenseService.js harus memiliki auto-discovery model Gemini aktif');
-  assert.ok(expenseSvc.includes('thinkingBudget: 0'), 'ExpenseService.js harus menonaktifkan thinkingBudget agar scan struk cepat');
+  assert.ok(expenseSvc.includes("thinkingLevel: 'minimal'"), 'ExpenseService.js harus memakai thinkingLevel minimal agar scan struk < 10 detik');
+  assert.ok(expenseSvc.includes("mediaResolution: 'MEDIA_RESOLUTION_MEDIUM'"), 'ExpenseService.js harus memakai MEDIA_RESOLUTION_MEDIUM agar OCR cepat');
   assert.ok(expenseSvc.includes('_sanitizeReceiptItemName'), 'ExpenseService.js harus membersihkan kode barang/SKU/PLU dari nama item');
   assert.ok(expenseSvc.includes('hasExplicitTax'), 'ExpenseService.js harus memiliki guard hasExplicitTax anti-PPN fiktif');
+  assert.ok(codeJs.includes("action === 'scanReceiptOCR'") && codeJs.includes('CacheService.getScriptCache().get(sessionToken)'), 'Code.js harus memiliki fast-path auth CacheService untuk scanReceiptOCR');
   assert.ok(!expenseSvc.includes('gemini-2.5-flash'), 'ExpenseService.js tidak boleh lagi memakai gemini-2.5-flash yang deprecated');
   assert.ok(!expenseSvc.includes('gemini-1.5-flash'), 'ExpenseService.js tidak boleh lagi memakai gemini-1.5-flash yang retired');
 
   const splitView = fs.readFileSync(path.join(__dirname, '../src/views/view-split.html'), 'utf8');
   const splitScripts = fs.readFileSync(path.join(__dirname, '../src/scripts/scripts-split.html'), 'utf8');
+  const expensesScripts = fs.readFileSync(path.join(__dirname, '../src/scripts/scripts-expenses.html'), 'utf8');
+  const settingsView = fs.readFileSync(path.join(__dirname, '../src/views/view-settings.html'), 'utf8');
   const addParticipantModal = fs.readFileSync(path.join(__dirname, '../src/modals/modal-add-participant.html'), 'utf8');
   assert.ok(!splitView.includes('Gemini 2.5 Flash Vision') && !splitView.includes('Gemini AI'), 'view-split.html tidak boleh menampilkan label Gemini AI / Flash Vision');
   assert.ok(splitView.includes('Menganalisis struk...'), 'view-split.html harus memakai teks loader Menganalisis struk...');
@@ -308,6 +313,9 @@ test('Task 2.3: scanReceiptOCR, model Gemini 3.8 Flash (Free Tier) + fallback/au
   assert.ok(!addParticipantModal.includes('Pengguna berakun sudah tampil otomatis'), 'modal-add-participant.html tidak boleh menampilkan subtitle');
   assert.ok(!splitScripts.includes("it.isSharing ? 'Patungan'"), 'scripts-split.html tidak boleh menampilkan prefix Patungan di popover ringkasan');
   assert.ok(!splitScripts.includes('${detailLine}'), 'scripts-split.html tidak boleh menampilkan teks detil di bawah nama pada ringkasan per teman');
+  assert.ok(splitScripts.includes('_normalizeDateForInput(') && splitScripts.includes('Array.isArray(detail.shares)'), 'editExpense harus menormalisasi tanggal & membaca detail.shares');
+  assert.ok(!expensesScripts.includes('<span>Edit Bon</span>') && !expensesScripts.includes('<span>Batalkan Bon</span>'), 'Tombol aksi detail harus memakai label Edit dan Batalkan tanpa kata Bon');
+  assert.ok(!settingsView.includes('Kelola identitas akun, tema tampilan') && !settingsView.includes('Mengakhiri sesi login di perangkat ini') && !settingsView.includes('Rekening berstatus Publik otomatis tampil'), 'view-settings.html tidak boleh menampilkan subtitle pada Pengaturan & Profil, Rekening Bank & E-Wallet, dan Keluar dari Akun');
 
   const adminView = fs.readFileSync(path.join(__dirname, '../src/views/view-admin.html'), 'utf8');
   const adminScripts = fs.readFileSync(path.join(__dirname, '../src/scripts/scripts-admin.html'), 'utf8');

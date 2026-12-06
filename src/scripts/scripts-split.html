@@ -933,7 +933,7 @@
       if (input) input.click();
     },
 
-    async compressReceiptImage(file, maxDimension = 1024, quality = 0.8) {
+    async compressReceiptImage(file, maxDimension = 720, quality = 0.65) {
       return new Promise((resolve, reject) => {
         const reader = new FileReader();
         reader.onerror = reject;
@@ -958,6 +958,9 @@
             canvas.width = width;
             canvas.height = height;
             const ctx = canvas.getContext('2d');
+            try {
+              ctx.filter = 'grayscale(100%) contrast(1.08)';
+            } catch (filterErr) {}
             ctx.drawImage(img, 0, 0, width, height);
             const dataUrl = canvas.toDataURL('image/jpeg', quality);
             resolve(dataUrl);
@@ -982,7 +985,7 @@
       if (loader) loader.classList.remove('hidden');
 
       try {
-        const compressedBase64 = await this.compressReceiptImage(file, 800, 0.72);
+        const compressedBase64 = await this.compressReceiptImage(file, 720, 0.65);
 
         // Tampilkan Pratinjau Struk + Animasi Laser Scan Solar Ember
         if (previewImg) previewImg.src = compressedBase64;
@@ -1681,12 +1684,28 @@
       this.initLucide();
     },
 
-    // --- Mode Edit Bon ---
+    _normalizeDateForInput(rawDate) {
+      const fallback = new Date().toISOString().split('T')[0];
+      if (!rawDate) return fallback;
+      const str = String(rawDate).trim();
+      const isoPrefix = str.match(/^(\d{4}-\d{2}-\d{2})/);
+      if (isoPrefix) return isoPrefix[1];
+      const dt = new Date(str);
+      if (!isNaN(dt.getTime())) {
+        const y = dt.getFullYear();
+        const m = String(dt.getMonth() + 1).padStart(2, '0');
+        const d = String(dt.getDate()).padStart(2, '0');
+        return `${y}-${m}-${d}`;
+      }
+      return fallback;
+    },
+
+    // --- Mode Edit ---
     async editExpense(expenseId) {
       try {
         const detail = await API.call('getExpenseDetail', { expenseId });
-        const exp = detail.expense;
-        if (!exp) throw new Error('Data bon tidak ditemukan');
+        const exp = detail && detail.expense;
+        if (!exp) throw new Error('Data transaksi tidak ditemukan');
 
         this._itemizedState.editingExpenseId = expenseId;
         this._participantPage = 1;
@@ -1699,53 +1718,39 @@
           } catch (e) {}
         }
 
-        // Fill metadata
+        // Fill metadata (normalisasi tanggal ISO/Sheets ke YYYY-MM-DD agar <input type="date"> selalu terisi)
         const titleEl = document.getElementById('split-item-title');
         const dateEl = document.getElementById('split-item-date');
         const catHidden = document.getElementById('split-item-category');
+        const normalizedDate = this._normalizeDateForInput(exp.expense_date);
 
         if (titleEl) titleEl.value = exp.title || '';
-        if (dateEl) dateEl.value = exp.expense_date || new Date().toISOString().split('T')[0];
+        if (dateEl) dateEl.value = normalizedDate;
 
-        // Active categories restoration
+        // Restore Active Categories (dukung Makan & Minum, Belanja, Transportasi, Hiburan, Lainnya, dan kategori kustom)
         let activeCategories = [];
         if (Array.isArray(parsed.active_categories) && parsed.active_categories.length > 0) {
-          activeCategories = parsed.active_categories;
+          activeCategories = parsed.active_categories.map(c => String(c || '').trim()).filter(Boolean);
         } else if (exp.category) {
-          const splitCats = exp.category.split(',').map(c => c.trim());
-          activeCategories = splitCats.filter(c => ['Makan & Minum', 'Transportasi', 'Hiburan & Rekreasi', 'Lainnya'].includes(c));
-          if (activeCategories.length === 0) activeCategories = ['Makan & Minum'];
-        } else {
-          activeCategories = ['Makan & Minum'];
+          activeCategories = String(exp.category).split(',').map(c => c.trim()).filter(Boolean);
         }
+        if (activeCategories.length === 0) activeCategories = ['Makan & Minum'];
         this._itemizedState.activeCategories = activeCategories;
-        if (catHidden) catHidden.value = activeCategories.join(', ');
+        this._itemizedState.selectedCategory = activeCategories.join(', ');
+        if (catHidden) catHidden.value = this._itemizedState.selectedCategory;
 
-        const cbFood = document.getElementById('cat-cb-food');
-        const cbTrans = document.getElementById('cat-cb-transport');
-        const cbEnt = document.getElementById('cat-cb-entertainment');
-        const cbOth = document.getElementById('cat-cb-others');
-        if (cbFood) cbFood.checked = activeCategories.includes('Makan & Minum');
-        if (cbTrans) cbTrans.checked = activeCategories.includes('Transportasi');
-        if (cbEnt) cbEnt.checked = activeCategories.includes('Hiburan & Rekreasi');
-        if (cbOth) cbOth.checked = activeCategories.includes('Lainnya');
-
+        // Pastikan wrapper utama form selalu tampil (visibility tiap bagian diatur oleh renderActiveCategoryChips & renderOtherCategoriesForm)
         const secFood = document.getElementById('section-category-food');
-        const secTrans = document.getElementById('section-category-transport');
-        const secEnt = document.getElementById('section-category-entertainment');
-        const secOth = document.getElementById('section-category-others');
-        if (secFood) secFood.classList.toggle('hidden', !activeCategories.includes('Makan & Minum'));
-        if (secTrans) secTrans.classList.toggle('hidden', !activeCategories.includes('Transportasi'));
-        if (secEnt) secEnt.classList.toggle('hidden', !activeCategories.includes('Hiburan & Rekreasi'));
-        if (secOth) secOth.classList.toggle('hidden', !activeCategories.includes('Lainnya'));
+        if (secFood) secFood.classList.remove('hidden');
 
         // User pencatat otomatis sebagai pembayar
         const myId = State.get().currentUser.user_id;
         const payerHidden = document.getElementById('split-item-payer');
         if (payerHidden) payerHidden.value = exp.payer_user_id || myId;
 
-        // Fill Items
-        if (parsed.items && parsed.items.length > 0) {
+        // Fill Items (hanya untuk kategori itemized atau jika memang ada items tersimpan)
+        const hasItemizedCat = activeCategories.some(c => this._isItemizedCategory(c));
+        if (Array.isArray(parsed.items) && parsed.items.length > 0) {
           this._itemizedState.items = parsed.items.map(it => ({
             id: it.id || ('item_' + Math.random().toString(36).substring(2, 6)),
             name: it.name || '',
@@ -1753,38 +1758,40 @@
             priceInput: it.priceInput || String(it.price || ''),
             qty: Number(it.qty) || 1,
             isSharing: Boolean(it.isSharing),
+            allocationMode: it.allocationMode || (it.isSharing ? 'EQUAL' : 'UNIT'),
             sharingTotalInput: it.sharingTotalInput || '',
             sharingCount: Number(it.sharingCount) || Number(it.qty) || 2
           }));
-        } else {
+        } else if (hasItemizedCat) {
           this._itemizedState.items = [{ id: 'item_' + Date.now(), name: exp.title, price: exp.total_amount, priceInput: String(exp.total_amount), qty: 1, isSharing: false, sharingTotalInput: '', sharingCount: 2 }];
+        } else {
+          this._itemizedState.items = [];
         }
 
-        // Fill Custom Expenses
-        if (Array.isArray(parsed.custom_expenses)) {
+        // Fill Custom Expenses (kategori non-itemized)
+        if (Array.isArray(parsed.custom_expenses) && parsed.custom_expenses.length > 0) {
           this._itemizedState.customExpenses = parsed.custom_expenses.map(ce => ({
             id: ce.id || ('cexp_' + Math.random().toString(36).substring(2, 6)),
             category: ce.category || 'Lainnya',
             name: ce.name || '',
             amount: Number(ce.amount) || 0,
-            amountInput: ce.amountInput || String(ce.amount || ''),
-            splitMethod: ce.splitMethod || 'ALL'
+            amountInput: ce.amountInput !== undefined && ce.amountInput !== '' ? ce.amountInput : String(ce.amount || ''),
+            splitMethod: ce.splitMethod || 'CUSTOM'
           }));
         } else if (Array.isArray(parsed.other_expenses) && parsed.other_expenses.length > 0) {
-          // Convert legacy other_expenses
           this._itemizedState.customExpenses = parsed.other_expenses.map(oe => ({
             id: oe.id || ('cexp_' + Math.random().toString(36).substring(2, 6)),
-            category: 'Lainnya',
+            category: oe.category || 'Lainnya',
             name: oe.name || '',
             amount: Number(oe.amount) || 0,
             amountInput: String(oe.amount || ''),
-            splitMethod: oe.targetMode === 'CUSTOM' ? 'CUSTOM' : 'ALL'
+            splitMethod: 'CUSTOM'
           }));
         } else {
           this._itemizedState.customExpenses = [];
         }
 
-        // Fill Tax, Service, Discount
+        // Fill Tax, Service, Discount & sinkronkan saklar ON/OFF feeConfig
         this._itemizedState.taxRatePercent = Number(parsed.tax_rate) || 0;
         this._itemizedState.serviceAmount = Number(parsed.service_amount) || 0;
         this._itemizedState.discountAmount = Number(parsed.discount_amount) || 0;
@@ -1797,24 +1804,37 @@
         if (serviceEl) serviceEl.value = this._itemizedState.serviceAmount;
         if (discountEl) discountEl.value = this._itemizedState.discountAmount;
 
-        if (this._itemizedState.taxRatePercent > 0 || this._itemizedState.serviceAmount > 0 || this._itemizedState.discountAmount > 0) {
-          const optBody = document.getElementById('optional-fees-body');
-          const optChevron = document.getElementById('optional-fees-chevron');
+        const feeCfg = this._ensureFeeConfig();
+        feeCfg.tax.enabled = (this._itemizedState.taxRatePercent > 0);
+        feeCfg.service.enabled = (this._itemizedState.serviceAmount > 0);
+        feeCfg.discount.enabled = (this._itemizedState.discountAmount > 0);
+        this._syncOptionalFeeUI();
+
+        const optBody = document.getElementById('optional-fees-body');
+        const optChevron = document.getElementById('optional-fees-chevron');
+        if (feeCfg.tax.enabled || feeCfg.service.enabled || feeCfg.discount.enabled) {
           if (optBody) optBody.classList.remove('hidden');
           if (optChevron) optChevron.style.transform = 'rotate(180deg)';
+        } else {
+          if (optBody) optBody.classList.add('hidden');
+          if (optChevron) optChevron.style.transform = '';
         }
 
-        // Fill Participants & Assignments
-        const shares = exp.shares || [];
-        const expParticipantIds = shares.map(s => s.user_id);
+        // Fill Participants & Assignments (ambil dari detail.shares yang dikembalikan getExpenseDetail)
+        const shares = (Array.isArray(detail.shares) && detail.shares.length > 0)
+          ? detail.shares
+          : (Array.isArray(exp.shares) ? exp.shares : (Array.isArray(parsed.participants) ? parsed.participants : []));
+        const expParticipantIds = [];
 
         shares.forEach(s => {
+          if (!s || !s.user_id) return;
+          if (!expParticipantIds.includes(s.user_id)) expParticipantIds.push(s.user_id);
           if (String(s.user_id).startsWith('guest_')) {
             const exists = (State.get().customGuests || []).some(g => g.user_id === s.user_id);
             if (!exists) {
               State.get().customGuests.push({
                 user_id: s.user_id,
-                display_name: s.display_name,
+                display_name: s.display_name || 'Tamu',
                 weight: 1
               });
             }
@@ -1826,12 +1846,16 @@
         this._itemizedState.participantAssignments = {};
         this._itemizedState.participantCustomAssignments = parsed.participant_custom_assignments || {};
 
-        shares.forEach(s => {
-          this._itemizedState.participantChecked[s.user_id] = true;
+        expParticipantIds.forEach(uid => {
+          this._itemizedState.participantChecked[uid] = true;
         });
 
-        if (parsed.participants) {
+        if (Array.isArray(parsed.participants)) {
           parsed.participants.forEach(p => {
+            if (!p || !p.user_id) return;
+            if (!this._itemizedState.participantIds.includes(p.user_id)) {
+              this._itemizedState.participantIds.push(p.user_id);
+            }
             this._itemizedState.participantChecked[p.user_id] = true;
             if (p.items && p.items.length > 0) {
               this._itemizedState.participantAssignments[p.user_id] = p.items.map(it => ({
@@ -1880,9 +1904,9 @@
           }
         }
 
-        // Update view header & sinkronisasi jenis bon + wizard tanpa merusak span internal sticky button
+        // Update view header & sinkronisasi seluruh komponen UI edit
         const headingEl = document.getElementById('split-view-heading');
-        if (headingEl) headingEl.innerText = 'Edit Catat Bon';
+        if (headingEl) headingEl.innerText = 'Edit';
         this._itemizedState.payerUserId = exp.payer_user_id || myId;
         this._itemizedState.expenseType = (detectedMode === 'ITEMIZED') ? 'FOOD' : 'CUSTOM';
 
@@ -1891,20 +1915,16 @@
         if (dateWrap) dateWrap.classList.add('hidden');
         this.updateDateChipLabel();
         this._applyEntryStage('FORM');
-        this.setExpenseType(this._itemizedState.expenseType);
-        if (detectedMode !== 'ITEMIZED') {
-          this.setSplitMode(detectedMode);
-        }
+        this.renderActiveCategoryChips();
+        this.renderOtherCategoriesForm();
         this.renderBillItems();
-        this.renderCategoryExpenses('Transportasi');
-        this.renderCategoryExpenses('Hiburan & Rekreasi');
-        this.renderCategoryExpenses('Lainnya');
         this._refreshAllParticipantViews();
+        this.calculateItemizedLivePreview();
         this.setWizardStep(1);
         this._ensureSplitReferenceData();
         this.initLucide();
       } catch (err) {
-        API.showToast('Gagal memuat bon untuk diedit: ' + err.message, 'error');
+        API.showToast('Gagal memuat data untuk diedit: ' + err.message, 'error');
       }
     },
 
@@ -4533,7 +4553,7 @@
     },
 
     async handleCancelExpense(expenseId) {
-      if (!confirm('Batalkan bon ini? Catatan pembagian akan dibatalkan.')) return;
+      if (!confirm('Batalkan transaksi ini? Catatan pembagian akan dibatalkan.')) return;
 
       const previousExpenses = [...(State.get().expensesList || [])];
       const updatedExpenses = previousExpenses.filter(e => e.expense_id !== expenseId);

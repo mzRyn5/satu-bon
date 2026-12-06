@@ -1140,14 +1140,14 @@
                 ${isCreatorOrAdmin ? `
                   <button type="button" onclick="UI.editExpense('${exp.expense_id}')" class="px-3.5 py-2 text-xs font-bold rounded-xl btn-secondary-carbon flex items-center gap-1.5 cursor-pointer">
                     <i data-lucide="edit-3" class="w-3.5 h-3.5 text-papaya"></i>
-                    <span>Edit Bon</span>
+                    <span>Edit</span>
                   </button>
                 ` : ''}
               </div>
               ${isCreatorOrAdmin ? `
                 <button type="button" onclick="UI.handleCancelExpense('${exp.expense_id}')" class="text-xs font-semibold text-rose-500 hover:underline inline-flex items-center gap-1 cursor-pointer">
                   <i data-lucide="trash-2" class="w-3.5 h-3.5"></i>
-                  <span>Batalkan Bon</span>
+                  <span>Batalkan</span>
                 </button>
               ` : ''}
             </div>

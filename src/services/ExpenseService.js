@@ -745,11 +745,11 @@ const ExpenseService = {
     let cachedWorking = '';
     try {
       if (typeof CacheService !== 'undefined') {
-        cachedWorking = String(CacheService.getScriptCache().get('gemini_last_working_model') || '').trim();
+        cachedWorking = String(CacheService.getScriptCache().get('gemini_last_working_model_v2') || '').trim();
       }
     } catch (e) {}
 
-    const defaults = ['gemini-3.8-flash', 'gemini-flash-latest', 'gemini-3.5-flash-lite'];
+    const defaults = ['gemini-3.5-flash-lite', 'gemini-flash-lite-latest', 'gemini-3.8-flash', 'gemini-flash-latest'];
     const list = [];
     if (customModel) list.push(customModel);
     if (cachedWorking && list.indexOf(cachedWorking) === -1) list.push(cachedWorking);
@@ -842,9 +842,10 @@ const ExpenseService = {
       muteHttpExceptions: true
     });
 
-    const bodyWithoutThinking = JSON.parse(JSON.stringify(requestBody));
-    if (bodyWithoutThinking.generationConfig && bodyWithoutThinking.generationConfig.thinkingConfig) {
-      delete bodyWithoutThinking.generationConfig.thinkingConfig;
+    const bodyMinimalConfig = JSON.parse(JSON.stringify(requestBody));
+    if (bodyMinimalConfig.generationConfig) {
+      delete bodyMinimalConfig.generationConfig.thinkingConfig;
+      delete bodyMinimalConfig.generationConfig.mediaResolution;
     }
 
     const candidates = this._getGeminiCandidateModels();
@@ -864,9 +865,9 @@ const ExpenseService = {
         responseText = res.getContentText();
         modelUsed = model;
 
-        // Jika model menolak thinkingConfig (HTTP 400), segera retry model yang sama tanpa thinkingConfig
-        if (responseCode === 400 && requestBody.generationConfig && requestBody.generationConfig.thinkingConfig && /thinking/i.test(responseText)) {
-          res = UrlFetchApp.fetch(apiUrl, makeOptions(bodyWithoutThinking));
+        // Jika model menolak thinkingConfig atau mediaResolution (HTTP 400), segera retry model yang sama dengan config minimal
+        if (responseCode === 400 && /thinking|media_resolution|mediaResolution/i.test(responseText)) {
+          res = UrlFetchApp.fetch(apiUrl, makeOptions(bodyMinimalConfig));
           responseCode = res.getResponseCode();
           responseText = res.getContentText();
         }
@@ -874,7 +875,7 @@ const ExpenseService = {
         if (responseCode === 200) {
           try {
             if (typeof CacheService !== 'undefined') {
-              CacheService.getScriptCache().put('gemini_last_working_model', model, 3600);
+              CacheService.getScriptCache().put('gemini_last_working_model_v2', model, 3600);
             }
           } catch (e) {}
           return true;
@@ -910,7 +911,7 @@ const ExpenseService = {
       generationConfig: {
         temperature: 0,
         maxOutputTokens: 64,
-        thinkingConfig: { thinkingBudget: 0 },
+        thinkingConfig: { thinkingLevel: 'minimal' },
         response_mime_type: 'application/json'
       }
     };
@@ -940,6 +941,7 @@ const ExpenseService = {
    * @returns {Object} Extracted receipt data
    */
   scanReceiptOCR(userId, payload) {
+    const startMs = Date.now();
     if (!payload || !payload.base64Image) {
       throw new Error('Data gambar struk tidak ditemukan');
     }
@@ -987,7 +989,8 @@ const ExpenseService = {
       generationConfig: {
         temperature: 0.1,
         maxOutputTokens: 1536,
-        thinkingConfig: { thinkingBudget: 0 },
+        mediaResolution: 'MEDIA_RESOLUTION_MEDIUM',
+        thinkingConfig: { thinkingLevel: 'minimal' },
         response_mime_type: 'application/json'
       }
     };
@@ -1097,7 +1100,8 @@ const ExpenseService = {
       hasExplicitTax: hasExplicitTax,
       service: service,
       grandTotal: grandTotal,
-      modelUsed: modelUsed
+      modelUsed: modelUsed,
+      latencyMs: Date.now() - startMs
     };
   }
 };

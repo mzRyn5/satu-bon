@@ -1506,9 +1506,9 @@
         const res = await API.call('testGeminiApiKey', {});
         if (resBox) {
           resBox.className = 'p-3 rounded-xl text-[11px] font-medium border border-emerald-200 bg-emerald-50 text-emerald-800';
-          resBox.innerHTML = `<strong>Koneksi Berhasil!</strong> Model aktif: <code>${res.modelUsed || 'gemini-3.8-flash'}</code> (${res.latencyMs || 0} ms)`;
+          resBox.innerHTML = `<strong>Koneksi Berhasil!</strong> Model aktif: <code>${res.modelUsed || 'gemini-3.5-flash-lite'}</code> (${res.latencyMs || 0} ms)`;
         }
-        API.showToast(`Gemini aktif (${res.modelUsed || 'gemini-3.8-flash'})!`, 'success');
+        API.showToast(`Gemini aktif (${res.modelUsed || 'gemini-3.5-flash-lite'})!`, 'success');
       } catch (err) {
         if (resBox) {
           resBox.className = 'p-3 rounded-xl text-[11px] font-medium border border-red-200 bg-red-50 text-red-700';

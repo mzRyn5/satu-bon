@@ -938,7 +938,7 @@ function handleLocalApi(action, payload, token) {
   if (action === 'getGeminiConfigStatus') {
     return {
       configured: Boolean(db.geminiApiKey),
-      model: String(db.geminiModel || '').trim() || 'gemini-3.8-flash',
+      model: String(db.geminiModel || '').trim() || 'gemini-3.5-flash-lite',
       maskedKey: db.geminiApiKey ? (String(db.geminiApiKey).slice(0, 6) + '***') : ''
     };
   }
@@ -960,7 +960,7 @@ function handleLocalApi(action, payload, token) {
     return {
       success: true,
       configured: Boolean(db.geminiApiKey),
-      model: String(db.geminiModel || '').trim() || 'gemini-3.8-flash'
+      model: String(db.geminiModel || '').trim() || 'gemini-3.5-flash-lite'
     };
   }
 
@@ -973,7 +973,7 @@ function handleLocalApi(action, payload, token) {
     }
     return {
       ok: true,
-      modelUsed: String(db.geminiModel || '').trim() || 'gemini-3.8-flash',
+      modelUsed: String(db.geminiModel || '').trim() || 'gemini-3.5-flash-lite',
       latencyMs: 120
     };
   }

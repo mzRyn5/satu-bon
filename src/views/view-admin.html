@@ -407,7 +407,7 @@
           </div>
           <div>
             <h3 class="text-sm font-bold text-coffee">Konfigurasi Gemini AI OCR (Scan Struk)</h3>
-            <p class="text-[11px] text-muted">Default <code>gemini-3.8-flash</code> (Free Tier) dengan fallback otomatis &amp; auto-discovery</p>
+            <p class="text-[11px] text-muted">Default <code>gemini-3.5-flash-lite</code> (Free Tier Tercepat) dengan fallback otomatis &amp; auto-discovery</p>
           </div>
         </div>
         <span id="admin-gemini-status-badge" class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-amber-100 text-amber-800 border border-amber-300">
@@ -446,13 +446,14 @@
               type="text"
               id="admin-gemini-model-input"
               list="admin-gemini-model-presets"
-              placeholder="gemini-3.8-flash"
+              placeholder="gemini-3.5-flash-lite"
               class="flex-1 px-3 py-2 text-xs rounded-xl border border-divider bg-surface focus:bg-canvas focus:border-papaya focus:outline-none font-mono"
             >
             <datalist id="admin-gemini-model-presets">
-              <option value="gemini-3.8-flash">Gemini 3.8 Flash (Free Tier - Rekomendasi)</option>
+              <option value="gemini-3.5-flash-lite">Gemini 3.5 Flash-Lite (Free Tier - Tercepat &lt; 5 dtk)</option>
+              <option value="gemini-flash-lite-latest">Gemini Flash-Lite Latest (Auto-rolling Cepat)</option>
+              <option value="gemini-3.8-flash">Gemini 3.8 Flash (Free Tier)</option>
               <option value="gemini-flash-latest">Gemini Flash Latest (Auto-rolling)</option>
-              <option value="gemini-3.5-flash-lite">Gemini 3.5 Flash-Lite (Free Tier Hemat Kuota)</option>
             </datalist>
             <button
               type="button"

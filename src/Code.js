@@ -108,6 +108,15 @@ function apiHandler(action, payload, sessionToken) {
       return { success: true, data: result };
     }
 
+    // Fast-path khusus scanReceiptOCR: verifikasi sesi langsung via CacheService tanpa membuka Google Sheets (hemat 1,5-3 dtk)
+    if (action === 'scanReceiptOCR' && sessionToken && typeof CacheService !== 'undefined') {
+      const cachedUid = CacheService.getScriptCache().get(sessionToken);
+      if (cachedUid) {
+        const ocrResult = ExpenseService.scanReceiptOCR(cachedUid, payload);
+        return { success: true, data: JSON.parse(JSON.stringify(ocrResult)) };
+      }
+    }
+
     // Aksi Terproteksi (wajib verifikasi session token)
     const currentUser = AuthService.verifySession(sessionToken);
     const userId = currentUser.user_id;
@@ -173,7 +182,7 @@ function apiHandler(action, payload, sessionToken) {
         const props = PropertiesService.getScriptProperties();
         result = {
           configured: Boolean(props.getProperty(CONFIG.PROPERTIES.GEMINI_API_KEY)),
-          model: String(props.getProperty(CONFIG.PROPERTIES.GEMINI_MODEL) || '').trim() || 'gemini-3.8-flash'
+          model: String(props.getProperty(CONFIG.PROPERTIES.GEMINI_MODEL) || '').trim() || 'gemini-3.5-flash-lite'
         };
         break;
       }
@@ -266,14 +275,14 @@ function apiHandler(action, payload, sessionToken) {
             entity_type: 'SYSTEM',
             entity_id: 'GEMINI_OCR',
             before_json: '',
-            after_json: JSON.stringify({ keyUpdated: Boolean(rawKey), model: rawModel || 'gemini-3.8-flash' }),
+            after_json: JSON.stringify({ keyUpdated: Boolean(rawKey), model: rawModel || 'gemini-3.5-flash-lite' }),
             created_at: Database.getCurrentTimestamp()
           });
         } catch (auditErr) {}
         result = {
           success: true,
           configured: Boolean(props.getProperty(CONFIG.PROPERTIES.GEMINI_API_KEY)),
-          model: String(props.getProperty(CONFIG.PROPERTIES.GEMINI_MODEL) || '').trim() || 'gemini-3.8-flash'
+          model: String(props.getProperty(CONFIG.PROPERTIES.GEMINI_MODEL) || '').trim() || 'gemini-3.5-flash-lite'
         };
         break;
       }
