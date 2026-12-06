@@ -631,3 +631,28 @@ test('PWA Biometric Bridge (*.workers.dev multi-level) & 1-Icon Multi-Filter Riw
   assert.ok(homeHtml.includes('id="split-admin-group-filter-wrap"'), 'view-home must include Super Admin group filter section inside panel');
   assert.ok(expensesJs.includes('toggleExpensesFilterPanel()') && expensesJs.includes('resetExpensesFilters()'), 'scripts-expenses must implement toggleExpensesFilterPanel & resetExpensesFilters');
 });
+
+
+test('UX & Financial Polish: Super Admin bank card, Detail Bon info popover, per-category Tax/Service/Discount, and guest trash icon', () => {
+  const pwaBankJs = fs.readFileSync(path.join(process.cwd(), 'src/scripts/scripts-pwa-bank.html'), 'utf8');
+  const expensesJs = fs.readFileSync(path.join(process.cwd(), 'src/scripts/scripts-expenses.html'), 'utf8');
+  const splitJs = fs.readFileSync(path.join(process.cwd(), 'src/scripts/scripts-split.html'), 'utf8');
+  const allocJs = fs.readFileSync(path.join(process.cwd(), 'src/scripts/scripts-split-allocation.html'), 'utf8');
+  const expenseSvc = fs.readFileSync(path.join(process.cwd(), 'src/services/ExpenseService.js'), 'utf8');
+
+  // 1. Super Admin can add & view bank accounts in Settings
+  assert.ok(!pwaBankJs.includes("bankCard.classList.toggle('hidden', u.role === 'SUPER_ADMIN')"), 'Super Admin must see bank accounts card');
+  assert.ok(!pwaBankJs.includes("addBankButton.classList.toggle('hidden', u.role === 'SUPER_ADMIN')"), 'Super Admin must see add bank button');
+
+  // 2. Expense Detail uses info-icon popover next to participant name instead of subtitle
+  assert.ok(expensesJs.includes('toggleExpenseDetailSharePopover('), 'Detail Bon must use toggleExpenseDetailSharePopover');
+  assert.ok(expensesJs.includes('exp-detail-share-popover'), 'Detail Bon must render share popover container');
+
+  // 3. Per-category Tax, Service Charge & Discount (Model B)
+  assert.ok(splitJs.includes('toggleCategoryFee(') && splitJs.includes('updateCategoryFeeValue('), 'scripts-split must support per-category fee inputs');
+  assert.ok(allocJs.includes('perCatCalc') && allocJs.includes('netFoodAfterDiscount'), 'Allocation engine must calculate Tax/Service/Discount per category');
+  assert.ok(expenseSvc.includes('category_fees: data.category_fees'), 'ExpenseService must persist category_fees in formula_inputs_json');
+
+  // 4. Trash-icon guest deletion in Step 2 friend selection
+  assert.ok(splitJs.includes("event.stopPropagation(); UI.deleteCustomGuest(") && splitJs.includes('data-lucide="trash-2"'), 'Friend list must expose icon-only trash button to delete guests');
+});

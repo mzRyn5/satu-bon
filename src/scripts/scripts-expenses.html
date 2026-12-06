@@ -726,6 +726,26 @@
       this._updateFilterActiveBadge();
     },
 
+    _expDetailPopDocBound: false,
+
+    toggleExpenseDetailSharePopover(popId, event) {
+      if (event && typeof event.stopPropagation === 'function') event.stopPropagation();
+      const target = document.getElementById(popId);
+      if (!target) return;
+      const wasHidden = target.classList.contains('hidden');
+      document.querySelectorAll('.exp-detail-share-popover').forEach(el => el.classList.add('hidden'));
+      if (wasHidden) target.classList.remove('hidden');
+
+      if (!this._expDetailPopDocBound && typeof document !== 'undefined') {
+        this._expDetailPopDocBound = true;
+        document.addEventListener('click', (ev) => {
+          if (!ev.target.closest('.exp-detail-share-popover') && !ev.target.closest('button[onclick*="toggleExpenseDetailSharePopover"]')) {
+            document.querySelectorAll('.exp-detail-share-popover').forEach(el => el.classList.add('hidden'));
+          }
+        });
+      }
+    },
+
     filterExpensesByGroup(groupVal) {
       this._activeGroupFilter = String(groupVal || 'ALL').trim() || 'ALL';
       this._expensesCurrentPage = 1;
@@ -1146,21 +1166,56 @@
             }
           }
 
-          let participantItemsInfo = '';
+          let sharePopoverBtnHtml = '';
+          let sharePopoverPanelHtml = '';
           if (parsedBreakdown && parsedBreakdown.participants) {
             const pData = parsedBreakdown.participants.find(p => p.user_id === s.user_id);
-            if (pData && pData.items && pData.items.length > 0) {
-              let extraParts = [];
-              if (pData.tax_share > 0) extraParts.push(`Pajak: ${State.formatCurrency(pData.tax_share)}`);
-              if (pData.service_share > 0) extraParts.push(`Service: ${State.formatCurrency(pData.service_share)}`);
-              if (pData.other_shares && pData.other_shares.length > 0) {
-                const othSum = pData.other_shares.reduce((sum, o) => sum + (o.amount || 0), 0);
-                if (othSum > 0) extraParts.push(`Lainnya: ${State.formatCurrency(othSum)}`);
+            const hasItems = Boolean(pData && pData.items && pData.items.length > 0);
+            const hasOther = Boolean(pData && pData.other_shares && pData.other_shares.length > 0);
+            const hasFees = Boolean(pData && ((pData.tax_share || 0) > 0 || (pData.service_share || 0) > 0 || (pData.discount_share || 0) > 0));
+            if (hasItems || hasOther || hasFees) {
+              const safeUidAttr = State.escapeJsAttr(s.user_id);
+              const popId = `exp-detail-pop-${String(s.user_id).replace(/[^a-zA-Z0-9_-]/g, '_')}`;
+              const lines = [];
+              if (hasItems) {
+                pData.items.forEach(it => {
+                  const qty = Number(it.qty) || 1;
+                  const amt = it.amount !== undefined ? State.formatCurrency(it.amount) : '';
+                  lines.push(`<div class="flex items-center justify-between gap-2"><span>${qty}x ${State.escapeHtml(it.name)}</span>${amt ? `<span class="font-mono-num font-bold text-ink shrink-0">${amt}</span>` : ''}</div>`);
+                });
               }
-              const extraStr = extraParts.length > 0 ? ` &bull; ${extraParts.join(' &bull; ')}` : '';
-              participantItemsInfo = `
-                <div class="text-[10px] text-muted font-normal mt-1">
-                  ${pData.items.map(it => `${Number(it.qty) || 1}x ${State.escapeHtml(it.name)}`).join(', ')}${extraStr}
+              if (hasOther) {
+                pData.other_shares.forEach(o => {
+                  lines.push(`<div class="flex items-center justify-between gap-2"><span>${State.escapeHtml(o.name || 'Biaya')}</span><span class="font-mono-num font-bold text-ink shrink-0">${State.formatCurrency(o.amount || 0)}</span></div>`);
+                });
+              }
+              if ((pData.tax_share || 0) > 0) {
+                lines.push(`<div class="flex items-center justify-between gap-2 text-muted"><span>Pajak</span><span class="font-mono-num font-semibold text-ink shrink-0">+${State.formatCurrency(pData.tax_share)}</span></div>`);
+              }
+              if ((pData.service_share || 0) > 0) {
+                lines.push(`<div class="flex items-center justify-between gap-2 text-muted"><span>Service Charge</span><span class="font-mono-num font-semibold text-ink shrink-0">+${State.formatCurrency(pData.service_share)}</span></div>`);
+              }
+              if ((pData.discount_share || 0) > 0) {
+                lines.push(`<div class="flex items-center justify-between gap-2 text-emerald-700"><span>Diskon</span><span class="font-mono-num font-semibold shrink-0">-${State.formatCurrency(pData.discount_share)}</span></div>`);
+              }
+              sharePopoverBtnHtml = `
+                <button
+                  type="button"
+                  onclick="UI.toggleExpenseDetailSharePopover('${popId}', event)"
+                  class="p-0.5 rounded-full text-muted hover:text-papaya hover:bg-papaya-light transition-all-fast shrink-0 cursor-pointer inline-flex items-center justify-center"
+                  title="Lihat rincian tagihan ${State.escapeHtml(s.display_name)}"
+                  aria-label="Rincian tagihan ${State.escapeHtml(s.display_name)}"
+                >
+                  <i data-lucide="info" class="w-3.5 h-3.5"></i>
+                </button>
+              `;
+              sharePopoverPanelHtml = `
+                <div id="${popId}" class="exp-detail-share-popover hidden absolute left-0 top-full mt-1.5 w-64 max-w-[80vw] p-3 rounded-xl border border-divider bg-canvas shadow-xl z-40 text-[11px] space-y-1.5">
+                  <div class="font-bold text-ink pb-1 border-b border-divider flex items-center justify-between">
+                    <span class="truncate">Rincian ${State.escapeHtml(s.display_name)}</span>
+                    <span class="font-mono-num text-papaya shrink-0">${State.formatCurrency(s.share_amount)}</span>
+                  </div>
+                  <div class="space-y-1 text-ink">${lines.join('')}</div>
                 </div>
               `;
             }
@@ -1168,10 +1223,12 @@
 
           return `
             <div class="py-2.5 border-b border-divider text-xs space-y-1 sm:space-y-0">
-              <!-- Baris Utama: Nama Peserta di kiri, Nominal Tagihan di kanan -->
+              <!-- Baris Utama: Nama Peserta + Ikon Popover Rincian di kiri, Nominal Tagihan di kanan -->
               <div class="flex items-center justify-between gap-2">
-                <div class="flex items-center gap-1.5 min-w-0">
+                <div class="relative flex items-center gap-1.5 min-w-0">
                   <span class="font-bold text-coffee truncate">${State.escapeHtml(s.display_name)}</span>
+                  ${sharePopoverBtnHtml}
+                  ${sharePopoverPanelHtml}
                   ${isMe ? '<span class="text-[10px] px-1.5 py-0.2 rounded bg-papaya-light text-coffee font-extrabold shrink-0">(Kamu)</span>' : ''}
                   <!-- Di desktop, status badge berdampingan dengan nama -->
                   <div class="hidden sm:inline-block ml-1">
@@ -1196,8 +1253,6 @@
                   ${actionBtnHtml}
                 </div>
               </div>
-
-              ${participantItemsInfo}
             </div>
           `;
         }).join('');

@@ -16,6 +16,7 @@
       activeCategories: ['Makan & Minum'], // Array kategori aktif
       items: [], // [{ id, name, price, priceInput, qty, isSharing, sharingTotalInput, sharingCount }]
       customExpenses: [], // [{ id, category, name, amount, amountInput, splitMethod: 'ALL'|'CUSTOM' }]
+      categoryFees: {}, // { [categoryName]: { taxEnabled, taxRate, serviceEnabled, serviceAmount, discountEnabled, discountAmount } }
       taxRatePercent: 0,
       serviceAmount: 0,
       discountAmount: 0,
@@ -688,6 +689,38 @@
       this.initLucide();
     },
 
+    _ensureCategoryFee(catName) {
+      if (!this._itemizedState.categoryFees) this._itemizedState.categoryFees = {};
+      if (!this._itemizedState.categoryFees[catName]) {
+        this._itemizedState.categoryFees[catName] = {
+          taxEnabled: false,
+          taxRate: 0,
+          serviceEnabled: false,
+          serviceAmount: 0,
+          discountEnabled: false,
+          discountAmount: 0
+        };
+      }
+      return this._itemizedState.categoryFees[catName];
+    },
+
+    toggleCategoryFee(catName, feeKey, enabled) {
+      const cf = this._ensureCategoryFee(catName);
+      cf[feeKey + 'Enabled'] = Boolean(enabled);
+      this.renderOtherCategoriesForm();
+      this.calculateItemizedLivePreview();
+      this.initLucide();
+    },
+
+    updateCategoryFeeValue(catName, field, rawVal) {
+      const cf = this._ensureCategoryFee(catName);
+      const val = field === 'taxRate'
+        ? Math.max(0, Math.min(100, parseFloat(String(rawVal || '0').replace(',', '.')) || 0))
+        : Math.max(0, this.evaluateMathInput(rawVal, 0));
+      cf[field] = val;
+      this.calculateItemizedLivePreview();
+    },
+
     renderOtherCategoriesForm() {
       const container = document.getElementById('section-other-categories-container');
       if (!container) return;
@@ -703,6 +736,10 @@
         const rows = (this._itemizedState.customExpenses || []).filter(e => e.category === cat);
         const catTotal = rows.reduce((s, e) => s + (Number(e.amount) || 0), 0);
         const safeCatKey = cat.replace(/\s+/g, '-');
+        const safeCatJs = State.escapeJsAttr(cat);
+        const safeCatHtml = State.escapeHtml(cat);
+        const cf = this._ensureCategoryFee(cat);
+        const activeFeeCount = (cf.taxEnabled ? 1 : 0) + (cf.serviceEnabled ? 1 : 0) + (cf.discountEnabled ? 1 : 0);
         const placeholderMap = {
           'Transportasi': 'Nama item (mis. Bensin, Tol, Parkir)...',
           'Hiburan': 'Nama item (mis. Tiket Bioskop, Sewa Lapangan)...',
@@ -713,8 +750,8 @@
         return `
           <div class="p-3.5 rounded-xl border border-divider bg-surface/50 space-y-2.5">
             <div class="flex items-center justify-between gap-2">
-              <h3 class="text-xs font-bold text-ink uppercase tracking-wider">${cat}</h3>
-              <span class="text-[11px] font-mono-num text-muted">Total biaya: <strong id="cat-total-display-${safeCatKey}" class="text-ink">${State.formatCurrency(catTotal)}</strong></span>
+              <h3 class="text-xs font-bold text-ink uppercase tracking-wider">${safeCatHtml}</h3>
+              <span class="text-[11px] font-mono-num text-muted">Subtotal: <strong id="cat-total-display-${safeCatKey}" class="text-ink">${State.formatCurrency(catTotal)}</strong></span>
             </div>
 
             <div class="space-y-2">
@@ -723,7 +760,7 @@
                   <input
                     type="text"
                     placeholder="${ph}"
-                    value="${r.name || ''}"
+                    value="${State.escapeHtml(r.name || '')}"
                     oninput="UI.updateCategoryBillRow('${r.id}', 'name', this.value)"
                     class="flex-1 min-w-0 px-2.5 py-2 text-xs font-semibold rounded-lg border border-divider bg-canvas focus:border-papaya focus:outline-none text-ink"
                   />
@@ -732,7 +769,7 @@
                     <input
                       type="text"
                       placeholder="Total biaya"
-                      value="${r.amountInput !== undefined && r.amountInput !== '' ? r.amountInput : (r.amount || '')}"
+                      value="${State.escapeHtml(r.amountInput !== undefined && r.amountInput !== '' ? r.amountInput : (r.amount || ''))}"
                       oninput="UI.updateCategoryBillRow('${r.id}', 'amountFormula', this.value)"
                       class="w-full pl-7 pr-2.5 py-2 text-xs font-bold font-mono-num rounded-lg border border-divider bg-canvas focus:border-papaya focus:outline-none text-ink text-right"
                     />
@@ -752,12 +789,46 @@
 
             <button
               type="button"
-              onclick="UI.addCategoryBillRow('${cat}')"
+              onclick="UI.addCategoryBillRow('${safeCatJs}')"
               class="w-full py-2 rounded-lg border border-dashed border-divider hover:border-papaya bg-canvas hover:bg-papaya-light text-ink text-[11px] font-bold transition-all-fast flex items-center justify-center gap-1 cursor-pointer"
             >
               <i data-lucide="plus" class="w-3.5 h-3.5 text-papaya"></i>
-              <span>Tambah Biaya ${cat}</span>
+              <span>Tambah Biaya ${safeCatHtml}</span>
             </button>
+
+            <!-- Pajak, Service Charge & Diskon Khusus Kategori Ini -->
+            <details class="rounded-lg border border-divider bg-canvas p-2.5" ${activeFeeCount > 0 ? 'open' : ''}>
+              <summary class="flex items-center justify-between text-[11px] font-bold text-ink cursor-pointer select-none list-none">
+                <span class="inline-flex items-center gap-1.5">
+                  <i data-lucide="percent" class="w-3 h-3 text-papaya"></i>
+                  <span>Pajak, Service & Diskon ${safeCatHtml}</span>
+                </span>
+                <span class="px-1.5 py-0.5 rounded text-[10px] font-bold ${activeFeeCount > 0 ? 'bg-papaya-light text-papaya border border-papaya' : 'bg-surface text-muted border border-divider'}">${activeFeeCount > 0 ? activeFeeCount + ' Aktif' : 'Opsional'}</span>
+              </summary>
+              <div class="mt-2.5 pt-2.5 border-t border-divider grid grid-cols-1 sm:grid-cols-3 gap-2 text-xs">
+                <div class="p-2 rounded-lg border border-divider bg-surface/60 space-y-1.5">
+                  <label class="flex items-center justify-between cursor-pointer">
+                    <span class="font-bold text-[11px] text-ink">Pajak (%)</span>
+                    <input type="checkbox" ${cf.taxEnabled ? 'checked' : ''} onchange="UI.toggleCategoryFee('${safeCatJs}', 'tax', this.checked)" class="accent-[#F24E1E] cursor-pointer" />
+                  </label>
+                  ${cf.taxEnabled ? `<input type="number" min="0" max="100" step="0.5" placeholder="10" value="${cf.taxRate || ''}" oninput="UI.updateCategoryFeeValue('${safeCatJs}', 'taxRate', this.value)" class="w-full px-2 py-1 text-xs font-bold font-mono-num rounded border border-divider bg-canvas text-ink text-right" />` : ''}
+                </div>
+                <div class="p-2 rounded-lg border border-divider bg-surface/60 space-y-1.5">
+                  <label class="flex items-center justify-between cursor-pointer">
+                    <span class="font-bold text-[11px] text-ink">Service (Rp)</span>
+                    <input type="checkbox" ${cf.serviceEnabled ? 'checked' : ''} onchange="UI.toggleCategoryFee('${safeCatJs}', 'service', this.checked)" class="accent-[#F24E1E] cursor-pointer" />
+                  </label>
+                  ${cf.serviceEnabled ? `<input type="text" placeholder="0" value="${cf.serviceAmount || ''}" oninput="UI.updateCategoryFeeValue('${safeCatJs}', 'serviceAmount', this.value)" class="w-full px-2 py-1 text-xs font-bold font-mono-num rounded border border-divider bg-canvas text-ink text-right" />` : ''}
+                </div>
+                <div class="p-2 rounded-lg border border-divider bg-surface/60 space-y-1.5">
+                  <label class="flex items-center justify-between cursor-pointer">
+                    <span class="font-bold text-[11px] text-ink">Diskon (Rp)</span>
+                    <input type="checkbox" ${cf.discountEnabled ? 'checked' : ''} onchange="UI.toggleCategoryFee('${safeCatJs}', 'discount', this.checked)" class="accent-[#F24E1E] cursor-pointer" />
+                  </label>
+                  ${cf.discountEnabled ? `<input type="text" placeholder="0" value="${cf.discountAmount || ''}" oninput="UI.updateCategoryFeeValue('${safeCatJs}', 'discountAmount', this.value)" class="w-full px-2 py-1 text-xs font-bold font-mono-num rounded border border-divider bg-canvas text-ink text-right" />` : ''}
+                </div>
+              </div>
+            </details>
           </div>
         `;
       }).join('');
@@ -1013,7 +1084,18 @@
               </div>
             </div>
 
-            <div class="shrink-0">
+            <div class="shrink-0 flex items-center gap-2">
+              ${!u.isRegistered ? `
+                <button
+                  type="button"
+                  onclick="event.stopPropagation(); UI.deleteCustomGuest('${State.escapeJsAttr(u.user_id)}')"
+                  class="p-1.5 rounded-lg text-muted hover:text-rose-600 hover:bg-rose-50 transition-all-fast cursor-pointer inline-flex items-center justify-center"
+                  title="Hapus tamu ${State.escapeHtml(u.display_name)}"
+                  aria-label="Hapus tamu ${State.escapeHtml(u.display_name)}"
+                >
+                  <i data-lucide="trash-2" class="w-3.5 h-3.5"></i>
+                </button>
+              ` : ''}
               <div class="w-5 h-5 rounded-md border ${isSelected ? 'border-papaya bg-papaya text-white' : 'border-divider bg-canvas'} flex items-center justify-center transition-all-fast">
                 ${isSelected ? '<i data-lucide="check" class="w-3.5 h-3.5 text-white"></i>' : ''}
               </div>
@@ -1219,6 +1301,7 @@
           { id: 'item_' + Date.now(), name: '', price: 0, priceInput: '', qty: 1, isSharing: false, sharingTotalInput: '', sharingCount: 2 }
         ],
         customExpenses: [],
+        categoryFees: {},
         taxRatePercent: 0,
         serviceAmount: 0,
         discountAmount: 0,
@@ -1394,7 +1477,12 @@
           this._itemizedState.items = [];
         }
 
-        // Fill Custom Expenses (kategori non-itemized)
+        // Fill Custom Expenses (kategori non-itemized) & Category Fees
+        if (parsed.category_fees && typeof parsed.category_fees === 'object') {
+          this._itemizedState.categoryFees = JSON.parse(JSON.stringify(parsed.category_fees));
+        } else {
+          this._itemizedState.categoryFees = {};
+        }
         if (Array.isArray(parsed.custom_expenses) && parsed.custom_expenses.length > 0) {
           this._itemizedState.customExpenses = parsed.custom_expenses.map(ce => ({
             id: ce.id || ('cexp_' + Math.random().toString(36).substring(2, 6)),
@@ -1643,7 +1731,14 @@
         const taxRatePercent = feeCfg.tax.enabled ? (this._itemizedState.taxRatePercent || 0) : 0;
         totalTaxAmount = Math.round(netTotalAfterDiscount * (taxRatePercent / 100));
         serviceAmount = feeCfg.service.enabled ? (this._itemizedState.serviceAmount || 0) : 0;
-        grandTotal = netTotalAfterDiscount + totalTaxAmount + serviceAmount;
+        if (this._itemizedState.lastComputedGrandTotal !== undefined) {
+          grandTotal = this._itemizedState.lastComputedGrandTotal;
+          totalTaxAmount = this._itemizedState.lastComputedTaxTotal || totalTaxAmount;
+          serviceAmount = this._itemizedState.lastComputedServiceTotal || serviceAmount;
+          discountAmount = this._itemizedState.lastComputedDiscountTotal || discountAmount;
+        } else {
+          grandTotal = netTotalAfterDiscount + totalTaxAmount + serviceAmount;
+        }
       } else {
         const lumpSum = Number(this._itemizedState.lumpSumAmount) || 0;
         const subtotalOtherCats = customExpenses.reduce((s, e) => s + (Number(e.amount) || 0), 0);
@@ -1703,6 +1798,7 @@
           subtotal: it.isSharing ? it.price : (it.price * it.qty)
         })) : [],
         custom_expenses: customExpenses,
+        category_fees: this._itemizedState.categoryFees || {},
         participant_custom_assignments: this._itemizedState.participantCustomAssignments || {},
         discount_amount: splitMode === 'ITEMIZED' ? discountAmount : 0,
         tax_rate: splitMode === 'ITEMIZED' ? (this._itemizedState.taxRatePercent || 0) : 0,

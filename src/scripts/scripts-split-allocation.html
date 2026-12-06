@@ -1073,7 +1073,7 @@
       const subtotalOtherCats = customExpenses.reduce((sum, e) => sum + (Number(e.amount) || 0), 0);
       const subtotalAll = subtotalFood + subtotalOtherCats;
 
-      const discountAmount = Math.min(subtotalAll, rawDiscount);
+      const discountAmount = Math.min(subtotalFood, rawDiscount);
       this._itemizedState.discountAmount = discountAmount;
       const discountDisplayEl = document.getElementById('split-discount-display');
       if (discountDisplayEl) {
@@ -1275,13 +1275,38 @@
         return;
       }
 
-      // 3. Diskon, Pajak Proporsional & Service Charge (Berlaku Opsional untuk SEMUA Kategori)
-      const netTotalAfterDiscount = Math.max(0, subtotalAll - discountAmount);
-      const totalTaxAmount = Math.round(netTotalAfterDiscount * (taxRatePercent / 100));
+      // 3. Diskon, Pajak Proporsional & Service Charge PER KATEGORI
+      // 3a. Kategori Itemized (Makan & Minum / Belanja): dihitung hanya dari subtotalFood
+      const netFoodAfterDiscount = Math.max(0, subtotalFood - discountAmount);
+      const totalTaxAmount = Math.round(netFoodAfterDiscount * (taxRatePercent / 100));
       const effectiveServiceAmount = serviceAmount;
 
-      // 4. Grand Total Struk
-      const grandTotal = netTotalAfterDiscount + totalTaxAmount + effectiveServiceAmount;
+      // 3b. Kategori Non-Itemized (Transportasi / Hiburan / Kustom): dihitung per kategori dari categoryFees
+      const categoryFeesMap = this._itemizedState.categoryFees || {};
+      const perCatCalc = {};
+      let otherCatsDiscountTotal = 0;
+      let otherCatsTaxTotal = 0;
+      let otherCatsServiceTotal = 0;
+      activeCats.filter(c => !this._isItemizedCategory(c)).forEach(cat => {
+        const catSub = customExpenses.filter(e => e.category === cat).reduce((s, e) => s + (Number(e.amount) || 0), 0);
+        const cf = categoryFeesMap[cat] || {};
+        const cDisc = cf.discountEnabled ? Math.min(catSub, Math.max(0, Math.round(Number(cf.discountAmount) || 0))) : 0;
+        const cNet = Math.max(0, catSub - cDisc);
+        const cTax = cf.taxEnabled ? Math.round(cNet * ((Number(cf.taxRate) || 0) / 100)) : 0;
+        const cSrv = cf.serviceEnabled ? Math.max(0, Math.round(Number(cf.serviceAmount) || 0)) : 0;
+        perCatCalc[cat] = { subtotal: catSub, discount: cDisc, net: cNet, tax: cTax, service: cSrv };
+        otherCatsDiscountTotal += cDisc;
+        otherCatsTaxTotal += cTax;
+        otherCatsServiceTotal += cSrv;
+      });
+
+      // 4. Grand Total Struk (Gabungan semua kategori beserta pajak/service/diskon masing-masing kategori)
+      const grandTotal = (netFoodAfterDiscount + totalTaxAmount + effectiveServiceAmount) +
+        Math.max(0, subtotalOtherCats - otherCatsDiscountTotal) + otherCatsTaxTotal + otherCatsServiceTotal;
+      this._itemizedState.lastComputedGrandTotal = grandTotal;
+      this._itemizedState.lastComputedTaxTotal = totalTaxAmount + otherCatsTaxTotal;
+      this._itemizedState.lastComputedServiceTotal = effectiveServiceAmount + otherCatsServiceTotal;
+      this._itemizedState.lastComputedDiscountTotal = discountAmount + otherCatsDiscountTotal;
 
       // 5. Hitung Kuantitas Teralokasi per Item
       const assignedQtyMap = {};
@@ -1424,7 +1449,8 @@
         });
       });
 
-      // Peserta aktif yang menanggung minimal 1 item atau 1 biaya kategori lain
+      // Peserta aktif yang menanggung minimal 1 item menu struk (untuk pajak/service/diskon kategori itemized)
+      const foodEaters = activeUids.filter(uid => (participantShares[uid]?.itemSubtotal || 0) > 0);
       const eaters = activeUids.filter(uid => {
         const ps = participantShares[uid];
         return ps && ((ps.itemSubtotal || 0) + (ps.otherShareTotal || 0)) > 0;
@@ -1432,15 +1458,16 @@
       const eatersCount = eaters.length;
       eaters.forEach(uid => { if (participantShares[uid]) participantShares[uid].isEater = true; });
 
-      // Target peserta per biaya opsional (Semua Pemesan vs Pilih Teman)
+      // Target peserta per biaya opsional kategori itemized (hanya pemesan menu struk atau Pilih Teman)
       const resolveFeeTargets = (feeKey) => {
         const fc = feeCfg[feeKey];
         if (!fc || !fc.enabled) return [];
+        const defaultPool = foodEaters.length > 0 ? foodEaters : (eatersCount > 0 ? eaters : activeUids);
         if (fc.mode === 'CUSTOM') {
           const customList = (fc.participantIds || []).filter(id => activeUids.includes(id));
-          return customList.length > 0 ? customList : (eatersCount > 0 ? eaters : activeUids);
+          return customList.length > 0 ? customList : defaultPool;
         }
-        return eatersCount > 0 ? eaters : activeUids;
+        return defaultPool;
       };
       const serviceTargets = resolveFeeTargets('service');
       const discountTargets = resolveFeeTargets('discount');
@@ -1451,7 +1478,7 @@
       const serviceRemainder = serviceTargetCount > 0 ? (effectiveServiceAmount - (servicePerPerson * serviceTargetCount)) : 0;
       const serviceRemTarget = serviceTargets.includes(payerId) ? payerId : serviceTargets[0];
 
-      // 8. Hitung Service Charge, Diskon, & Pajak Opsional di atas (itemSubtotal + otherShareTotal)
+      // 8a. Hitung Service Charge, Diskon, & Pajak Opsional Kategori Itemized (basis itemSubtotal)
       const allCostsAllocated = allItemsAllocated && !customExpensesUnallocated;
 
       if (effectiveServiceAmount > 0 && serviceTargets.length > 0) {
@@ -1464,7 +1491,7 @@
 
       activeUids.forEach(uid => {
         const ps = participantShares[uid];
-        if (ps) ps.netItemSubtotal = (ps.itemSubtotal || 0) + (ps.otherShareTotal || 0);
+        if (ps) ps.netItemSubtotal = (ps.itemSubtotal || 0);
       });
 
       if (discountAmount > 0 && discountTargets.length > 0) {
@@ -1489,11 +1516,11 @@
             if (discountRem <= 0) break;
             const ps = participantShares[dUid];
             if (!ps) continue;
-            const room = Math.max(0, ((ps.itemSubtotal || 0) + (ps.otherShareTotal || 0)) - ps.discountShare);
+            const room = Math.max(0, (ps.itemSubtotal || 0) - ps.discountShare);
             const addDisc = Math.min(room, discountRem);
             if (addDisc > 0) {
               ps.discountShare += addDisc;
-              ps.netItemSubtotal = Math.max(0, ((ps.itemSubtotal || 0) + (ps.otherShareTotal || 0)) - ps.discountShare);
+              ps.netItemSubtotal = Math.max(0, (ps.itemSubtotal || 0) - ps.discountShare);
               discountRem -= addDisc;
             }
           }
@@ -1521,6 +1548,69 @@
           }
         }
       }
+
+      // 8b. Distribusikan Diskon, Pajak & Service Charge Per Kategori Non-Itemized ke Peserta Kategori Tersebut
+      Object.keys(perCatCalc).forEach(cat => {
+        const cc = perCatCalc[cat];
+        if (!cc || (cc.discount === 0 && cc.tax === 0 && cc.service === 0)) return;
+        const catUserBase = {};
+        const catTakers = activeUids.filter(uid => {
+          const ps = participantShares[uid];
+          const sumCat = (ps && ps.otherShares || [])
+            .filter(o => o.category === cat)
+            .reduce((s, o) => s + (Number(o.amount) || 0), 0);
+          if (sumCat > 0) {
+            catUserBase[uid] = sumCat;
+            return true;
+          }
+          return false;
+        });
+        if (catTakers.length === 0) return;
+        const primaryUid = catTakers.includes(payerId) ? payerId : catTakers[0];
+        const totalCatBase = catTakers.reduce((s, uid) => s + catUserBase[uid], 0);
+        const catNetMap = {};
+
+        // Diskon kategori (proporsional)
+        let catDiscSum = 0;
+        catTakers.forEach(uid => {
+          const d = (cc.discount > 0 && totalCatBase > 0)
+            ? Math.min(catUserBase[uid], Math.floor((catUserBase[uid] / totalCatBase) * cc.discount))
+            : 0;
+          catNetMap[uid] = Math.max(0, catUserBase[uid] - d);
+          participantShares[uid].discountShare += d;
+          catDiscSum += d;
+        });
+        if (allCostsAllocated && cc.discount > catDiscSum) {
+          const rem = cc.discount - catDiscSum;
+          participantShares[primaryUid].discountShare += rem;
+          catNetMap[primaryUid] = Math.max(0, catNetMap[primaryUid] - rem);
+        }
+
+        // Pajak kategori (proporsional atas net kategori)
+        const totalCatNet = catTakers.reduce((s, uid) => s + catNetMap[uid], 0);
+        let catTaxSum = 0;
+        if (cc.tax > 0) {
+          catTakers.forEach(uid => {
+            const t = totalCatNet > 0
+              ? Math.round((catNetMap[uid] / totalCatNet) * cc.tax)
+              : Math.floor(cc.tax / catTakers.length);
+            participantShares[uid].taxShare += t;
+            catTaxSum += t;
+          });
+          if (allCostsAllocated && cc.tax !== catTaxSum) {
+            participantShares[primaryUid].taxShare += (cc.tax - catTaxSum);
+          }
+        }
+
+        // Service charge kategori (rata)
+        if (cc.service > 0) {
+          const sBase = Math.floor(cc.service / catTakers.length);
+          const sRem = cc.service - (sBase * catTakers.length);
+          catTakers.forEach(uid => {
+            participantShares[uid].serviceShare += sBase + (uid === primaryUid ? sRem : 0);
+          });
+        }
+      });
 
       // 9. Final Shares & Update DOM
       activeUids.forEach(uid => {

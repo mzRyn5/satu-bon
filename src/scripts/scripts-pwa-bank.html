@@ -369,12 +369,12 @@
 
       const bankCard = document.getElementById('settings-bank-card');
       if (bankCard) {
-        bankCard.classList.toggle('hidden', u.role === 'SUPER_ADMIN');
+        bankCard.classList.remove('hidden');
       }
 
       const addBankButton = document.getElementById('settings-add-bank-button');
       if (addBankButton) {
-        addBankButton.classList.toggle('hidden', u.role === 'SUPER_ADMIN');
+        addBankButton.classList.remove('hidden');
       }
 
       const adminCard = document.getElementById('settings-admin-card');
@@ -384,9 +384,7 @@
         adminCard.classList.add('hidden');
       }
 
-      if (u.role !== 'SUPER_ADMIN') {
-        await this.loadSettingsBankList();
-      }
+      await this.loadSettingsBankList();
       this.initLucide();
     },
 

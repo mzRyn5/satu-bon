@@ -94,6 +94,7 @@ const ExpenseService = {
         service_amount: Number(data.service_amount) || 0,
         other_expenses: data.other_expenses || [],
         custom_expenses: data.custom_expenses || [],
+        category_fees: data.category_fees || {},
         participant_custom_assignments: data.participant_custom_assignments || {},
         active_categories: data.active_categories || [],
         tax_service: (Number(data.tax_amount) || 0) + (Number(data.service_amount) || 0),
