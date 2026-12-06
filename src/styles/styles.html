@@ -775,6 +775,18 @@
     }
   }
 
+  /* Database Studio Responsif (Desktop Tabel vs Mobile Kartu, kebal .hidden !important) */
+  @media (max-width: 767px) {
+    .admin-studio-desktop {
+      display: none !important;
+    }
+  }
+  @media (min-width: 768px) {
+    .admin-studio-mobile {
+      display: none !important;
+    }
+  }
+
   /* Reduced Motion Accessibility */
   @media (prefers-reduced-motion: reduce) {
     *, *::before, *::after {

@@ -1043,6 +1043,7 @@
     renderAdminEntityTable(rows) {
       const thead = document.getElementById('admin-entity-table-head');
       const tbody = document.getElementById('admin-entity-table-body');
+      const mobileContainer = document.getElementById('admin-entity-cards-mobile');
       const emptyState = document.getElementById('admin-entity-table-empty');
       if (!thead || !tbody) return;
 
@@ -1052,76 +1053,138 @@
       const cols = tableData.columns || [];
       const pkCol = cols[0];
 
-      // 1. Render Header Kolom
-      const escAttr = (s) => String(s == null ? '' : s)
-        .replace(/&/g, '&amp;')
-        .replace(/</g, '&lt;')
-        .replace(/>/g, '&gt;')
-        .replace(/"/g, '&quot;')
-        .replace(/'/g, '&#39;');
+      const editSvg = '<svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" style="display:block;width:14px;height:14px;flex-shrink:0;" viewBox="0 0 24 24" fill="none" stroke="#F25C19" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M17 3a2.85 2.83 0 1 1 4 4L7.5 20.5 2 22l1.5-5.5Z"/><path d="m15 5 4 4"/></svg>';
+      const trashSvg = '<svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" style="display:block;width:14px;height:14px;flex-shrink:0;" viewBox="0 0 24 24" fill="none" stroke="#E11D48" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 6h18"/><path d="M19 6v14c0 1-1 2-2 2H7c-1 0-2-1-2-2V6"/><path d="M8 6V4c0-1 1-2 2-2h4c1 0 2 1 2 2v2"/><line x1="10" x2="10" y1="11" y2="17"/><line x1="14" x2="14" y1="11" y2="17"/></svg>';
 
-      thead.innerHTML = `
-        <tr>
-          ${cols.map((col, idx) => `
-            <th class="py-3 px-3.5 font-bold ${idx === 0 ? 'bg-surface' : ''}">${escAttr(col)}</th>
-          `).join('')}
-          <th class="py-3 px-3.5 font-bold text-right sticky right-0 z-10 min-w-[88px] bg-surface border-l border-divider shadow-xs">Aksi</th>
-        </tr>
-      `;
+      const buildActionButtons = (rowIdx, pkVal) => {
+        const wrap = document.createElement('div');
+        wrap.className = 'inline-flex items-center gap-1.5';
 
-      // 2. Render Baris
+        const btnEdit = document.createElement('button');
+        btnEdit.type = 'button';
+        btnEdit.className = 'w-7 h-7 rounded-lg border border-divider bg-surface hover:bg-canvas hover:border-papaya inline-flex items-center justify-center transition-all shadow-xs cursor-pointer';
+        btnEdit.title = 'Edit Baris';
+        btnEdit.setAttribute('aria-label', 'Edit Baris');
+        btnEdit.innerHTML = editSvg;
+        btnEdit.addEventListener('click', () => this.openEditEntityRowModal(rowIdx));
+
+        const btnDel = document.createElement('button');
+        btnDel.type = 'button';
+        btnDel.className = 'w-7 h-7 rounded-lg border border-rose-200 bg-rose-50/70 hover:bg-rose-100 inline-flex items-center justify-center transition-all shadow-xs cursor-pointer';
+        btnDel.title = 'Hapus Baris';
+        btnDel.setAttribute('aria-label', 'Hapus Baris');
+        btnDel.innerHTML = trashSvg;
+        btnDel.addEventListener('click', () => this.handleDeleteEntityRow(pkCol, pkVal));
+
+        wrap.appendChild(btnEdit);
+        wrap.appendChild(btnDel);
+        return wrap;
+      };
+
+      // 1. Render Header Kolom Desktop (Kolom #1 = Aksi di paling kiri)
+      thead.innerHTML = '';
+      const headTr = document.createElement('tr');
+      const thAction = document.createElement('th');
+      thAction.className = 'py-3 px-3 font-bold bg-surface border-r border-divider w-[84px]';
+      thAction.textContent = 'Aksi';
+      headTr.appendChild(thAction);
+
+      cols.forEach((col, idx) => {
+        const th = document.createElement('th');
+        th.className = 'py-3 px-3.5 font-bold' + (idx === 0 ? ' bg-surface' : '');
+        th.textContent = String(col);
+        headTr.appendChild(th);
+      });
+      thead.appendChild(headTr);
+
+      // 2. Kosongkan & cek empty state
+      tbody.innerHTML = '';
+      if (mobileContainer) mobileContainer.innerHTML = '';
+
       if (!rows || rows.length === 0) {
-        tbody.innerHTML = '';
         if (emptyState) emptyState.classList.remove('hidden');
         return;
       }
       if (emptyState) emptyState.classList.add('hidden');
 
-      tbody.innerHTML = rows.map((r, rowIdx) => {
+      // 3. Render Baris Desktop (DOM API murni: 100% seluruh baris terender terpisah & sejajar)
+      const tableFrag = document.createDocumentFragment();
+      const mobileFrag = document.createDocumentFragment();
+
+      rows.forEach((r, rowIdx) => {
         const pkVal = r[pkCol];
-        const safePkCol = String(pkCol || '').replace(/'/g, "\\'");
-        const safePkVal = String(pkVal == null ? '' : pkVal).replace(/'/g, "\\'");
-        return `
-          <tr class="hover:bg-surface/80 transition-colors">
-            ${cols.map((col, colIdx) => {
-              const val = r[col];
-              const displayVal = (val === undefined || val === null) ? '' : String(val);
-              const isTruncated = displayVal.length > 40;
-              const shortVal = isTruncated ? displayVal.substring(0, 37) + '...' : displayVal;
 
-              return `
-                <td class="py-2.5 px-3.5 ${colIdx === 0 ? 'font-bold text-coffee' : 'text-ink'}" title="${escAttr(displayVal)}">
-                  ${escAttr(shortVal)}
-                </td>
-              `;
-            }).join('')}
-            <td class="py-2.5 px-3.5 text-right sticky right-0 z-10 min-w-[88px] bg-canvas border-l border-divider shadow-xs">
-              <div class="flex items-center justify-end gap-1.5">
-                <button 
-                  type="button" 
-                  onclick="UI.openEditEntityRowModal(${rowIdx})" 
-                  class="w-7 h-7 rounded-lg border border-divider bg-surface hover:bg-canvas hover:border-papaya text-ink inline-flex items-center justify-center transition-all shadow-xs cursor-pointer" 
-                  title="Edit Baris"
-                  aria-label="Edit Baris"
-                >
-                  <svg xmlns="http://www.w3.org/2000/svg" class="w-3.5 h-3.5 text-papaya" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M17 3a2.85 2.83 0 1 1 4 4L7.5 20.5 2 22l1.5-5.5Z"/><path d="m15 5 4 4"/></svg>
-                </button>
-                <button 
-                  type="button" 
-                  onclick="UI.handleDeleteEntityRow('${safePkCol}', '${safePkVal}')" 
-                  class="w-7 h-7 rounded-lg border border-rose-200 bg-surface hover:bg-rose-50 text-rose-600 inline-flex items-center justify-center transition-all shadow-xs cursor-pointer" 
-                  title="Hapus Baris"
-                  aria-label="Hapus Baris"
-                >
-                  <svg xmlns="http://www.w3.org/2000/svg" class="w-3.5 h-3.5" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 6h18"/><path d="M19 6v14c0 1-1 2-2 2H7c-1 0-2-1-2-2V6"/><path d="M8 6V4c0-1 1-2 2-2h4c1 0 2 1 2 2v2"/><line x1="10" x2="10" y1="11" y2="17"/><line x1="14" x2="14" y1="11" y2="17"/></svg>
-                </button>
-              </div>
-            </td>
-          </tr>
-        `;
-      }).join('');
+        // --- Baris Desktop ---
+        const tr = document.createElement('tr');
+        tr.className = 'hover:bg-surface/80 transition-colors';
 
-      this.initLucide();
+        const tdAction = document.createElement('td');
+        tdAction.className = 'py-2 px-3 border-r border-divider align-middle';
+        tdAction.appendChild(buildActionButtons(rowIdx, pkVal));
+        tr.appendChild(tdAction);
+
+        cols.forEach((col, colIdx) => {
+          const td = document.createElement('td');
+          td.className = 'py-2.5 px-3.5 align-middle ' + (colIdx === 0 ? 'font-bold text-coffee' : 'text-ink');
+          const val = r[col];
+          const displayVal = (val === undefined || val === null) ? '' : String(val);
+          const shortVal = displayVal.length > 40 ? displayVal.substring(0, 37) + '...' : displayVal;
+          td.title = displayVal;
+          td.textContent = shortVal;
+          tr.appendChild(td);
+        });
+        tableFrag.appendChild(tr);
+
+        // --- Kartu Mobile ---
+        if (mobileContainer) {
+          const card = document.createElement('div');
+          card.className = 'p-3.5 rounded-xl border border-divider bg-surface space-y-2.5';
+
+          const cardHead = document.createElement('div');
+          cardHead.className = 'flex items-start justify-between gap-2 pb-2 border-b border-divider';
+
+          const headInfo = document.createElement('div');
+          headInfo.className = 'min-w-0';
+          const pkLabel = document.createElement('div');
+          pkLabel.className = 'text-[10px] font-bold uppercase tracking-wider text-muted';
+          pkLabel.textContent = String(pkCol || 'ID');
+          const pkValueEl = document.createElement('div');
+          pkValueEl.className = 'text-xs font-mono font-bold text-ink truncate';
+          pkValueEl.textContent = (pkVal === undefined || pkVal === null) ? '-' : String(pkVal);
+          headInfo.appendChild(pkLabel);
+          headInfo.appendChild(pkValueEl);
+
+          cardHead.appendChild(headInfo);
+          cardHead.appendChild(buildActionButtons(rowIdx, pkVal));
+          card.appendChild(cardHead);
+
+          const grid = document.createElement('div');
+          grid.className = 'grid grid-cols-2 gap-x-3 gap-y-2 text-[11px]';
+          cols.slice(1).forEach((col) => {
+            if (col === 'password_hash') return;
+            const rawVal = r[col];
+            const strVal = (rawVal === undefined || rawVal === null) ? '' : String(rawVal).trim();
+            if (!strVal) return;
+            const cell = document.createElement('div');
+            cell.className = 'min-w-0';
+            const lbl = document.createElement('div');
+            lbl.className = 'text-[9px] uppercase tracking-wider text-muted font-semibold truncate';
+            lbl.textContent = String(col);
+            const valEl = document.createElement('div');
+            valEl.className = 'font-mono text-ink truncate';
+            valEl.title = strVal;
+            valEl.textContent = strVal.length > 36 ? strVal.substring(0, 33) + '...' : strVal;
+            cell.appendChild(lbl);
+            cell.appendChild(valEl);
+            grid.appendChild(cell);
+          });
+          card.appendChild(grid);
+          mobileFrag.appendChild(card);
+        }
+      });
+
+      tbody.appendChild(tableFrag);
+      if (mobileContainer) mobileContainer.appendChild(mobileFrag);
     },
 
     renderAdminEntityFieldInput(col, val, isPk, isEdit, tName) {

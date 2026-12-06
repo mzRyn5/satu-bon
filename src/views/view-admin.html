@@ -314,18 +314,25 @@
       </div>
     </div>
 
-    <!-- Tabel Dinamis Seluruh Entitas -->
+    <!-- Tabel Dinamis Seluruh Entitas (Responsif: Tabel di Desktop, Kartu di HP) -->
     <div class="bg-canvas border border-divider rounded-2xl overflow-hidden shadow-sm">
-      <div class="overflow-x-auto max-h-[550px] overflow-y-auto">
-        <table class="w-full text-left text-xs whitespace-nowrap">
+      <!-- Mode Desktop: Tabel Rapi dengan Kolom Aksi di Paling Kiri (Tanpa sticky right-0) -->
+      <div class="admin-studio-desktop overflow-x-auto max-h-[560px] overflow-y-auto">
+        <table class="w-full border-collapse text-left text-xs whitespace-nowrap">
           <thead id="admin-entity-table-head" class="bg-surface border-b border-divider text-muted uppercase text-[10px] tracking-wider sticky top-0 z-10 shadow-xs">
             <!-- Header kolom dinamis -->
           </thead>
           <tbody id="admin-entity-table-body" class="divide-y divide-divider font-mono text-[11px]">
-            <!-- Body baris data dinamis -->
+            <!-- Body baris data dinamis (DOM API) -->
           </tbody>
         </table>
       </div>
+
+      <!-- Mode Mobile: Kartu Ringkas per Baris dengan Tombol Edit & Hapus di Pojok Kanan Atas -->
+      <div id="admin-entity-cards-mobile" class="admin-studio-mobile p-3 space-y-2.5 max-h-[600px] overflow-y-auto">
+        <!-- Kartu baris data dinamis (DOM API) -->
+      </div>
+
       <div id="admin-entity-table-empty" class="hidden text-center py-10 text-xs text-muted">
         Tidak ada data baris pada tabel ini.
       </div>
