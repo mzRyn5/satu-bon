@@ -1,8 +1,17 @@
+/*
+  X-Content-Type-Options: nosniff
+  Referrer-Policy: strict-origin-when-cross-origin
+  Permissions-Policy: publickey-credentials-get=*, publickey-credentials-create=*, camera=*, clipboard-read=*, clipboard-write=*
+
 /icons/*
   Cache-Control: public, max-age=31536000, immutable
 
 /favicon.png
   Cache-Control: public, max-age=31536000, immutable
+
+/manifest.json
+  Content-Type: application/manifest+json; charset=utf-8
+  Cache-Control: public, max-age=3600
 
 /sw.js
   Cache-Control: public, max-age=0, must-revalidate

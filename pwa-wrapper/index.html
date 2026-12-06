@@ -708,7 +708,8 @@
                 pubKeyCredParams: [{ type: 'public-key', alg: -7 }, { type: 'public-key', alg: -257 }],
                 authenticatorSelection: {
                   authenticatorAttachment: 'platform',
-                  residentKey: 'preferred',
+                  residentKey: 'discouraged',
+                  requireResidentKey: false,
                   userVerification: 'preferred'
                 },
                 timeout: 30000

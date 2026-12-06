@@ -429,7 +429,7 @@
                 rp: { name: 'Satu Bon', id: window.location.hostname },
                 user: { id: new TextEncoder().encode(u.user_id), name: u.email, displayName: u.display_name },
                 pubKeyCredParams: [{ type: 'public-key', alg: -7 }, { type: 'public-key', alg: -257 }],
-                authenticatorSelection: { authenticatorAttachment: 'platform', residentKey: 'preferred', userVerification: 'preferred' },
+                authenticatorSelection: { authenticatorAttachment: 'platform', residentKey: 'discouraged', requireResidentKey: false, userVerification: 'preferred' },
                 timeout: 60000
               }
             });
