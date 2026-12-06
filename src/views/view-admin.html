@@ -1,10 +1,10 @@
 <!-- View: Dashboard Super Admin (Admin Console & Database Studio) -->
-<section id="view-admin" class="w-full py-6 pb-28 sm:pb-8 hidden space-y-5">
+<section id="view-admin" class="w-full py-4 sm:py-6 pb-8 hidden space-y-5">
   
   <!-- Header 1 Baris Ramping: Tombol Kembali (Ikon Saja) + Judul Sejajar + Segmented Pill Nav -->
   <div class="flex flex-col sm:flex-row sm:items-center justify-between gap-3 pb-3 border-b border-divider">
     <!-- Sisi Kiri: Tombol Kembali (Hanya Ikon) + Judul Admin Console Sejajar + Status Pill -->
-    <div class="flex items-center gap-2.5">
+    <div class="flex items-center gap-2.5 min-w-0">
       <button 
         type="button"
         onclick="UI.navigate('home')" 
@@ -13,8 +13,8 @@
       >
         <i data-lucide="arrow-left" class="w-4 h-4 text-papaya"></i>
       </button>
-      <div>
-        <div class="flex items-center gap-2">
+      <div class="min-w-0">
+        <div class="flex flex-wrap items-center gap-2">
           <h2 class="text-base sm:text-lg font-bold text-coffee leading-tight">Admin Console</h2>
           <span class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-papaya-light text-coffee border border-papaya/40">
             Super Admin
@@ -95,67 +95,67 @@
   <div id="admin-panel-overview" class="space-y-4">
     <!-- 4 KPI Cards -->
     <div class="grid grid-cols-2 lg:grid-cols-4 gap-3">
-      <div class="sb-card p-4 space-y-1.5">
-        <div class="flex items-center justify-between">
-          <span class="text-[11px] font-bold text-muted uppercase tracking-wider">Pengguna</span>
-          <span class="w-7 h-7 rounded-lg bg-papaya-light text-papaya flex items-center justify-center">
+      <div class="sb-card p-3.5 sm:p-4 space-y-1.5 min-w-0">
+        <div class="flex items-center justify-between gap-1.5">
+          <span class="text-[11px] font-bold text-muted uppercase tracking-wider truncate">Pengguna</span>
+          <span class="w-7 h-7 rounded-lg bg-papaya-light text-papaya flex items-center justify-center shrink-0">
             <i data-lucide="users" class="w-3.5 h-3.5"></i>
           </span>
         </div>
-        <div id="admin-kpi-users" class="text-xl sm:text-2xl font-extrabold font-mono-num text-ink">0</div>
-        <div id="admin-kpi-users-sub" class="text-[11px] text-muted">0 aktif &middot; 0 kelompok</div>
+        <div id="admin-kpi-users" class="text-xl sm:text-2xl font-extrabold font-mono-num text-ink truncate">0</div>
+        <div id="admin-kpi-users-sub" class="text-[11px] text-muted truncate">0 aktif &middot; 0 kelompok</div>
       </div>
 
-      <div class="sb-card p-4 space-y-1.5">
-        <div class="flex items-center justify-between">
-          <span class="text-[11px] font-bold text-muted uppercase tracking-wider">Total Bon</span>
-          <span class="w-7 h-7 rounded-lg bg-papaya-light text-papaya flex items-center justify-center">
+      <div class="sb-card p-3.5 sm:p-4 space-y-1.5 min-w-0">
+        <div class="flex items-center justify-between gap-1.5">
+          <span class="text-[11px] font-bold text-muted uppercase tracking-wider truncate">Total Bon</span>
+          <span class="w-7 h-7 rounded-lg bg-papaya-light text-papaya flex items-center justify-center shrink-0">
             <i data-lucide="receipt" class="w-3.5 h-3.5"></i>
           </span>
         </div>
-        <div id="admin-kpi-expenses" class="text-xl sm:text-2xl font-extrabold font-mono-num text-ink">0</div>
-        <div id="admin-kpi-volume-sub" class="text-[11px] text-muted font-mono-num">Volume Rp0</div>
+        <div id="admin-kpi-expenses" class="text-xl sm:text-2xl font-extrabold font-mono-num text-ink truncate">0</div>
+        <div id="admin-kpi-volume-sub" class="text-[11px] text-muted font-mono-num truncate">Volume Rp0</div>
       </div>
 
-      <div class="sb-card p-4 space-y-1.5">
-        <div class="flex items-center justify-between">
-          <span class="text-[11px] font-bold text-muted uppercase tracking-wider">Pelunasan</span>
-          <span class="w-7 h-7 rounded-lg bg-emerald-500/15 text-emerald-600 flex items-center justify-center">
+      <div class="sb-card p-3.5 sm:p-4 space-y-1.5 min-w-0">
+        <div class="flex items-center justify-between gap-1.5">
+          <span class="text-[11px] font-bold text-muted uppercase tracking-wider truncate">Pelunasan</span>
+          <span class="w-7 h-7 rounded-lg bg-emerald-500/15 text-emerald-600 flex items-center justify-center shrink-0">
             <i data-lucide="check-circle-2" class="w-3.5 h-3.5"></i>
           </span>
         </div>
-        <div id="admin-kpi-settlement-rate" class="text-xl sm:text-2xl font-extrabold font-mono-num text-emerald-600">0%</div>
-        <div id="admin-kpi-settlement-sub" class="text-[11px] text-muted">0 lunas &middot; 0 menunggu</div>
+        <div id="admin-kpi-settlement-rate" class="text-xl sm:text-2xl font-extrabold font-mono-num text-emerald-600 truncate">0%</div>
+        <div id="admin-kpi-settlement-sub" class="text-[11px] text-muted truncate">0 lunas &middot; 0 menunggu</div>
       </div>
 
-      <div class="sb-card p-4 space-y-1.5">
-        <div class="flex items-center justify-between">
-          <span class="text-[11px] font-bold text-muted uppercase tracking-wider">Bulan Ini</span>
-          <span class="w-7 h-7 rounded-lg bg-papaya-light text-papaya flex items-center justify-center">
+      <div class="sb-card p-3.5 sm:p-4 space-y-1.5 min-w-0">
+        <div class="flex items-center justify-between gap-1.5">
+          <span class="text-[11px] font-bold text-muted uppercase tracking-wider truncate">Bulan Ini</span>
+          <span class="w-7 h-7 rounded-lg bg-papaya-light text-papaya flex items-center justify-center shrink-0">
             <i data-lucide="trending-up" class="w-3.5 h-3.5"></i>
           </span>
         </div>
         <div id="admin-kpi-month-volume" class="text-lg sm:text-xl font-extrabold font-mono-num text-ink truncate">Rp0</div>
-        <div id="admin-kpi-month-sub" class="text-[11px] text-muted">0 transaksi bulan ini</div>
+        <div id="admin-kpi-month-sub" class="text-[11px] text-muted truncate">0 transaksi bulan ini</div>
       </div>
     </div>
 
     <!-- 2 Grafik Visual: Tren 6 Bulan & Distribusi Kategori -->
     <div class="grid grid-cols-1 lg:grid-cols-12 gap-4">
-      <div class="lg:col-span-7 sb-card p-4 sm:p-5 space-y-3">
-        <div class="flex items-center justify-between">
-          <div>
+      <div class="lg:col-span-7 min-w-0 sb-card p-4 sm:p-5 space-y-3">
+        <div class="flex items-center justify-between gap-2">
+          <div class="min-w-0">
             <h3 class="text-xs font-bold text-ink uppercase tracking-wider">Tren Transaksi 6 Bulan Terakhir</h3>
             <p class="text-[11px] text-muted">Volume nominal dan jumlah bon aktif per bulan</p>
           </div>
-          <span class="px-2 py-0.5 rounded-md text-[10px] font-bold bg-surface border border-divider text-muted">6 Bulan</span>
+          <span class="px-2 py-0.5 rounded-md text-[10px] font-bold bg-surface border border-divider text-muted shrink-0">6 Bulan</span>
         </div>
-        <div id="admin-chart-monthly-trend" class="w-full min-h-[180px] flex items-end justify-center">
+        <div id="admin-chart-monthly-trend" class="w-full min-h-[180px] flex items-end justify-center overflow-x-auto touch-scroll-x">
           <div class="text-xs text-muted py-10">Memuat grafik tren...</div>
         </div>
       </div>
 
-      <div class="lg:col-span-5 sb-card p-4 sm:p-5 space-y-3">
+      <div class="lg:col-span-5 min-w-0 sb-card p-4 sm:p-5 space-y-3">
         <div class="flex items-center justify-between">
           <div>
             <h3 class="text-xs font-bold text-ink uppercase tracking-wider">Distribusi Kategori</h3>
@@ -210,7 +210,7 @@
         </span>
       </div>
 
-      <div class="flex items-center gap-2 self-end md:self-auto flex-wrap">
+      <div class="flex items-center justify-end gap-2 w-full md:w-auto flex-wrap">
         <button id="btn-admin-cleanup-unused-groups" type="button" onclick="UI.handleCleanupUnusedGroups()" class="hidden px-3 py-1.5 text-xs font-bold rounded-lg border border-amber-300 bg-amber-50 hover:bg-amber-100 text-amber-800 shadow-xs inline-flex items-center gap-1.5 shrink-0 transition-all cursor-pointer" title="Hapus seluruh grup di tabel GROUPS yang tidak memiliki anggota aktif">
           <i data-lucide="sparkles" class="w-3.5 h-3.5 text-amber-600"></i>
           <span id="btn-admin-cleanup-unused-groups-label">Bersihkan Grup Kosong</span>
@@ -228,8 +228,8 @@
 
     <!-- Tabel Dinamis Seluruh Entitas (Responsif: Tabel di Desktop, Kartu di HP) -->
     <div class="bg-canvas border border-divider rounded-2xl overflow-hidden shadow-sm">
-      <!-- Mode Desktop: Tabel Rapi dengan Kolom Aksi di Paling Kiri (Tanpa sticky right-0) -->
-      <div class="admin-studio-desktop overflow-x-auto max-h-[560px] overflow-y-auto">
+      <!-- Mode Desktop: Tabel Rapi dengan Kolom Aksi di Paling Kiri & Scroll X/Y Mulus -->
+      <div class="admin-studio-desktop w-full max-w-full min-w-0 overflow-x-auto max-h-[560px] overflow-y-auto touch-scroll-x">
         <table class="w-full border-collapse text-left text-xs whitespace-nowrap">
           <thead id="admin-entity-table-head" class="bg-surface border-b border-divider text-muted uppercase text-[10px] tracking-wider sticky top-0 z-10 shadow-xs">
             <!-- Header kolom dinamis -->
@@ -240,8 +240,8 @@
         </table>
       </div>
 
-      <!-- Mode Mobile: Kartu Ringkas per Baris dengan Tombol Edit & Hapus di Pojok Kanan Atas -->
-      <div id="admin-entity-cards-mobile" class="admin-studio-mobile p-3 pb-6 space-y-2.5 max-h-[calc(100dvh-260px)] min-h-[240px] overflow-y-auto">
+      <!-- Mode Mobile: Kartu Ringkas per Baris (Scroll natural menyatu dengan #app-main) -->
+      <div id="admin-entity-cards-mobile" class="admin-studio-mobile p-3 space-y-2.5">
         <!-- Kartu baris data dinamis (DOM API) -->
       </div>
 
@@ -253,15 +253,16 @@
 
   <!-- TAB 3: JEJAK AUDIT TRAIL -->
   <div id="admin-panel-audit" class="space-y-4 hidden">
-    <div class="bg-canvas border border-divider rounded-2xl p-4 shadow-sm flex items-center justify-between">
-      <div>
+    <div class="bg-canvas border border-divider rounded-2xl p-4 shadow-sm flex items-center justify-between gap-2">
+      <div class="min-w-0">
         <h3 class="text-xs font-bold text-coffee uppercase tracking-wide">Jejak Audit Aktivitas Sistem</h3>
         <p class="text-[11px] text-muted">Merekam setiap aksi administratif, perubahan role, dan manipulasi data entitas.</p>
       </div>
     </div>
 
     <div class="bg-canvas border border-divider rounded-2xl overflow-hidden shadow-sm">
-      <div class="overflow-x-auto max-h-[500px] overflow-y-auto">
+      <!-- Mode Desktop: Tabel Audit Trail dengan Scroll X/Y Mulus -->
+      <div class="admin-studio-desktop w-full max-w-full min-w-0 overflow-x-auto max-h-[500px] overflow-y-auto touch-scroll-x">
         <table class="w-full text-left text-xs">
           <thead class="bg-surface border-b border-divider text-muted uppercase text-[10px] tracking-wider sticky top-0 z-10 shadow-xs">
             <tr>
@@ -278,20 +279,25 @@
           </tbody>
         </table>
       </div>
+
+      <!-- Mode Mobile: Kartu Ringkas Audit Trail (Scroll natural menyatu dengan #app-main) -->
+      <div id="admin-audit-cards-mobile" class="admin-studio-mobile p-3 space-y-2.5">
+        <!-- Diisi dinamis via UI.loadAdminAudit() -->
+      </div>
     </div>
   </div>
 
   <!-- TAB 4: PUSAT RESET DATABASE & PEMELIHARAAN SUPER ADMIN -->
-  <div id="admin-panel-system" class="space-y-6 hidden">
+  <div id="admin-panel-system" class="space-y-5 hidden">
     <!-- Card Utama: Pembersihan & Reset Seluruh Database (Fokus Utama Admin) -->
-    <div class="bg-canvas border border-red-200 rounded-2xl p-6 shadow-sm space-y-5">
-      <div class="flex items-center justify-between pb-4 border-b border-red-100">
-        <div class="flex items-center gap-3">
+    <div class="bg-canvas border border-red-200 rounded-2xl p-4 sm:p-6 shadow-sm space-y-5">
+      <div class="flex flex-wrap items-center justify-between gap-2 pb-4 border-b border-red-100">
+        <div class="flex items-start sm:items-center gap-3 min-w-0">
           <div class="w-10 h-10 rounded-xl bg-red-100 text-red-700 flex items-center justify-center shrink-0">
             <i data-lucide="alert-triangle" class="w-5 h-5 text-red-600"></i>
           </div>
-          <div>
-            <div class="flex items-center gap-2">
+          <div class="min-w-0">
+            <div class="flex flex-wrap items-center gap-2">
               <h3 class="text-base font-bold text-red-700">Pusat Reset Seluruh Database</h3>
               <span class="px-2 py-0.5 rounded-full text-[10px] font-extrabold bg-red-100 text-red-800 border border-red-300">
                 Zona Kritis Super Admin
@@ -370,10 +376,10 @@
     </div>
 
     <!-- Card 2: Pengaturan Tambahan (Google OAuth 2.0 Integration) -->
-    <div class="bg-canvas border border-divider rounded-2xl p-6 shadow-sm space-y-4">
-      <div class="flex items-center justify-between pb-3 border-b border-divider">
-        <div class="flex items-center gap-2.5">
-          <div class="w-8 h-8 rounded-xl bg-papaya-light text-coffee flex items-center justify-center">
+    <div class="bg-canvas border border-divider rounded-2xl p-4 sm:p-6 shadow-sm space-y-4">
+      <div class="flex flex-wrap items-center justify-between gap-2 pb-3 border-b border-divider">
+        <div class="flex items-center gap-2.5 min-w-0">
+          <div class="w-8 h-8 rounded-xl bg-papaya-light text-coffee flex items-center justify-center shrink-0">
             <svg class="w-4 h-4" viewBox="0 0 24 24">
               <path fill="#4285F4" d="M22.56 12.25c0-.78-.07-1.53-.2-2.25H12v4.26h5.92c-.26 1.37-1.04 2.53-2.21 3.31v2.77h3.57c2.08-1.92 3.28-4.74 3.28-8.09z"/>
               <path fill="#34A853" d="M12 23c2.97 0 5.46-.98 7.28-2.66l-3.57-2.77c-.98.66-2.23 1.06-3.71 1.06-2.86 0-5.29-1.93-6.16-4.53H2.18v2.84C3.99 20.53 7.7 23 12 23z"/>
@@ -381,12 +387,12 @@
               <path fill="#EA4335" d="M12 5.38c1.62 0 3.06.56 4.21 1.64l3.15-3.15C17.45 2.09 14.97 1 12 1 7.7 1 3.99 3.47 2.18 7.06l3.66 2.84c.87-2.6 3.3-4.52 6.16-4.52z"/>
             </svg>
           </div>
-          <div>
+          <div class="min-w-0">
             <h3 class="text-sm font-bold text-coffee">Konfigurasi Tambahan: Google OAuth 2.0 Client ID</h3>
             <p class="text-[11px] text-muted">Integrasi Google Sign-In Resmi untuk akses 1-klik pengguna</p>
           </div>
         </div>
-        <span id="admin-google-status-badge" class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-amber-100 text-amber-800 border border-amber-300">
+        <span id="admin-google-status-badge" class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-amber-100 text-amber-800 border border-amber-300 shrink-0">
           Memeriksa...
         </span>
       </div>
@@ -394,17 +400,17 @@
       <div class="space-y-3">
         <div>
           <label class="block text-xs font-semibold text-coffee mb-1">Google OAuth Client ID (Web Client)</label>
-          <div class="flex gap-2">
+          <div class="flex flex-col sm:flex-row gap-2">
             <input 
               type="text" 
               id="admin-google-client-id-input" 
               placeholder="Contoh: 123456789-abcdef.apps.googleusercontent.com" 
-              class="flex-1 px-3 py-2 text-xs rounded-xl border border-divider bg-surface focus:bg-canvas focus:border-papaya focus:outline-none font-mono"
+              class="flex-1 min-w-0 px-3 py-2 text-xs rounded-xl border border-divider bg-surface focus:bg-canvas focus:border-papaya focus:outline-none font-mono"
             >
             <button 
               type="button" 
               onclick="UI.saveGoogleClientIdFromAdmin()" 
-              class="px-4 py-2 text-xs font-bold rounded-xl bg-coffee hover:bg-coffee-hover text-white shadow-xs inline-flex items-center gap-1.5 shrink-0 transition-all cursor-pointer"
+              class="px-4 py-2 text-xs font-bold rounded-xl bg-coffee hover:bg-coffee-hover text-white shadow-xs inline-flex items-center justify-center gap-1.5 shrink-0 transition-all cursor-pointer"
             >
               <i data-lucide="save" class="w-3.5 h-3.5 text-papaya"></i>
               <span>Simpan Client ID</span>
@@ -428,18 +434,18 @@
     </div>
 
     <!-- Card 3: Konfigurasi Gemini AI OCR (Scan Struk) -->
-    <div class="bg-canvas border border-divider rounded-2xl p-6 shadow-sm space-y-4">
-      <div class="flex items-center justify-between pb-3 border-b border-divider">
-        <div class="flex items-center gap-2.5">
-          <div class="w-8 h-8 rounded-xl bg-papaya-light text-coffee flex items-center justify-center">
+    <div class="bg-canvas border border-divider rounded-2xl p-4 sm:p-6 shadow-sm space-y-4">
+      <div class="flex flex-wrap items-center justify-between gap-2 pb-3 border-b border-divider">
+        <div class="flex items-center gap-2.5 min-w-0">
+          <div class="w-8 h-8 rounded-xl bg-papaya-light text-coffee flex items-center justify-center shrink-0">
             <i data-lucide="sparkles" class="w-4 h-4 text-papaya"></i>
           </div>
-          <div>
+          <div class="min-w-0">
             <h3 class="text-sm font-bold text-coffee">Konfigurasi Gemini AI OCR (Scan Struk)</h3>
             <p class="text-[11px] text-muted">Default <code>gemini-3.5-flash-lite</code> (Free Tier Tercepat) dengan fallback otomatis &amp; auto-discovery</p>
           </div>
         </div>
-        <span id="admin-gemini-status-badge" class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-amber-100 text-amber-800 border border-amber-300">
+        <span id="admin-gemini-status-badge" class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-amber-100 text-amber-800 border border-amber-300 shrink-0">
           Memeriksa...
         </span>
       </div>

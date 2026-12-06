@@ -770,11 +770,11 @@ test('Uniform Other-Category Fee UI/UX, Popover Tagihan Wrap-Text & Mobile Verti
   // 2. Detail Bon popover always shows tagihan & wraps long item names
   assert.ok(expensesJs.includes('Total Tagihan') && expensesJs.includes('whitespace-normal break-words'), 'Popover must always render Total Tagihan and wrap long item names');
 
-  // 3. Mobile vertical scrollbar enabled & not obscured by bottom nav in Database Studio & Detail Bon
-  assert.ok(stylesHtml.includes('overscroll-behavior-y: contain') && stylesHtml.includes('.overflow-y-auto::-webkit-scrollbar'), 'styles.html must enable visible mobile vertical scrollbars');
-  assert.ok(adminHtml.includes('id="view-admin" class="w-full py-6 pb-28 sm:pb-8'), 'view-admin must have bottom nav clearance on mobile');
-  assert.ok(adminHtml.includes('id="admin-entity-cards-mobile"') && adminHtml.includes('max-h-[calc(100dvh-260px)]'), 'Database Studio mobile cards must stay scrollable above bottom nav');
-  assert.ok(homeHtml.includes('id="split-detail-panel"') && homeHtml.includes('max-h-[calc(100dvh-10.5rem)]'), 'Detail Bon panel must have mobile vertical scrollbar above bottom nav');
+  // 3. Mobile scroll enabled smoothly via fixed flex app-shell (#app-main stops at top edge of #mobile-bottom-nav)
+  assert.ok(stylesHtml.includes('overscroll-behavior-y: contain') && stylesHtml.includes('.overflow-y-auto::-webkit-scrollbar'), 'styles.html must configure smooth scroll behavior across overflow containers');
+  assert.ok(adminHtml.includes('id="view-admin"') && adminHtml.includes('pb-8'), 'view-admin must have clean bottom spacing inside fixed app-shell');
+  assert.ok(adminHtml.includes('id="admin-entity-cards-mobile"') && !adminHtml.includes('max-h-[calc(100dvh-260px)]'), 'Database Studio mobile cards must scroll naturally inside #app-main without nested max-h clipping');
+  assert.ok(homeHtml.includes('id="split-detail-panel"') && homeHtml.includes('md:max-h-[calc(100dvh-5.5rem)]'), 'Detail Bon panel must scroll naturally on mobile and keep sticky scroll on desktop');
 });
 
 test('Per-Category Optional Fee Targets (Collapsed Default) & Per-Category Detail Bon Popover', () => {
@@ -952,4 +952,29 @@ test('Riwayat Bon Detail Alignment, Desktop Tandai Lunas Button & Web Mode Foote
   // 3. selectExpense & closeExpenseDetail toggle md:col-span-12 <-> md:col-span-7 and render Lunas button
   assert.ok(expensesJs.includes("listPanel.classList.add('md:col-span-7')") && expensesJs.includes("listPanel.classList.add('md:col-span-12')"), 'scripts-expenses.html must toggle md:col-span-7 and md:col-span-12');
   assert.ok(expensesJs.includes('UI.toggleParticipantPayment(') && expensesJs.includes('<span>Lunas</span>'), 'Detail Bon must render Tandai Lunas button');
+});
+
+test('Mobile/PWA Fixed Flex App-Shell, Zero-Overlap Bottom Nav, Hidden Scrollbars (X/Y Active) & Responsive Admin Audit Cards', () => {
+  const indexHtml = fs.readFileSync(path.join(process.cwd(), 'src/index.html'), 'utf8');
+  const stylesHtml = fs.readFileSync(path.join(process.cwd(), 'src/styles/styles.html'), 'utf8');
+  const bottomNavHtml = fs.readFileSync(path.join(process.cwd(), 'src/components/comp-bottom-nav.html'), 'utf8');
+  const mainJs = fs.readFileSync(path.join(process.cwd(), 'src/scripts/scripts-main.html'), 'utf8');
+  const adminHtml = fs.readFileSync(path.join(process.cwd(), 'src/views/view-admin.html'), 'utf8');
+  const adminJs = fs.readFileSync(path.join(process.cwd(), 'src/scripts/scripts-admin.html'), 'utf8');
+  const studioJs = fs.readFileSync(path.join(process.cwd(), 'src/scripts/scripts-admin-studio.html'), 'utf8');
+  const homeHtml = fs.readFileSync(path.join(process.cwd(), 'src/views/view-home.html'), 'utf8');
+
+  // 1. Fixed flex app-shell (#app-main stops at top edge of #mobile-bottom-nav, zero overlap)
+  assert.ok(indexHtml.includes('id="app-main"'), 'index.html must assign id="app-main" to <main>');
+  assert.ok(stylesHtml.includes('body.sb-mobile-shell #app-main') && stylesHtml.includes('body.sb-mobile-shell #mobile-bottom-nav'), 'styles.html must define fixed 100dvh flex app-shell on mobile');
+  assert.ok(mainJs.includes("document.body.classList.add('sb-mobile-shell')") && mainJs.includes("document.body.classList.remove('sb-mobile-shell')"), 'scripts-main.html must toggle sb-mobile-shell with bottom nav');
+  assert.ok(!bottomNavHtml.includes('-mt-6'), 'comp-bottom-nav.html must not protrude upward (-mt-6) over #app-main');
+  assert.ok(indexHtml.includes('bottom-[calc(4.75rem+env(safe-area-inset-bottom))]') && homeHtml.includes('bottom-[calc(4.75rem+env(safe-area-inset-bottom))]'), 'Toast & floating pill must clear bottom nav + safe-area inset');
+
+  // 2. All X & Y overflow containers scrollable (touch-action: pan-x pan-y) with visually hidden scrollbars
+  assert.ok(stylesHtml.includes('.overflow-x-auto') && stylesHtml.includes('touch-action: pan-x pan-y;') && stylesHtml.includes('scrollbar-width: none;'), 'styles.html must allow both X & Y touch scrolling with hidden scrollbar visuals');
+
+  // 3. Responsive Admin Audit Trail mobile cards & Database Studio break-all wrapping
+  assert.ok(adminHtml.includes('id="admin-audit-cards-mobile"') && adminJs.includes("document.getElementById('admin-audit-cards-mobile')"), 'Audit Trail must render mobile card view');
+  assert.ok(studioJs.includes('font-mono text-ink break-all leading-snug'), 'Database Studio mobile cards must wrap long unbroken strings cleanly');
 });

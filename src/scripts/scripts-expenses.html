@@ -873,7 +873,7 @@
         const safeGroup = exp.group_name ? State.escapeHtml(exp.group_name) : '';
 
         return `
-          <div role="button" tabindex="0" aria-pressed="${isSelected ? 'true' : 'false'}" onclick="UI.selectExpense('${safeId}')" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();UI.selectExpense('${safeId}');}" class="sb-cv-row px-4 py-3.5 hover:bg-surface cursor-pointer transition-all-fast flex items-center justify-between gap-3 ${isSelected ? 'expense-row-selected' : ''} ${isCancelled ? 'opacity-75' : ''}">
+          <div role="button" tabindex="0" aria-pressed="${isSelected ? 'true' : 'false'}" onclick="UI.selectExpense('${safeId}')" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();UI.selectExpense('${safeId}');}" class="sb-cv-row px-3 sm:px-4 py-3 sm:py-3.5 hover:bg-surface cursor-pointer transition-all-fast flex items-center justify-between gap-2.5 sm:gap-3 ${isSelected ? 'expense-row-selected' : ''} ${isCancelled ? 'opacity-75' : ''}">
             <div class="flex items-center gap-3 flex-1 min-w-0">
               <div class="w-9 h-9 rounded-xl ${isSelected ? 'bg-papaya-light border border-papaya text-papaya' : 'bg-surface border border-divider text-muted'} flex items-center justify-center shrink-0">
                 <i data-lucide="${catIcon}" class="w-4 h-4"></i>

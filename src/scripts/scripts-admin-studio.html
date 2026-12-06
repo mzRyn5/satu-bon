@@ -715,7 +715,7 @@
             lbl.className = 'text-[9px] uppercase tracking-wider text-muted font-semibold truncate';
             lbl.textContent = String(col);
             const valEl = document.createElement('div');
-            valEl.className = 'font-mono text-ink break-words';
+            valEl.className = 'font-mono text-ink break-all leading-snug';
             valEl.title = strVal;
             valEl.textContent = strVal.length > 48 ? strVal.substring(0, 45) + '...' : strVal;
             cell.appendChild(lbl);

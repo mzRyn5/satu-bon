@@ -693,13 +693,20 @@
     // --- TAB 3: JEJAK AUDIT TRAIL ---
     async loadAdminAudit() {
       const tbody = document.getElementById('admin-audit-table-body');
+      const mobileContainer = document.getElementById('admin-audit-cards-mobile');
       if (!tbody) return;
       tbody.innerHTML = '<tr><td colspan="6" class="text-center py-6 text-muted">Memuat log audit...</td></tr>';
+      if (mobileContainer) {
+        mobileContainer.innerHTML = '<div class="text-center py-6 text-xs text-muted">Memuat log audit...</div>';
+      }
 
       try {
         const logs = await API.call('getAuditLogs', { limit: 100 });
         if (!logs || logs.length === 0) {
           tbody.innerHTML = '<tr><td colspan="6" class="text-center py-8 text-muted">Belum ada jejak aktivitas tercatat.</td></tr>';
+          if (mobileContainer) {
+            mobileContainer.innerHTML = '<div class="text-center py-8 text-xs text-muted">Belum ada jejak aktivitas tercatat.</div>';
+          }
           return;
         }
 
@@ -725,8 +732,47 @@
             </tr>
           `;
         }).join('');
+
+        if (mobileContainer) {
+          mobileContainer.innerHTML = logs.map(l => {
+            const time = l.created_at ? new Date(l.created_at).toLocaleString('id-ID') : '-';
+            const rawDetail = String(l.after_json || l.before_json || '-');
+            const shortDetail = rawDetail.length > 140 ? rawDetail.substring(0, 137) + '...' : rawDetail;
+            return `
+              <div class="p-3.5 rounded-xl border border-divider bg-surface shadow-xs space-y-2 text-[11px]">
+                <div class="flex items-start justify-between gap-2 pb-2 border-b border-divider">
+                  <div class="min-w-0">
+                    <div class="font-bold text-ink truncate">${State.escapeHtml(l.actor_name || l.actor_user_id || 'Sistem')}</div>
+                    <div class="text-[10px] text-muted font-mono-num">${State.escapeHtml(time)}</div>
+                  </div>
+                  <span class="px-2 py-0.5 rounded text-[10px] font-bold bg-papaya-light text-coffee border border-papaya shrink-0">
+                    ${State.escapeHtml(l.action)}
+                  </span>
+                </div>
+                <div class="grid grid-cols-2 gap-2">
+                  <div class="min-w-0">
+                    <div class="text-[9px] uppercase tracking-wider text-muted font-semibold">Entitas</div>
+                    <div class="font-bold text-coffee break-all">${State.escapeHtml(l.entity_type || '-')}</div>
+                  </div>
+                  <div class="min-w-0">
+                    <div class="text-[9px] uppercase tracking-wider text-muted font-semibold">ID Target</div>
+                    <div class="font-mono text-muted break-all">${State.escapeHtml(l.entity_id || '-')}</div>
+                  </div>
+                </div>
+                <div class="pt-1 border-t border-divider/60">
+                  <div class="text-[9px] uppercase tracking-wider text-muted font-semibold mb-0.5">Rincian</div>
+                  <div class="font-mono text-[10px] text-muted break-all leading-snug">${State.escapeHtml(shortDetail)}</div>
+                </div>
+              </div>
+            `;
+          }).join('');
+        }
       } catch (err) {
-        tbody.innerHTML = `<tr><td colspan="6" class="text-center py-6 text-rose-600">Gagal memuat log audit: ${State.escapeHtml(err && err.message ? err.message : 'Kesalahan sistem')}</td></tr>`;
+        const msg = State.escapeHtml(err && err.message ? err.message : 'Kesalahan sistem');
+        tbody.innerHTML = `<tr><td colspan="6" class="text-center py-6 text-rose-600">Gagal memuat log audit: ${msg}</td></tr>`;
+        if (mobileContainer) {
+          mobileContainer.innerHTML = `<div class="text-center py-6 text-xs text-rose-600">Gagal memuat log audit: ${msg}</div>`;
+        }
       }
       this.initLucide();
     },

@@ -518,9 +518,11 @@
         if (state.currentUser && state.currentView !== 'auth' && state.currentView !== 'split') {
           mobileBottomNav.classList.remove('hidden');
           mobileBottomNav.classList.add('flex', 'sm:hidden');
+          document.body.classList.add('sb-mobile-shell');
         } else {
           mobileBottomNav.classList.add('hidden');
           mobileBottomNav.classList.remove('flex');
+          document.body.classList.remove('sb-mobile-shell');
         }
 
         // Update active tab styles on mobile bottom nav
@@ -660,6 +662,8 @@
       }
 
       State.setView(viewName);
+      const appMain = document.getElementById('app-main');
+      if (appMain) appMain.scrollTop = 0;
 
       try {
         if (viewName === 'home') {

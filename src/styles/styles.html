@@ -163,50 +163,77 @@
     overflow-x: hidden !important;
     overflow-y: auto;
     -webkit-overflow-scrolling: touch;
-    scrollbar-width: thin;
-    scrollbar-color: var(--border-strong) transparent;
+    scrollbar-width: none;
+    -ms-overflow-style: none;
     position: relative;
     -webkit-text-size-adjust: 100%;
     text-size-adjust: 100%;
     touch-action: pan-x pan-y;
   }
 
-  /* Scrollbar Vertikal Mobile & Desktop Tetap Aktif & Terlihat saat Overflow-Y */
+  /* Seluruh kontainer overflow X/Y aktif bisa di-scroll mulus (scrollbar disembunyikan secara visual) */
   .overflow-y-auto,
-  .overflow-y-scroll {
+  .overflow-y-scroll,
+  .overflow-x-auto,
+  .overflow-x-scroll,
+  .overflow-auto,
+  .touch-scroll-x {
     -webkit-overflow-scrolling: touch;
     overscroll-behavior-y: contain;
-    touch-action: pan-y;
-    scrollbar-width: thin;
-    scrollbar-color: var(--border-strong) transparent;
+    touch-action: pan-x pan-y;
+    scrollbar-width: none;
+    -ms-overflow-style: none;
   }
 
   html::-webkit-scrollbar,
   body::-webkit-scrollbar,
   .overflow-y-auto::-webkit-scrollbar,
-  .overflow-y-scroll::-webkit-scrollbar {
-    width: 5px;
-    height: 5px;
+  .overflow-y-scroll::-webkit-scrollbar,
+  .overflow-x-auto::-webkit-scrollbar,
+  .overflow-x-scroll::-webkit-scrollbar,
+  .overflow-auto::-webkit-scrollbar,
+  .touch-scroll-x::-webkit-scrollbar {
+    display: none;
+    width: 0;
+    height: 0;
   }
 
-  html::-webkit-scrollbar-track,
-  body::-webkit-scrollbar-track,
-  .overflow-y-auto::-webkit-scrollbar-track,
-  .overflow-y-scroll::-webkit-scrollbar-track {
-    background: transparent;
-  }
-
-  html::-webkit-scrollbar-thumb,
-  body::-webkit-scrollbar-thumb,
-  .overflow-y-auto::-webkit-scrollbar-thumb,
-  .overflow-y-scroll::-webkit-scrollbar-thumb {
-    background-color: var(--border-strong);
-    border-radius: 9999px;
-  }
-
-  .overflow-y-auto::-webkit-scrollbar-thumb:hover,
-  .overflow-y-scroll::-webkit-scrollbar-thumb:hover {
-    background-color: var(--ink-muted);
+  /* Mobile / PWA Fixed App-Shell: #app-main berhenti pas di tepi atas #mobile-bottom-nav (Zero Overlap) */
+  @media (max-width: 639px) {
+    html:has(body.sb-mobile-shell),
+    body.sb-mobile-shell {
+      height: 100dvh;
+      max-height: 100dvh;
+      overflow: hidden !important;
+    }
+    body.sb-mobile-shell #app-topbar {
+      position: relative;
+      flex-shrink: 0;
+    }
+    body.sb-mobile-shell #app-main {
+      flex: 1 1 0%;
+      min-height: 0;
+      overflow-y: auto !important;
+      overflow-x: hidden !important;
+      -webkit-overflow-scrolling: touch;
+      overscroll-behavior-y: contain;
+      touch-action: pan-x pan-y;
+      scrollbar-width: none;
+      -ms-overflow-style: none;
+    }
+    body.sb-mobile-shell #app-main::-webkit-scrollbar {
+      display: none;
+      width: 0;
+      height: 0;
+    }
+    body.sb-mobile-shell #mobile-bottom-nav {
+      position: relative !important;
+      bottom: auto !important;
+      left: auto !important;
+      right: auto !important;
+      flex-shrink: 0;
+      overflow: hidden !important;
+    }
   }
 
   #app-topbar,

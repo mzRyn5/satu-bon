@@ -90,13 +90,13 @@
   </div>
 
   <!-- Toast Notification Container -->
-  <div id="toast-container" class="fixed bottom-20 sm:bottom-5 right-4 sm:right-5 z-[60] flex flex-col items-end max-w-sm pointer-events-auto"></div>
+  <div id="toast-container" class="fixed bottom-[calc(4.75rem+env(safe-area-inset-bottom))] sm:bottom-5 right-4 sm:right-5 z-[60] flex flex-col items-end max-w-sm pointer-events-auto"></div>
 
   <!-- Komponen Topbar Navigasi (Brand, Home, Quick Theme Toggle, Profil & Pengaturan) -->
   <?!= include('components/comp-topbar') ?>
 
   <!-- Main View Container -->
-  <main class="flex-1 w-full max-w-6xl mx-auto px-3 sm:px-6">
+  <main id="app-main" class="flex-1 w-full max-w-6xl mx-auto px-3 sm:px-6">
     <!-- View 1: Autentikasi (Split Showcase & 6-Box OTP) -->
     <?!= include('views/view-auth') ?>
 

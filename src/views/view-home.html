@@ -1,5 +1,5 @@
 <!-- View: Home Dashboard Terpadu — Solar Ember on Carbon (Light & Dark Mode) -->
-<section id="view-home" class="w-full py-4 sm:py-6 px-3 sm:px-4 pb-28 sm:pb-8 hidden space-y-4 sm:space-y-6">
+<section id="view-home" class="w-full py-4 sm:py-6 px-3 sm:px-4 pb-8 hidden space-y-4 sm:space-y-6">
 
   <!-- Header Sapaan, Tanggal & Quick Actions -->
   <div class="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-3.5">
@@ -411,14 +411,14 @@
         </div>
 
         <!-- Container Baris Bon -->
-        <div id="split-expenses-list" class="divide-y divide-divider max-h-[600px] overflow-y-auto">
+        <div id="split-expenses-list" class="divide-y divide-divider md:max-h-[600px] md:overflow-y-auto">
           <!-- Diisi dinamis via UI.renderExpensesList() -->
         </div>
 
         <!-- Pagination Bar -->
-        <div id="split-expenses-pagination" class="hidden px-4 py-3 border-t border-divider bg-surface flex flex-col sm:flex-row items-center justify-between gap-2 text-xs">
+        <div id="split-expenses-pagination" class="hidden px-3 sm:px-4 py-3 border-t border-divider bg-surface flex flex-col sm:flex-row items-center justify-between gap-2 text-xs">
           <div id="split-pagination-info" class="text-muted text-xs font-medium"></div>
-          <div id="split-pagination-controls" class="flex items-center gap-1.5"></div>
+          <div id="split-pagination-controls" class="flex flex-wrap items-center justify-center gap-1.5"></div>
         </div>
 
         <!-- Empty State -->
@@ -436,7 +436,7 @@
     </div>
 
     <!-- Panel Kanan: Tactile Digital Receipt Inspector (Sejajar dengan Card Riwayat Bon) -->
-    <div id="split-detail-panel" class="hidden md:col-span-5 min-w-0 sb-card p-4 sm:p-5 pb-6 md:sticky md:top-16 max-h-[calc(100dvh-10.5rem)] md:max-h-[calc(100dvh-5.5rem)] overflow-y-auto transition-all duration-200 receipt-edge-top">
+    <div id="split-detail-panel" class="hidden md:col-span-5 min-w-0 sb-card p-4 sm:p-5 pb-6 md:sticky md:top-16 md:max-h-[calc(100dvh-5.5rem)] md:overflow-y-auto transition-all duration-200 receipt-edge-top">
       <div id="split-detail-content">
         <!-- Diisi dinamis via UI.renderExpenseDetail() -->
       </div>
@@ -449,7 +449,7 @@
     type="button"
     id="unpaid-floating-pill"
     onclick="UI.openUnpaidModal()"
-    class="fixed bottom-20 right-4 sm:bottom-6 sm:right-6 z-30 bg-[#0F141E] text-white px-4 py-2.5 rounded-2xl shadow-xl border border-white/15 flex items-center gap-2.5 cursor-pointer hover:scale-[1.03] active:scale-95 transition-all hidden select-none"
+    class="fixed bottom-[calc(4.75rem+env(safe-area-inset-bottom))] right-4 sm:bottom-6 sm:right-6 z-30 bg-[#0F141E] text-white px-4 py-2.5 rounded-2xl shadow-xl border border-white/15 flex items-center gap-2.5 cursor-pointer hover:scale-[1.03] active:scale-95 transition-all hidden select-none"
     title="Buka Rekomendasi Tagihan"
   >
     <div class="relative w-7 h-7 rounded-lg flex items-center justify-center shrink-0" style="background: var(--brand-gradient);">
