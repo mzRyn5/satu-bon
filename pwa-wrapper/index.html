@@ -563,7 +563,10 @@
     if (appFrame) {
       appFrame.addEventListener('load', () => {
         iframeLoadedOnce = true;
-        setTimeout(hidePremiumSplash, 220);
+        setTimeout(() => {
+          hidePremiumSplash();
+          notifyIframePwaStatus();
+        }, 220);
       });
       setTimeout(hidePremiumSplash, 5500);
     }
@@ -586,7 +589,7 @@
     const isTrustedIframeOrigin = (origin) => {
       if (!origin) return false;
       if (origin === window.location.origin) return true;
-      return /^https:\/\/([a-z0-9-]+\.)?(script\.google\.com|googleusercontent\.com)$/i.test(origin) ||
+      return /^https:\/\/([a-z0-9-]+\.)*(script\.google\.com|googleusercontent\.com)$/i.test(origin) ||
              /^http:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/i.test(origin);
     };
 
@@ -647,11 +650,18 @@
       if (msg.type === 'SATUBON_BIO_PING') {
         let supported = false;
         try {
-          supported = Boolean(window.PublicKeyCredential && navigator.credentials);
-          if (supported && typeof PublicKeyCredential.isUserVerifyingPlatformAuthenticatorAvailable === 'function') {
-            supported = await PublicKeyCredential.isUserVerifyingPlatformAuthenticatorAvailable();
+          const hasWebAuthn = Boolean(window.PublicKeyCredential && navigator.credentials);
+          supported = hasWebAuthn;
+          if (hasWebAuthn && typeof PublicKeyCredential.isUserVerifyingPlatformAuthenticatorAvailable === 'function') {
+            const avail = await Promise.race([
+              PublicKeyCredential.isUserVerifyingPlatformAuthenticatorAvailable(),
+              new Promise(r => setTimeout(() => r(true), 1500))
+            ]);
+            supported = Boolean(avail);
           }
-        } catch (e) {}
+        } catch (e) {
+          supported = Boolean(window.PublicKeyCredential && navigator.credentials);
+        }
         reply({ type: 'SATUBON_BIO_PONG', supported: supported });
         return;
       }

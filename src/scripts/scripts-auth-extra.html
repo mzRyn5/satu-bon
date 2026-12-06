@@ -220,6 +220,24 @@
       }
     },
 
+    isTrustedBridgeOrigin(origin) {
+      if (!origin) return false;
+      if (origin === window.location.origin) return true;
+      if (/^https:\/\/([a-z0-9-]+\.)*(workers\.dev|pages\.dev|vercel\.app|netlify\.app|script\.google\.com|googleusercontent\.com)$/i.test(origin)) {
+        return true;
+      }
+      if (/^http:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/i.test(origin)) {
+        return true;
+      }
+      // Dukung custom domain HTTPS yang resmi membungkus iframe (cocok dengan document.referrer)
+      try {
+        if (document.referrer && origin.startsWith('https://')) {
+          return new URL(document.referrer).origin === origin;
+        }
+      } catch (e) {}
+      return false;
+    },
+
     initPwaBiometricBridge() {
       if (this._pwaBioBridgeInitialized) return;
       this._pwaBioBridgeInitialized = true;
@@ -235,26 +253,8 @@
         });
       });
 
-      const isTrustedBridgeOrigin = (origin) => {
-        if (!origin) return false;
-        if (origin === window.location.origin) return true;
-        if (/^https:\/\/([a-z0-9-]+\.)?(vercel\.app|pages\.dev|netlify\.app|script\.google\.com|script\.googleusercontent\.com)$/i.test(origin)) {
-          return true;
-        }
-        if (/^http:\/\/(localhost|127\.0\.0\.1)(:\d+)?$/i.test(origin)) {
-          return true;
-        }
-        // Dukung custom domain HTTPS yang resmi membungkus iframe (cocok dengan document.referrer)
-        try {
-          if (document.referrer && origin.startsWith('https://')) {
-            return new URL(document.referrer).origin === origin;
-          }
-        } catch (e) {}
-        return false;
-      };
-
       window.addEventListener('message', (event) => {
-        if (!event || !isTrustedBridgeOrigin(event.origin)) return;
+        if (!event || !this.isTrustedBridgeOrigin(event.origin)) return;
         const msg = event.data;
         if (!msg || !msg.type) return;
         if (msg.type === 'SATUBON_BIO_PONG') {
@@ -274,10 +274,10 @@
         }
       });
 
-      this._pingPwaBiometricBridge(1500);
+      this._pingPwaBiometricBridge(3000);
     },
 
-    _pingPwaBiometricBridge(timeoutMs = 1200) {
+    _pingPwaBiometricBridge(timeoutMs = 3000) {
       return new Promise((resolve) => {
         try {
           if (!window.top || window.top === window) {
@@ -477,7 +477,7 @@
         }
 
         if (!this._pwaBioBridgeSupported) {
-          await this._pingPwaBiometricBridge(1200);
+          await this._pingPwaBiometricBridge(3000);
         }
 
         if (this._pwaBioBridgeSupported) {
@@ -506,7 +506,10 @@
     async handleBiometricLogin() {
       if (this._bioBusy) return;
       if (!this.isBiometricAvailable()) {
-        API.showToast('Biometrik tidak didukung pada mode iframe ini.', 'info');
+        await this._pingPwaBiometricBridge(2500);
+      }
+      if (!this.isBiometricAvailable()) {
+        API.showToast('Biometrik hanya tersedia jika dibuka dari aplikasi yang terpasang.', 'info');
         return;
       }
       this._bioBusy = true;

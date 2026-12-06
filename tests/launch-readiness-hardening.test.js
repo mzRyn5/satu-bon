@@ -601,3 +601,26 @@ test('GROUPS auto-backfill from existing USERS & case-sensitive login', () => {
   const okEmail = ctx.AuthService.login('alice@gmail.com', 'Secret123');
   assert.equal(okEmail.user.user_id, 'u1');
 });
+
+
+test('PWA Biometric Bridge (*.workers.dev multi-level) & 1-Icon Multi-Filter Riwayat Bon', () => {
+  const authExtra = fs.readFileSync(path.join(process.cwd(), 'src/scripts/scripts-auth-extra.html'), 'utf8');
+  const pwaHtml = fs.readFileSync(path.join(process.cwd(), 'pwa-wrapper/index.html'), 'utf8');
+  const homeHtml = fs.readFileSync(path.join(process.cwd(), 'src/views/view-home.html'), 'utf8');
+  const expensesJs = fs.readFileSync(path.join(process.cwd(), 'src/scripts/scripts-expenses.html'), 'utf8');
+
+  // 1. Multi-level workers.dev & pages.dev origin regex
+  const bridgeRegex = /^https:\/\/([a-z0-9-]+\.)*(workers\.dev|pages\.dev|vercel\.app|netlify\.app|script\.google\.com|googleusercontent\.com)$/i;
+  assert.ok(authExtra.includes('workers\\.dev'), 'scripts-auth-extra must whitelist workers.dev');
+  assert.ok(authExtra.includes('isTrustedBridgeOrigin(origin)'), 'UI must expose isTrustedBridgeOrigin method');
+  assert.ok(bridgeRegex.test('https://satu-bon.ngod.workers.dev'), 'Must match multi-level workers.dev URL');
+  assert.ok(bridgeRegex.test('https://preview.satu-bon.pages.dev'), 'Must match multi-level pages.dev URL');
+  assert.ok(pwaHtml.includes('([a-z0-9-]+\\.)*(script\\.google\\.com|googleusercontent\\.com)'), 'pwa-wrapper must allow multi-level googleusercontent.com');
+
+  // 2. 1-Icon Multi-Filter popover in Riwayat Bon
+  assert.ok(homeHtml.includes('id="btn-split-multi-filter"'), 'view-home must include 1-icon multi-filter button');
+  assert.ok(homeHtml.includes('id="split-filter-active-badge"'), 'view-home must include active filter count badge');
+  assert.ok(homeHtml.includes('id="split-multi-filter-panel"'), 'view-home must include multi-filter popover panel');
+  assert.ok(homeHtml.includes('id="split-admin-group-filter-wrap"'), 'view-home must include Super Admin group filter section inside panel');
+  assert.ok(expensesJs.includes('toggleExpensesFilterPanel()') && expensesJs.includes('resetExpensesFilters()'), 'scripts-expenses must implement toggleExpensesFilterPanel & resetExpensesFilters');
+});

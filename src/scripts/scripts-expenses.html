@@ -596,18 +596,110 @@
     _expensesCurrentPage: 1,
     _currentFilteredExpenses: [],
 
+    _expensesFilterDocBound: false,
+
+    _bindExpensesFilterOutsideClick() {
+      if (this._expensesFilterDocBound || typeof document === 'undefined') return;
+      this._expensesFilterDocBound = true;
+      document.addEventListener('click', (ev) => {
+        const panel = document.getElementById('split-multi-filter-panel');
+        const wrap = document.getElementById('split-multi-filter-wrap');
+        if (!panel || panel.classList.contains('hidden')) return;
+        if (!wrap || !wrap.contains(ev.target)) {
+          this.closeExpensesFilterPanel();
+        }
+      });
+    },
+
+    toggleExpensesFilterPanel() {
+      this._bindExpensesFilterOutsideClick();
+      const panel = document.getElementById('split-multi-filter-panel');
+      const btn = document.getElementById('btn-split-multi-filter');
+      if (!panel) return;
+      const willOpen = panel.classList.contains('hidden');
+      if (willOpen) {
+        this._syncAdminGroupFilterDropdown(State.get().expensesList || []);
+        this._syncExpensesFilterChips();
+        panel.classList.remove('hidden');
+        if (btn) btn.setAttribute('aria-expanded', 'true');
+        this.initLucide(panel);
+      } else {
+        this.closeExpensesFilterPanel();
+      }
+    },
+
+    closeExpensesFilterPanel() {
+      const panel = document.getElementById('split-multi-filter-panel');
+      const btn = document.getElementById('btn-split-multi-filter');
+      if (panel) panel.classList.add('hidden');
+      if (btn) btn.setAttribute('aria-expanded', 'false');
+    },
+
+    resetExpensesFilters() {
+      this._activeStatusFilter = 'ALL';
+      this._activeGroupFilter = 'ALL';
+      this._selectedChartMonth = null;
+      this._expensesCurrentPage = 1;
+      const sel = document.getElementById('split-admin-group-filter');
+      if (sel) sel.value = 'ALL';
+      const clearChartBtn = document.getElementById('home-chart-month-clear');
+      if (clearChartBtn) clearChartBtn.classList.add('hidden');
+      this._syncExpensesFilterChips();
+      this._updateFilterActiveBadge();
+      this.applyExpensesFilters();
+    },
+
+    _syncExpensesFilterChips() {
+      const active = this._activeStatusFilter || 'ALL';
+      if (typeof document === 'undefined') return;
+      document.querySelectorAll('.split-status-chip').forEach(btn => {
+        const val = btn.getAttribute('data-status-filter');
+        if (val === active) {
+          btn.className = 'split-status-chip px-2.5 py-1.5 rounded-lg text-xs font-bold border border-papaya bg-papaya-light text-papaya text-left transition-all-fast cursor-pointer';
+        } else {
+          btn.className = 'split-status-chip px-2.5 py-1.5 rounded-lg text-xs font-semibold border border-divider bg-surface hover:bg-canvas text-muted hover:text-ink text-left transition-all-fast cursor-pointer';
+        }
+      });
+    },
+
+    _updateFilterActiveBadge() {
+      const badge = document.getElementById('split-filter-active-badge');
+      const btn = document.getElementById('btn-split-multi-filter');
+      let count = 0;
+      if ((this._activeStatusFilter || 'ALL') !== 'ALL') count += 1;
+      if ((this._activeGroupFilter || 'ALL') !== 'ALL') count += 1;
+      if (this._selectedChartMonth !== null) count += 1;
+      if (badge) {
+        if (count > 0) {
+          badge.innerText = String(count);
+          badge.classList.remove('hidden');
+        } else {
+          badge.classList.add('hidden');
+        }
+      }
+      if (btn) {
+        if (count > 0) {
+          btn.classList.add('border-papaya', 'bg-papaya-light/40');
+        } else {
+          btn.classList.remove('border-papaya', 'bg-papaya-light/40');
+        }
+      }
+    },
+
     _syncAdminGroupFilterDropdown(expenses) {
+      const wrap = document.getElementById('split-admin-group-filter-wrap');
       const sel = document.getElementById('split-admin-group-filter');
       if (!sel) return;
       const u = State.get().currentUser;
-      const isSuperAdmin = Boolean(u && u.role === 'SUPER_ADMIN');
+      const isSuperAdmin = Boolean(u && String(u.role || '').toUpperCase() === 'SUPER_ADMIN');
       if (!isSuperAdmin) {
-        sel.classList.add('hidden');
+        if (wrap) wrap.classList.add('hidden');
         this._activeGroupFilter = 'ALL';
+        this._updateFilterActiveBadge();
         return;
       }
 
-      sel.classList.remove('hidden');
+      if (wrap) wrap.classList.remove('hidden');
       const groupMap = {};
       (expenses || []).forEach(e => {
         const g = String(e.group_name || '').trim();
@@ -630,6 +722,8 @@
       const hasCurrent = currentVal === 'ALL' || sortedGroups.some(g => g.toLowerCase() === currentVal.toLowerCase());
       this._activeGroupFilter = hasCurrent ? currentVal : 'ALL';
       sel.value = this._activeGroupFilter;
+      this._syncExpensesFilterChips();
+      this._updateFilterActiveBadge();
     },
 
     filterExpensesByGroup(groupVal) {
@@ -639,18 +733,15 @@
       if (sel && sel.value !== this._activeGroupFilter) {
         sel.value = this._activeGroupFilter;
       }
+      this._updateFilterActiveBadge();
       this.applyExpensesFilters();
     },
 
     filterExpensesByStatus(status) {
       this._activeStatusFilter = status;
       this._expensesCurrentPage = 1;
-
-      const selectEl = document.getElementById('split-status-filter-select');
-      if (selectEl && selectEl.value !== status) {
-        selectEl.value = status;
-      }
-
+      this._syncExpensesFilterChips();
+      this._updateFilterActiveBadge();
       this.applyExpensesFilters();
     },
 
