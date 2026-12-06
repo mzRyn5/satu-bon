@@ -16,6 +16,7 @@
   <!-- Icons -->
   <link rel="icon" type="image/png" href="favicon.png">
   <link rel="apple-touch-icon" href="icons/icon-192.png">
+  <link rel="preload" as="image" href="./icons/icon-192.png">
   <link rel="manifest" href="manifest.json">
 
   <script>
@@ -133,7 +134,10 @@
       box-shadow: 0 20px 44px rgba(242, 78, 30, 0.34), 0 4px 12px rgba(0, 0, 0, 0.55), inset 0 1px 1px rgba(255, 255, 255, 0.25);
       animation: sb-logo-float 2.8s ease-in-out infinite;
     }
+    .splash-logo-3d svg,
     .splash-logo-3d img {
+      position: absolute;
+      inset: 0;
       width: 100%;
       height: 100%;
       object-fit: cover;
@@ -208,7 +212,7 @@
       align-items: center;
       justify-content: space-between;
       gap: 12px;
-      z-index: 30;
+      z-index: 40;
       transition: transform 0.28s cubic-bezier(0.16, 1, 0.3, 1);
     }
 
@@ -222,14 +226,85 @@
       gap: 10px;
     }
 
-    .install-icon {
+    .install-icon-wrap {
+      position: relative;
       width: 40px;
       height: 40px;
       border-radius: 11px;
-      object-fit: cover;
+      overflow: hidden;
       border: 1px solid rgba(255, 255, 255, 0.12);
       background: #0F141E;
       flex-shrink: 0;
+    }
+    .install-icon-wrap svg,
+    .install-icon-wrap img {
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      object-fit: cover;
+      display: block;
+    }
+
+    /* Mini Install Guide Modal (Fallback untuk iOS Safari / Firefox / Chrome non-prompt) */
+    #install-guide-sheet {
+      position: fixed;
+      inset: 0;
+      z-index: 50;
+      background: rgba(11, 13, 17, 0.62);
+      backdrop-filter: blur(4px);
+      display: none;
+      align-items: flex-end;
+      justify-content: center;
+      padding: 16px;
+      padding-bottom: max(20px, env(safe-area-inset-bottom));
+    }
+    #install-guide-sheet.open {
+      display: flex;
+    }
+    .install-guide-card {
+      width: 100%;
+      max-width: 400px;
+      background: var(--pwa-surface);
+      border: 1px solid var(--pwa-border);
+      border-radius: 18px;
+      padding: 18px;
+      box-shadow: 0 20px 48px rgba(0, 0, 0, 0.28);
+      color: var(--pwa-ink);
+    }
+    .install-guide-head {
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+      margin-bottom: 10px;
+    }
+    .install-guide-head h3 {
+      font-size: 15px;
+      font-weight: 800;
+    }
+    .install-guide-steps {
+      list-style: none;
+      display: flex;
+      flex-direction: column;
+      gap: 8px;
+      margin: 10px 0 14px;
+      font-size: 12.5px;
+      color: var(--pwa-muted);
+      line-height: 1.45;
+    }
+    .install-guide-steps li strong {
+      color: var(--pwa-ink);
+    }
+    .btn-guide-ok {
+      width: 100%;
+      background: var(--pwa-gradient);
+      color: #FFFFFF;
+      border: 0;
+      border-radius: 10px;
+      padding: 10px 14px;
+      font-size: 13px;
+      font-weight: 700;
+      cursor: pointer;
     }
 
     .install-title-row {
@@ -298,7 +373,20 @@
     <div class="splash-logo-stage">
       <div class="splash-pulse-ring"></div>
       <div class="splash-logo-3d">
-        <img src="icons/icon-192.png" alt="Satu Bon" />
+        <svg viewBox="0 0 120 120" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+          <defs>
+            <linearGradient id="sb3dBg" x1="0" y1="0" x2="1" y2="1"><stop offset="0%" stop-color="#1E2430"/><stop offset="100%" stop-color="#0B0E14"/></linearGradient>
+            <linearGradient id="sb3dFlame" x1="0" y1="0" x2="1" y2="1"><stop offset="0%" stop-color="#FF9A3C"/><stop offset="52%" stop-color="#FF6A1A"/><stop offset="100%" stop-color="#E63B12"/></linearGradient>
+          </defs>
+          <rect width="120" height="120" rx="28" fill="url(#sb3dBg)"/>
+          <rect x="26" y="20" width="68" height="80" rx="14" fill="url(#sb3dFlame)"/>
+          <rect x="38" y="37" width="44" height="7" rx="3.5" fill="#FFFFFF" opacity="0.95"/>
+          <rect x="38" y="52" width="32" height="7" rx="3.5" fill="#FFFFFF" opacity="0.88"/>
+          <rect x="38" y="67" width="44" height="7" rx="3.5" fill="#FFFFFF" opacity="0.88"/>
+          <circle cx="80" cy="82" r="9" fill="#0F141E" opacity="0.35"/>
+          <path d="M76 82l3 3 6-6" stroke="#FFFFFF" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" fill="none"/>
+        </svg>
+        <img src="./icons/icon-192.png" alt="Satu Bon" decoding="sync" fetchpriority="high" onerror="this.style.display='none'" />
       </div>
     </div>
     <h1 class="splash-brand-name">Satu Bon</h1>
@@ -317,11 +405,20 @@
   <!-- Install PWA Floating Banner (Solar Ember on Carbon) -->
   <div id="install-banner">
     <div class="install-info">
-      <img src="icons/icon-192.png" alt="Satu Bon Logo" class="install-icon">
+      <div class="install-icon-wrap">
+        <svg viewBox="0 0 120 120" xmlns="http://www.w3.org/2000/svg" aria-hidden="true">
+          <rect width="120" height="120" rx="28" fill="#131822"/>
+          <rect x="26" y="20" width="68" height="80" rx="14" fill="#FF6A1A"/>
+          <rect x="38" y="38" width="44" height="7" rx="3.5" fill="#FFFFFF"/>
+          <rect x="38" y="54" width="32" height="7" rx="3.5" fill="#FFFFFF" opacity="0.9"/>
+          <rect x="38" y="70" width="44" height="7" rx="3.5" fill="#FFFFFF" opacity="0.9"/>
+        </svg>
+        <img src="./icons/icon-192.png" alt="Satu Bon Logo" onerror="this.style.display='none'">
+      </div>
       <div class="install-text">
         <div class="install-title-row">
           <h4>Pasang Satu Bon</h4>
-          <span class="install-badge">PWA</span>
+          <span class="install-badge">APP</span>
         </div>
         <p>Akses instan fullscreen di layar utama</p>
       </div>
@@ -329,6 +426,18 @@
     <div class="install-actions">
       <button id="btn-do-install" class="btn-install">Pasang</button>
       <button id="btn-close-banner" class="btn-close" aria-label="Tutup">&times;</button>
+    </div>
+  </div>
+
+  <!-- Mini Panduan Pasang Aplikasi (Fallback non-beforeinstallprompt) -->
+  <div id="install-guide-sheet" role="dialog" aria-modal="true" aria-labelledby="install-guide-title">
+    <div class="install-guide-card">
+      <div class="install-guide-head">
+        <h3 id="install-guide-title">Pasang Satu Bon ke Layar Utama</h3>
+        <button id="btn-close-guide" class="btn-close" aria-label="Tutup">&times;</button>
+      </div>
+      <ol id="install-guide-steps" class="install-guide-steps"></ol>
+      <button id="btn-ok-guide" class="btn-guide-ok">Mengerti</button>
     </div>
   </div>
 
@@ -509,16 +618,53 @@
     const banner = document.getElementById('install-banner');
     const btnInstall = document.getElementById('btn-do-install');
     const btnClose = document.getElementById('btn-close-banner');
+    const guideSheet = document.getElementById('install-guide-sheet');
+    const guideSteps = document.getElementById('install-guide-steps');
+    const btnCloseGuide = document.getElementById('btn-close-guide');
+    const btnOkGuide = document.getElementById('btn-ok-guide');
 
     const isStandalone = window.matchMedia('(display-mode: standalone)').matches || window.navigator.standalone === true;
+    const isIOS = /iPad|iPhone|iPod/.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+
+    function isBannerDismissed() {
+      try { return sessionStorage.getItem('sb_install_banner_dismissed') === '1'; } catch (e) { return false; }
+    }
+
+    function showInstallBannerIfEligible() {
+      if (isStandalone || isBannerDismissed() || !banner) return;
+      banner.classList.add('show-banner');
+    }
+
+    function openManualInstallGuide() {
+      if (!guideSheet || !guideSteps) return;
+      if (isIOS) {
+        guideSteps.innerHTML =
+          '<li>1. Ketuk ikon <strong>Bagikan (Share)</strong> di bilah bawah Safari.</li>' +
+          '<li>2. Pilih <strong>Tambah ke Layar Utama (Add to Home Screen)</strong> lalu ketuk <strong>Tambah</strong>.</li>';
+      } else {
+        guideSteps.innerHTML =
+          '<li>1. Ketuk ikon menu <strong>&#8942;</strong> (titik tiga) di pojok kanan atas browser.</li>' +
+          '<li>2. Pilih <strong>Pasang aplikasi (Install app)</strong> atau <strong>Tambahkan ke layar utama</strong>.</li>';
+      }
+      guideSheet.classList.add('open');
+    }
+
+    function closeManualInstallGuide() {
+      if (guideSheet) guideSheet.classList.remove('open');
+    }
 
     window.addEventListener('beforeinstallprompt', (e) => {
       e.preventDefault();
       if (isStandalone) return;
       deferredPrompt = e;
       notifyIframePwaStatus();
-      if (banner) setTimeout(() => banner.classList.add('show-banner'), 1500);
+      setTimeout(showInstallBannerIfEligible, 1200);
     });
+
+    // Fallback: tetap tampilkan floating banner Pasang Aplikasi untuk iOS Safari, Firefox & browser non-prompt
+    if (!isStandalone) {
+      setTimeout(showInstallBannerIfEligible, 2500);
+    }
 
     if (btnInstall) {
       btnInstall.addEventListener('click', async () => {
@@ -528,16 +674,31 @@
           await deferredPrompt.userChoice;
           deferredPrompt = null;
           notifyIframePwaStatus();
+        } else {
+          if (banner) banner.classList.remove('show-banner');
+          openManualInstallGuide();
         }
       });
     }
 
     if (btnClose) {
-      btnClose.addEventListener('click', () => banner.classList.remove('show-banner'));
+      btnClose.addEventListener('click', () => {
+        if (banner) banner.classList.remove('show-banner');
+        try { sessionStorage.setItem('sb_install_banner_dismissed', '1'); } catch (e) {}
+      });
+    }
+
+    if (btnCloseGuide) btnCloseGuide.addEventListener('click', closeManualInstallGuide);
+    if (btnOkGuide) btnOkGuide.addEventListener('click', closeManualInstallGuide);
+    if (guideSheet) {
+      guideSheet.addEventListener('click', (e) => {
+        if (e.target === guideSheet) closeManualInstallGuide();
+      });
     }
 
     window.addEventListener('appinstalled', () => {
       if (banner) banner.classList.remove('show-banner');
+      closeManualInstallGuide();
       deferredPrompt = null;
       notifyIframePwaStatus();
     });

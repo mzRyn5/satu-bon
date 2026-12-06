@@ -9,12 +9,13 @@
     _data: {
       currentUser: (function() {
         try {
-          // Sesi HANYA hidup di sessionStorage agar keluar web/PWA selalu mereset sesi (tanpa auto-login)
+          // Tidak ada auto-login saat boot: selalu mulai dari halaman Login
           localStorage.removeItem('sb_persistent_user');
           localStorage.removeItem('sb_persistent_token');
-          const cached = sessionStorage.getItem('sb_current_user');
-          return cached ? JSON.parse(cached) : null;
-        } catch (e) { return null; }
+          sessionStorage.removeItem('sb_current_user');
+          sessionStorage.removeItem('sb_session_token');
+        } catch (e) {}
+        return null;
       })(),
       sessionToken: (function() {
         try {
@@ -22,10 +23,10 @@
           localStorage.removeItem('sb_current_user');
           localStorage.removeItem('sb_persistent_token');
           localStorage.removeItem('sb_persistent_user');
+          sessionStorage.removeItem('sb_session_token');
+          sessionStorage.removeItem('sb_current_user');
         } catch (e) {}
-        try {
-          return sessionStorage.getItem('sb_session_token') || '';
-        } catch (e) { return ''; }
+        return '';
       })(),
       currentView: 'auth', // 'auth', 'home', 'split', 'settings', 'admin'
       expensesList: [],

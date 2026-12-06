@@ -1,4 +1,4 @@
-const CACHE_NAME = 'satubon-pwa-v8';
+const CACHE_NAME = 'satubon-pwa-v9';
 const ASSETS = [
   './',
   './index.html',
@@ -30,30 +30,21 @@ self.addEventListener('activate', (event) => {
 });
 
 self.addEventListener('fetch', (event) => {
+  if (event.request.method !== 'GET') return;
   const url = new URL(event.request.url);
   if (url.origin !== self.location.origin) return;
 
-  const isDocOrManifest =
-    event.request.mode === 'navigate' ||
-    url.pathname.endsWith('/') ||
-    url.pathname.endsWith('index.html') ||
-    url.pathname.endsWith('manifest.json');
-
-  if (isDocOrManifest) {
-    // Network-first agar pembaruan splash screen & banner Pasang Satu Bon langsung tampil
-    event.respondWith(
-      fetch(event.request)
-        .then((res) => {
-          const clone = res.clone();
-          caches.open(CACHE_NAME).then((cache) => cache.put(event.request, clone));
-          return res;
-        })
-        .catch(() => caches.match(event.request))
-    );
-    return;
-  }
-
+  // Cache-First penuh untuk menghemat bandwidth & web requests hosting (Netlify/Cloudflare)
   event.respondWith(
-    caches.match(event.request).then((cachedResponse) => cachedResponse || fetch(event.request))
+    caches.match(event.request).then((cachedResponse) => {
+      if (cachedResponse) return cachedResponse;
+      return fetch(event.request).then((networkRes) => {
+        if (networkRes && networkRes.status === 200) {
+          const clone = networkRes.clone();
+          caches.open(CACHE_NAME).then((cache) => cache.put(event.request, clone));
+        }
+        return networkRes;
+      });
+    })
   );
 });

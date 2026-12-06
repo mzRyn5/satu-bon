@@ -398,7 +398,9 @@ test('Task 2.6: PWA SW v2, Motion Slider, Login Rapat, Sharing Per Unit (Cilok 1
   const splitView = fs.readFileSync(path.join(__dirname, '../src/views/view-split.html'), 'utf8');
   const splitScripts = fs.readFileSync(path.join(__dirname, '../src/scripts/scripts-split.html'), 'utf8');
 
-  assert.ok(swJs.includes('satubon-pwa-v8'), 'pwa-wrapper/sw.js harus naik ke cache v8');
+  assert.ok(swJs.includes('satubon-pwa-v9'), 'pwa-wrapper/sw.js harus naik ke cache v9');
+  const pwaHeaders = fs.readFileSync(path.join(__dirname, '../pwa-wrapper/_headers'), 'utf8');
+  assert.ok(pwaHeaders.includes('Cache-Control: public, max-age=31536000, immutable'), 'pwa-wrapper/_headers harus mengatur cache immutable untuk ikon');
   assert.ok(stylesCss.includes('@keyframes sbGuideSlideIn'), 'styles.html harus memiliki animasi motion slider panduan');
   assert.ok(stylesCss.includes('@keyframes sbMockupFloat') && stylesCss.includes('@keyframes sbMockupScan') && stylesCss.includes('@keyframes sbMockupFill'), 'styles.html harus memiliki keyframe animasi mockup panduan');
   const homeView = fs.readFileSync(path.join(__dirname, '../src/views/view-home.html'), 'utf8');
@@ -517,14 +519,17 @@ test('Task 2.7: PDF Khusus Admin, Leading Zero Rekening, Login Username/Biometri
   const pwaIndexHtml = fs.readFileSync(path.join(__dirname, '../pwa-wrapper/index.html'), 'utf8');
   const authExtraJs = fs.readFileSync(path.join(__dirname, '../src/scripts/scripts-auth-extra.html'), 'utf8');
   assert.ok(!pwaGuideModal.includes('>PWA</span>'), 'modal-pwa-guide.html tidak boleh menampilkan badge PWA');
-  assert.ok(pwaIndexHtml.includes('SATUBON_BIO_REGISTER') && pwaIndexHtml.includes('SATUBON_BIO_AUTH') && pwaIndexHtml.includes('AbortController') && pwaIndexHtml.includes('SATUBON_PWA_INSTALL') && !pwaIndexHtml.includes('id="biometric-sheet"') && pwaIndexHtml.includes('id="pwa-splash-premium"'), 'pwa-wrapper/index.html harus memiliki AbortController biometrik, PWA install bridge, dan splash screen premium');
+  assert.ok(pwaIndexHtml.includes('SATUBON_BIO_REGISTER') && pwaIndexHtml.includes('SATUBON_BIO_AUTH') && pwaIndexHtml.includes('AbortController') && pwaIndexHtml.includes('SATUBON_PWA_INSTALL') && !pwaIndexHtml.includes('id="biometric-sheet"') && pwaIndexHtml.includes('id="pwa-splash-premium"') && pwaIndexHtml.includes("onerror=\"this.style.display='none'\"") && pwaIndexHtml.includes('z-index: 40') && pwaIndexHtml.includes('openManualInstallGuide') && pwaIndexHtml.includes('showInstallBannerIfEligible'), 'pwa-wrapper/index.html harus memiliki AbortController biometrik, PWA install bridge, splash 0ms fallback SVG + onerror, dan floating banner install z-index 40');
   assert.ok(!authView.includes('<span>Masuk dengan Sidik Jari / Face ID</span>'), 'view-auth.html harus menampilkan tombol ikon biometrik saja sejajar tombol Masuk');
   assert.ok(authExtraJs.includes('_pingPwaBiometricBridge(') && authExtraJs.includes('_bioBusy') && authExtraJs.includes("API.call('loginWithBiometric'") && authExtraJs.includes('restoreRememberedLogin('), 'scripts-auth-extra.html harus memakai _bioBusy, loginWithBiometric persisten & restoreRememberedLogin');
 
-  // 9b. Guardrail sesi hanya di sessionStorage (tanpa auto-login localStorage) & Keluar dari Akun di paling bawah Pengaturan
+  // 9b. Guardrail tanpa auto-login saat boot, Keluar dari Akun di paling bawah Pengaturan, & Riwayat Bon bersih
   const stateHtml = fs.readFileSync(path.join(__dirname, '../src/scripts/scripts-state.html'), 'utf8');
+  const mainHtml = fs.readFileSync(path.join(__dirname, '../src/scripts/scripts-main.html'), 'utf8');
   const settingsHtml = fs.readFileSync(path.join(__dirname, '../src/views/view-settings.html'), 'utf8');
   assert.ok(!stateHtml.includes("localStorage.setItem('sb_persistent_token'"), 'scripts-state.html tidak boleh menyimpan sesi auto-login di localStorage');
+  assert.ok(!mainHtml.includes("API.call('verifySession')"), 'scripts-main.html tidak boleh auto-login dengan verifySession tanpa klik Masuk');
+  assert.ok(homeView.includes('<span>Riwayat Bon</span>') && !homeView.includes('Riwayat & Buku Kas Bon') && !homeView.includes('Catat bon pertama Anda dengan scan struk AI'), 'view-home.html harus memakai label Riwayat Bon saja dan tanpa subtitle empty state');
   assert.ok(settingsHtml.indexOf('id="settings-logout-card"') > settingsHtml.indexOf('Aplikasi di Layar Utama'), 'Kartu Keluar dari Akun harus berada di paling bawah halaman Pengaturan');
 
   // 10. Uji persistent biometric device token tetap bisa login meski sudah logout

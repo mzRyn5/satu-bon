@@ -369,32 +369,12 @@
       this.initKeyboardShortcuts();
       this.initLucide();
 
-      // Cek sesi login (sessionStorage atau persistent token dari Ingat Saya)
-      const token = State.get().sessionToken;
-      const hasPersistent = Boolean((function() {
-        try { return localStorage.getItem('sb_persistent_token'); } catch (e) { return null; }
-      })());
-
-      if (token) {
-        try {
-          const user = await API.call('verifySession');
-          if (user && user.user_id) {
-            State.setSession(user, token, hasPersistent);
-            this.navigate('home');
-          } else {
-            State.clearSession();
-            this.navigate('auth');
-            this.populateRememberedEmail();
-          }
-        } catch (err) {
-          State.clearSession();
-          this.navigate('auth');
-          this.populateRememberedEmail();
-        }
-      } else {
-        State.clearSession();
-        this.navigate('auth');
-        this.populateRememberedEmail();
+      // Tanpa auto-login: selalu arahkan ke halaman Login dengan prefill "Ingat saya" (wajib klik Masuk / Biometrik)
+      State.clearSession();
+      this.navigate('auth');
+      this.populateRememberedEmail();
+      if (typeof this.restoreRememberedLogin === 'function') {
+        this.restoreRememberedLogin();
       }
 
       this.refreshGoogleButton();
