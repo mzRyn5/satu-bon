@@ -755,3 +755,24 @@ test('Uniform Category Card Layout (Tax/Service inside food card) & Post-Admin-R
   const loginNew = ctx.AuthService.login('citra@satubon.id', 'SandiBaru2026');
   assert.equal(loginNew.user.must_change_password, false);
 });
+
+test('Uniform Other-Category Fee UI/UX, Popover Tagihan Wrap-Text & Mobile Vertical Scrollbar Clearance', () => {
+  const splitJs = fs.readFileSync(path.join(process.cwd(), 'src/scripts/scripts-split.html'), 'utf8');
+  const expensesJs = fs.readFileSync(path.join(process.cwd(), 'src/scripts/scripts-expenses.html'), 'utf8');
+  const stylesHtml = fs.readFileSync(path.join(process.cwd(), 'src/styles/styles.html'), 'utf8');
+  const adminHtml = fs.readFileSync(path.join(process.cwd(), 'src/views/view-admin.html'), 'utf8');
+  const homeHtml = fs.readFileSync(path.join(process.cwd(), 'src/views/view-home.html'), 'utf8');
+
+  // 1. Other categories use uniform accordion, 10%/11% tax buttons, and live badges
+  assert.ok(splitJs.includes('toggleCategoryFeeAccordion(') && splitJs.includes('applyCategoryTaxRate('), 'Other categories must use matching accordion & quick tax rate buttons');
+  assert.ok(splitJs.includes('_refreshCategoryFeeBadges('), 'Other categories must update live fee badges without losing focus');
+
+  // 2. Detail Bon popover always shows tagihan & wraps long item names
+  assert.ok(expensesJs.includes('Total Tagihan') && expensesJs.includes('whitespace-normal break-words'), 'Popover must always render Total Tagihan and wrap long item names');
+
+  // 3. Mobile vertical scrollbar enabled & not obscured by bottom nav in Database Studio & Detail Bon
+  assert.ok(stylesHtml.includes('overscroll-behavior-y: contain') && stylesHtml.includes('.overflow-y-auto::-webkit-scrollbar'), 'styles.html must enable visible mobile vertical scrollbars');
+  assert.ok(adminHtml.includes('id="view-admin" class="w-full py-6 pb-28 sm:pb-8'), 'view-admin must have bottom nav clearance on mobile');
+  assert.ok(adminHtml.includes('id="admin-entity-cards-mobile"') && adminHtml.includes('max-h-[calc(100dvh-260px)]'), 'Database Studio mobile cards must stay scrollable above bottom nav');
+  assert.ok(homeHtml.includes('id="split-detail-panel"') && homeHtml.includes('max-h-[calc(100dvh-10.5rem)]'), 'Detail Bon panel must have mobile vertical scrollbar above bottom nav');
+});
