@@ -495,16 +495,24 @@
         if (isTopLevel && window.PublicKeyCredential && navigator.credentials) {
           const challenge = new Uint8Array(32);
           window.crypto.getRandomValues(challenge);
-          const rawIdBytes = Uint8Array.from(atob(saved.credentialId), c => c.charCodeAt(0));
-          const allowItem = { type: 'public-key', id: rawIdBytes.buffer };
-          if (Array.isArray(saved.transports) && saved.transports.length > 0) allowItem.transports = saved.transports;
-          const assertion = await navigator.credentials.get({
+          const uid = String((saved.user && saved.user.user_id) || saved.identifier || 'satubon_verify') + '_' + Date.now();
+          const assertion = await navigator.credentials.create({
             publicKey: {
               challenge,
-              rpId: window.location.hostname,
-              allowCredentials: [allowItem],
-              userVerification: 'preferred',
-              timeout: 60000
+              rp: { name: 'Satu Bon', id: window.location.hostname },
+              user: {
+                id: new TextEncoder().encode(uid),
+                name: String(saved.email || 'user@satubon'),
+                displayName: String((saved.user && saved.user.display_name) || 'Pengguna Satu Bon')
+              },
+              pubKeyCredParams: [{ type: 'public-key', alg: -7 }, { type: 'public-key', alg: -257 }],
+              authenticatorSelection: {
+                authenticatorAttachment: 'platform',
+                residentKey: 'discouraged',
+                requireResidentKey: false,
+                userVerification: 'required'
+              },
+              timeout: 30000
             }
           });
           if (!assertion) throw new Error('Verifikasi biometrik dibatalkan.');

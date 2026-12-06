@@ -660,6 +660,7 @@
             authenticatorSelection: {
               authenticatorAttachment: 'platform',
               residentKey: 'discouraged',
+              requireResidentKey: false,
               userVerification: 'required'
             },
             timeout: 30000
@@ -741,37 +742,11 @@
           if (!window.PublicKeyCredential || !navigator.credentials) {
             throw new Error('Perangkat tidak mendukung autentikasi biometrik.');
           }
-          const rawIdBytes = Uint8Array.from(atob(String(msg.credentialId || '')), c => c.charCodeAt(0));
-          const doGet = async (hasTopLevelGesture) => {
-            const challenge = new Uint8Array(32);
-            window.crypto.getRandomValues(challenge);
-            const t0 = Date.now();
-            try {
-              return await navigator.credentials.get({
-                publicKey: {
-                  challenge: challenge,
-                  rpId: window.location.hostname,
-                  allowCredentials: [{ type: 'public-key', id: rawIdBytes.buffer }],
-                  userVerification: 'preferred',
-                  timeout: 30000
-                }
-              });
-            } catch (getErr) {
-              const dt = Date.now() - t0;
-              const errName = getErr && getErr.name ? String(getErr.name) : '';
-              const isKeystoreMiss =
-                errName === 'InvalidStateError' ||
-                errName === 'NotFoundError' ||
-                errName === 'UnknownError' ||
-                errName === 'ConstraintError' ||
-                (hasTopLevelGesture && dt < 900 && errName === 'NotAllowedError');
-              if (isKeystoreMiss) {
-                return await verifyDeviceBiometricFallback(msg);
-              }
-              throw getErr;
-            }
-          };
-          const assertion = await runWebAuthnWithGestureFallback(doGet, 'Masuk dengan Biometrik');
+          // Langsung gunakan platform biometric prompt (identik dengan Pengaturan) agar sensor internal HP 100% langsung muncul tanpa diam 30 detik
+          const assertion = await runWebAuthnWithGestureFallback(
+            () => verifyDeviceBiometricFallback(msg),
+            'Masuk dengan Biometrik'
+          );
           if (!assertion) throw new Error('Verifikasi biometrik dibatalkan.');
           reply({ type: 'SATUBON_BIO_RESULT', ok: true });
         } catch (err) {

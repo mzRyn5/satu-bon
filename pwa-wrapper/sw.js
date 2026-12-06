@@ -1,4 +1,4 @@
-const CACHE_NAME = 'satubon-pwa-v14';
+const CACHE_NAME = 'satubon-pwa-v15';
 const ASSETS = [
   './',
   './index.html',
