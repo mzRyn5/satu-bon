@@ -782,9 +782,9 @@ test('Per-Category Optional Fee Targets (Collapsed Default) & Per-Category Detai
   const allocJs = fs.readFileSync(path.join(process.cwd(), 'src/scripts/scripts-split-allocation.html'), 'utf8');
   const expensesJs = fs.readFileSync(path.join(process.cwd(), 'src/scripts/scripts-expenses.html'), 'utf8');
 
-  // 1. Step 3 optional fee targets grouped per category & collapsed by default
+  // 1. Step 3 optional fee targets grouped per category & collapsed by default (clean header without verbose subtitle)
   assert.ok(splitJs.includes('setCategoryFeeTargetMode(') && splitJs.includes('toggleCategoryFeeTargetParticipant('), 'Step 3 must support per-category fee target mode & participant selection');
-  assert.ok(splitJs.includes('toggleOptionalFeeTargetsPanel()') && splitJs.includes('Otomatis ikut pemesan di kategori masing-masing'), 'Optional fee targets panel must be collapsed by default with smart per-category summary');
+  assert.ok(splitJs.includes('toggleOptionalFeeTargetsPanel()') && !splitJs.includes('Otomatis ikut pemesan di kategori masing-masing'), 'Optional fee targets panel must be collapsed by default without verbose subtitle');
   assert.ok(splitJs.includes('category_fee_shares: bd.categoryFeeShares || {}'), 'handleSaveItemizedSplit must persist category_fee_shares per participant');
 
   // 2. Allocation engine tracks categoryFeeShares & resolves per-category targets
@@ -879,4 +879,16 @@ test('Multi-Receipt OCR Engine (1-5 Images) & Auto-Classification (ITEMIZED vs N
     }),
     /Maksimal 5 foto struk/
   );
+});
+
+test('Separate Category Cards (Makan & Minum vs Belanja), New Card per Additional Scan, Step 3 Per-Category Popover & Clean Subtitles', () => {
+  const splitJs = fs.readFileSync(path.join(process.cwd(), 'src/scripts/scripts-split.html'), 'utf8');
+  const splitHtml = fs.readFileSync(path.join(process.cwd(), 'src/views/view-split.html'), 'utf8');
+  const ocrJs = fs.readFileSync(path.join(process.cwd(), 'src/scripts/scripts-split-ocr.html'), 'utf8');
+  const itemsJs = fs.readFileSync(path.join(process.cwd(), 'src/scripts/scripts-split-items.html'), 'utf8');
+
+  assert.ok(splitJs.includes("return catName === 'Makan & Minum';"), 'Makan & Minum and Belanja must render as separate independent cards');
+  assert.ok(ocrJs.includes('_resolveUniqueOcrCardCategory('), 'Additional OCR scans must route into new independent cards');
+  assert.ok(itemsJs.includes('breakdown.categoryFeeShares') && itemsJs.includes('whitespace-normal break-words'), 'Step 3 summary popover must group items & fees per category with wrap text');
+  assert.ok(!splitHtml.includes('AI otomatis membedakan'), 'Stage 1B OCR subtitle must not include verbose AI label');
 });

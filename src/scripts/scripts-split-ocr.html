@@ -211,6 +211,38 @@
       }
     },
 
+    _resolveUniqueOcrCardCategory(baseCat, receiptTitle, activeCats, foodCardOccupied) {
+      const cleanBase = String(baseCat || 'Lainnya').trim() || 'Lainnya';
+      const isPrimaryFood = (cleanBase === 'Makan & Minum');
+      const isAlreadyUsed = isPrimaryFood
+        ? Boolean(foodCardOccupied)
+        : activeCats.includes(cleanBase);
+
+      if (!isAlreadyUsed) {
+        return { cardCategory: cleanBase, usePrimaryFoodCard: isPrimaryFood };
+      }
+
+      // Buat nama card baru yang unik untuk setiap struk tambahan agar item & pajak tidak tercampur
+      const cleanTitle = String(receiptTitle || '')
+        .trim()
+        .replace(/^struk\s*\d*$/i, '')
+        .replace(/\s+/g, ' ')
+        .slice(0, 26);
+
+      if (cleanTitle && cleanTitle.toLowerCase() !== cleanBase.toLowerCase()) {
+        const namedCandidate = `${cleanBase} · ${cleanTitle}`;
+        if (!activeCats.includes(namedCandidate)) {
+          return { cardCategory: namedCandidate, usePrimaryFoodCard: false };
+        }
+      }
+
+      let seq = 2;
+      while (activeCats.includes(`${cleanBase} #${seq}`)) {
+        seq++;
+      }
+      return { cardCategory: `${cleanBase} #${seq}`, usePrimaryFoodCard: false };
+    },
+
     _applyOcrResults(res, appendMode = false) {
       const receipts = (Array.isArray(res.receipts) && res.receipts.length > 0)
         ? res.receipts
@@ -271,6 +303,7 @@
         this._itemizedState.participantCustomAssignments = {};
       }
 
+      let foodCardOccupied = (this._itemizedState.items || []).some(it => (it.name || '').trim() && Number(it.price) > 0);
       let addedItemizedCount = 0;
       let addedNonItemizedCount = 0;
       let foodTaxAmountAcc = appendMode
@@ -281,9 +314,11 @@
       let anyExplicitFoodTax = appendMode ? Boolean(this._ensureFeeConfig().tax.enabled) : false;
 
       receipts.forEach((r, rIdx) => {
-        const cat = String(r.category || '').trim() || (r.receiptType === 'NON_ITEMIZED' ? 'Lainnya' : 'Makan & Minum');
-        const isItemized = (r.receiptType === 'ITEMIZED') || this._isItemizedCategory(cat);
-        ensureActiveCat(cat);
+        const baseCat = String(r.category || '').trim() || (r.receiptType === 'NON_ITEMIZED' ? 'Lainnya' : 'Makan & Minum');
+        const isReceiptItemized = (r.receiptType === 'ITEMIZED') || baseCat === 'Makan & Minum' || baseCat === 'Belanja';
+        const resolved = this._resolveUniqueOcrCardCategory(baseCat, r.title, activeCats, foodCardOccupied);
+        const targetCat = resolved.cardCategory;
+        ensureActiveCat(targetCat);
 
         const hasExplicitTax = (r.hasExplicitTax !== false) && Number(r.tax) > 0 && Number(r.taxRate) > 0;
         const rTax = hasExplicitTax ? Math.max(0, Math.round(Number(r.tax) || 0)) : 0;
@@ -291,7 +326,7 @@
         const rService = Math.max(0, Math.round(Number(r.service) || 0));
         const rDiscount = Math.max(0, Math.round(Number(r.discount) || 0));
 
-        if (isItemized) {
+        if (resolved.usePrimaryFoodCard) {
           const rItems = Array.isArray(r.items) ? r.items : [];
           rItems.forEach((it, idx) => {
             const name = String(it.name || '').trim();
@@ -310,6 +345,7 @@
             });
             addedItemizedCount++;
           });
+          foodCardOccupied = true;
 
           if (hasExplicitTax) {
             anyExplicitFoodTax = true;
@@ -318,19 +354,25 @@
           foodServiceAcc += rService;
           foodDiscountAcc += rDiscount;
         } else {
+          // Card form baru yang independen (baik untuk Belanja, struk Makan & Minum ke-2+, maupun struk NON_ITEMIZED)
           const rItems = Array.isArray(r.items) ? r.items : [];
           const rowsToAdd = rItems.length > 0
-            ? rItems.map(it => ({
-                name: String(it.name || r.title || cat).trim(),
-                amount: Math.max(0, Math.round((Number(it.price) || 0) * (parseInt(it.qty, 10) || 1)))
-              })).filter(x => x.amount > 0)
-            : [{ name: String(r.title || cat).trim(), amount: Math.max(0, Math.round(Number(r.subtotal) || Number(r.grandTotal) || 0)) }].filter(x => x.amount > 0);
+            ? rItems.map(it => {
+                const qty = Math.max(1, parseInt(it.qty, 10) || 1);
+                const cleanName = String(it.name || r.title || targetCat).trim();
+                const displayName = (isReceiptItemized && qty > 1) ? `${qty}x ${cleanName}` : cleanName;
+                return {
+                  name: displayName,
+                  amount: Math.max(0, Math.round((Number(it.price) || 0) * qty))
+                };
+              }).filter(x => x.amount > 0)
+            : [{ name: String(r.title || targetCat).trim(), amount: Math.max(0, Math.round(Number(r.subtotal) || Number(r.grandTotal) || 0)) }].filter(x => x.amount > 0);
 
           rowsToAdd.forEach((row, idx) => {
             const newId = 'cexp_ocr_' + Date.now() + '_' + rIdx + '_' + idx + '_' + Math.random().toString(36).substring(2, 5);
             this._itemizedState.customExpenses.push({
               id: newId,
-              category: cat,
+              category: targetCat,
               name: row.name,
               amount: row.amount,
               amountInput: String(row.amount),
@@ -344,11 +386,12 @@
                 this._itemizedState.participantCustomAssignments[uid].push(newId);
               }
             });
-            addedNonItemizedCount++;
+            if (isReceiptItemized) addedItemizedCount++;
+            else addedNonItemizedCount++;
           });
 
-          // Isi biaya opsional kategori non-itemized jika ada pada struk ini
-          const cf = this._ensureCategoryFee(cat);
+          // Pasang biaya opsional (Pajak, Service, Diskon) terisolasi khusus di card baru ini
+          const cf = this._ensureCategoryFee(targetCat);
           if (hasExplicitTax) {
             cf.taxEnabled = true;
             cf.taxRate = rTaxRate;

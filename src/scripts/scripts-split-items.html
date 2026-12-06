@@ -645,65 +645,130 @@
           userName: 'Peserta',
           items: [],
           itemSubtotal: 0,
+          discountShare: 0,
           taxShare: 0,
           taxRatePercent: 0,
           serviceShare: 0,
           otherShares: [],
+          categoryFeeShares: {},
           finalShare: 0,
           isEater: false
         };
 
-        const itemsListHtml = breakdown.items.length > 0
-          ? breakdown.items.map(it => `
-              <div class="flex items-center justify-between text-[11px] py-0.5">
-                <span class="text-ink truncate max-w-[150px]">${it.qty}x ${it.name}</span>
-                <span class="font-semibold text-coffee tabular-nums">${State.formatCurrency(it.subtotal)}</span>
-              </div>
-            `).join('')
-          : '<div class="text-[11px] text-muted italic">Belum memilih menu struk</div>';
+        // Kelompokkan rincian tagihan Step 3 PER KATEGORI
+        const catGroupsMap = {};
+        const catOrder = [];
+        const ensureCatGroup = (catName) => {
+          const key = String(catName || 'Lainnya').trim() || 'Lainnya';
+          if (!catGroupsMap[key]) {
+            catGroupsMap[key] = { items: [], tax: 0, service: 0, discount: 0 };
+            catOrder.push(key);
+          }
+          return catGroupsMap[key];
+        };
 
-        const otherExpensesHtml = (breakdown.otherShares || []).map(o => `
-          <div class="flex items-center justify-between text-[11px] text-muted py-0.5">
-            <span>+ ${o.name}</span>
-            <span class="font-semibold text-ink tabular-nums">${State.formatCurrency(o.amount)}</span>
-          </div>
-        `).join('');
+        if (Array.isArray(breakdown.items) && breakdown.items.length > 0) {
+          const fg = ensureCatGroup('Makan & Minum');
+          breakdown.items.forEach(it => {
+            fg.items.push(`
+              <div class="flex items-start justify-between gap-2.5 text-[11px] py-0.5">
+                <span class="min-w-0 flex-1 whitespace-normal break-words leading-snug text-ink">${Number(it.qty) || 1}x ${State.escapeHtml(it.name || 'Item')}</span>
+                <span class="font-semibold text-coffee tabular-nums shrink-0 whitespace-nowrap">${State.formatCurrency(it.subtotal || 0)}</span>
+              </div>
+            `);
+          });
+        }
+
+        if (Array.isArray(breakdown.otherShares) && breakdown.otherShares.length > 0) {
+          breakdown.otherShares.forEach(o => {
+            const og = ensureCatGroup(o.category || 'Lainnya');
+            og.items.push(`
+              <div class="flex items-start justify-between gap-2.5 text-[11px] py-0.5">
+                <span class="min-w-0 flex-1 whitespace-normal break-words leading-snug text-ink">${State.escapeHtml(o.name || 'Biaya')}</span>
+                <span class="font-semibold text-coffee tabular-nums shrink-0 whitespace-nowrap">${State.formatCurrency(o.amount || 0)}</span>
+              </div>
+            `);
+          });
+        }
+
+        const catFees = (breakdown.categoryFeeShares && typeof breakdown.categoryFeeShares === 'object')
+          ? breakdown.categoryFeeShares
+          : null;
+        if (catFees && Object.keys(catFees).length > 0) {
+          Object.keys(catFees).forEach(catKey => {
+            const f = catFees[catKey];
+            if (!f) return;
+            const t = Number(f.tax) || 0;
+            const sv = Number(f.service) || 0;
+            const dc = Number(f.discount) || 0;
+            if (t > 0 || sv > 0 || dc > 0) {
+              const g = ensureCatGroup(catKey);
+              g.tax += t;
+              g.service += sv;
+              g.discount += dc;
+            }
+          });
+        } else if ((breakdown.taxShare || 0) > 0 || (breakdown.serviceShare || 0) > 0 || (breakdown.discountShare || 0) > 0) {
+          const fallbackCat = catOrder.length > 0 ? catOrder[0] : 'Makan & Minum';
+          const g = ensureCatGroup(fallbackCat);
+          g.tax += Number(breakdown.taxShare) || 0;
+          g.service += Number(breakdown.serviceShare) || 0;
+          g.discount += Number(breakdown.discountShare) || 0;
+        }
+
+        const groupedBodyHtml = catOrder.length > 0
+          ? catOrder.map((catName, idx) => {
+              const g = catGroupsMap[catName];
+              const feeLines = [];
+              if (g.tax > 0) {
+                feeLines.push(`
+                  <div class="flex items-start justify-between gap-2.5 text-[11px] text-muted py-0.5">
+                    <span class="min-w-0 flex-1 whitespace-normal break-words leading-snug">Pajak / PPN</span>
+                    <span class="font-semibold text-ink tabular-nums shrink-0 whitespace-nowrap">+${State.formatCurrency(g.tax)}</span>
+                  </div>
+                `);
+              }
+              if (g.service > 0) {
+                feeLines.push(`
+                  <div class="flex items-start justify-between gap-2.5 text-[11px] text-muted py-0.5">
+                    <span class="min-w-0 flex-1 whitespace-normal break-words leading-snug">Service Charge</span>
+                    <span class="font-semibold text-ink tabular-nums shrink-0 whitespace-nowrap">+${State.formatCurrency(g.service)}</span>
+                  </div>
+                `);
+              }
+              if (g.discount > 0) {
+                feeLines.push(`
+                  <div class="flex items-start justify-between gap-2.5 text-[11px] text-emerald-700 py-0.5">
+                    <span class="min-w-0 flex-1 whitespace-normal break-words leading-snug">Diskon / Promo</span>
+                    <span class="font-semibold tabular-nums shrink-0 whitespace-nowrap">-${State.formatCurrency(g.discount)}</span>
+                  </div>
+                `);
+              }
+              return `
+                <div class="${idx > 0 ? 'pt-2 border-t border-dashed border-divider' : ''} space-y-1">
+                  <div class="text-[10px] font-extrabold uppercase tracking-wider text-papaya flex items-center gap-1">
+                    <span class="w-1.5 h-1.5 rounded-full bg-papaya shrink-0"></span>
+                    <span class="whitespace-normal break-words">${State.escapeHtml(catName)}</span>
+                  </div>
+                  <div class="space-y-0.5">${g.items.join('')}${feeLines.join('')}</div>
+                </div>
+              `;
+            }).join('')
+          : '<div class="text-[11px] text-muted italic">Belum memilih item atau biaya</div>';
 
         popoverEl.innerHTML = `
-          <div class="flex items-center justify-between border-b border-divider pb-2 mb-2">
-            <span class="font-bold text-coffee text-xs">Rincian Tagihan: ${State.escapeHtml(breakdown.userName)}</span>
-            <button type="button" onclick="document.getElementById('popover-detail-${userId}').classList.add('hidden')" class="text-muted hover:text-coffee p-0.5 rounded">
+          <div class="flex items-start justify-between gap-2 border-b border-divider pb-2 mb-2">
+            <span class="font-bold text-coffee text-xs min-w-0 flex-1 whitespace-normal break-words leading-snug">Rincian Tagihan: ${State.escapeHtml(breakdown.userName)}</span>
+            <button type="button" onclick="document.getElementById('popover-detail-${State.escapeJsAttr(userId)}').classList.add('hidden')" class="text-muted hover:text-coffee p-0.5 rounded shrink-0 cursor-pointer">
               <i data-lucide="x" class="w-3.5 h-3.5"></i>
             </button>
           </div>
-          <div class="space-y-1.5 max-h-48 overflow-y-auto pr-1">
-            <div class="text-[10px] uppercase font-bold text-muted tracking-wider">Item Dipesan:</div>
-            ${itemsListHtml}
-            <div class="flex items-center justify-between text-[11px] font-bold border-t border-divider/60 pt-1 text-coffee">
-              <span>Subtotal Menu:</span>
-              <span class="tabular-nums">${State.formatCurrency(breakdown.itemSubtotal)}</span>
-            </div>
-            
-            <div class="text-[10px] uppercase font-bold text-muted tracking-wider pt-1 border-t border-divider/60">Biaya & Potongan:</div>
-            ${breakdown.discountShare > 0 ? `
-              <div class="flex items-center justify-between text-[11px] text-emerald-700 py-0.5">
-                <span>- Diskon Proporsional:</span>
-                <span class="font-semibold tabular-nums">-${State.formatCurrency(breakdown.discountShare)}</span>
-              </div>
-            ` : ''}
-            <div class="flex items-center justify-between text-[11px] text-muted py-0.5">
-              <span>+ Pajak (${breakdown.taxRatePercent}%):</span>
-              <span class="font-semibold text-ink tabular-nums">${State.formatCurrency(breakdown.taxShare)}</span>
-            </div>
-            <div class="flex items-center justify-between text-[11px] text-muted py-0.5">
-              <span>+ Service / Adm:</span>
-              <span class="font-semibold text-ink tabular-nums">${State.formatCurrency(breakdown.serviceShare)}</span>
-            </div>
-            ${otherExpensesHtml}
+          <div class="space-y-2 max-h-56 overflow-y-auto pr-1">
+            ${groupedBodyHtml}
           </div>
           <div class="flex items-center justify-between border-t border-divider pt-2 mt-2 text-xs font-extrabold text-coffee">
             <span>Total Tagihan:</span>
-            <span class="text-sm tabular-nums text-papaya">${State.formatCurrency(breakdown.finalShare)}</span>
+            <span class="text-sm tabular-nums text-papaya shrink-0 whitespace-nowrap">${State.formatCurrency(breakdown.finalShare)}</span>
           </div>
         `;
         popoverEl.classList.remove('hidden');

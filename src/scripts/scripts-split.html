@@ -505,7 +505,7 @@
     },
 
     _isItemizedCategory(catName) {
-      return catName === 'Makan & Minum' || catName === 'Belanja';
+      return catName === 'Makan & Minum';
     },
 
     selectSplitCategory(catName) {
@@ -838,6 +838,7 @@
         const taxAmt = cf.taxEnabled ? Math.round(Math.max(0, catTotal - discAmt) * ((Number(cf.taxRate) || 0) / 100)) : 0;
         const svcAmt = cf.serviceEnabled ? Math.round(Number(cf.serviceAmount) || 0) : 0;
         const placeholderMap = {
+          'Belanja': 'Nama item belanja (mis. Sabun, Snack, Air Mineral)...',
           'Transportasi': 'Nama item (mis. Bensin, Tol, Parkir)...',
           'Hiburan': 'Nama item (mis. Tiket Bioskop, Sewa Lapangan)...',
           'Lainnya': 'Nama item (mis. Patungan Kado, Perlengkapan)...'
@@ -1208,15 +1209,10 @@
       box.innerHTML = `
         <div class="p-3 rounded-xl border border-divider bg-surface/60 space-y-2.5">
           <div class="flex items-center justify-between gap-2">
-            <div class="min-w-0">
-              <h4 class="text-xs font-bold text-ink uppercase tracking-wider flex items-center gap-1.5">
-                <i data-lucide="sliders-horizontal" class="w-3.5 h-3.5 text-papaya shrink-0"></i>
-                <span class="truncate">Pembebanan Biaya Opsional</span>
-              </h4>
-              <p class="text-[11px] text-muted mt-0.5">
-                ${hasAnyCustom ? 'Sebagian diatur manual per kategori' : 'Otomatis ikut pemesan di kategori masing-masing'}
-              </p>
-            </div>
+            <h4 class="text-xs font-bold text-ink uppercase tracking-wider flex items-center gap-1.5 min-w-0">
+              <i data-lucide="sliders-horizontal" class="w-3.5 h-3.5 text-papaya shrink-0"></i>
+              <span class="truncate">Pembebanan Biaya Opsional</span>
+            </h4>
             <button
               type="button"
               onclick="UI.toggleOptionalFeeTargetsPanel()"
