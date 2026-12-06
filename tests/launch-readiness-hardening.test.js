@@ -907,3 +907,20 @@ test('Duplicate Category Cards (Confirm via Done Button) & Step 3 Ringkasan Per 
   assert.ok(allocJs.includes('bd.categoryFeeShares') && allocJs.includes('const ensureCatGroup = (catName) =>'), 'toggleItemizedSummaryPopover must group items & fees per category');
   assert.ok(allocJs.includes('whitespace-normal break-words leading-snug'), 'toggleItemizedSummaryPopover must wrap long item names');
 });
+
+test('Food & Belanja Additional Cards Use Qty x Unit Price Form Layout', () => {
+  const splitJs = fs.readFileSync(path.join(process.cwd(), 'src/scripts/scripts-split.html'), 'utf8');
+  const ocrJs = fs.readFileSync(path.join(process.cwd(), 'src/scripts/scripts-split-ocr.html'), 'utf8');
+
+  assert.ok(splitJs.includes('_isQtyPriceCategory(catName)'), 'scripts-split.html must define _isQtyPriceCategory');
+  assert.ok(splitJs.includes("'unitPriceFormula'") && splitJs.includes('Harga Satuan') && splitJs.includes('cexp-row-subtotal-'), 'renderOtherCategoriesForm must render Qty, Harga Satuan, and row subtotal for Makan & Minum / Belanja cards');
+  assert.ok(ocrJs.includes('unitPrice: row.unitPrice') && ocrJs.includes('qty: row.qty'), 'OCR smart merge must populate qty & unitPrice for new Food/Belanja cards');
+
+  const regex = /^(makan\s*&\s*minum|belanja)(\b|\s*·|\s*#)/i;
+  assert.equal(regex.test('Belanja'), true);
+  assert.equal(regex.test('Belanja · Indomaret'), true);
+  assert.equal(regex.test('Makan & Minum #2'), true);
+  assert.equal(regex.test('Makan & Minum · Kopi Kenangan'), true);
+  assert.equal(regex.test('Transportasi'), false);
+  assert.equal(regex.test('Hiburan'), false);
+});

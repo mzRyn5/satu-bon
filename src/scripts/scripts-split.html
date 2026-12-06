@@ -508,6 +508,10 @@
       return catName === 'Makan & Minum';
     },
 
+    _isQtyPriceCategory(catName) {
+      return /^(makan\s*&\s*minum|belanja)(\b|\s*·|\s*#)/i.test(String(catName || '').trim());
+    },
+
     _pendingCategoryChoice: '',
 
     selectSplitCategory(catName) {
@@ -707,13 +711,18 @@
         this._itemizedState.customExpenses = [];
       }
       const newId = 'cexp_' + Date.now() + '_' + Math.random().toString(36).substring(2, 5);
+      const isQtyMode = this._isQtyPriceCategory(catName);
       this._itemizedState.customExpenses.push({
         id: newId,
         category: catName,
         name: '',
+        qty: 1,
+        unitPrice: 0,
+        unitPriceInput: '',
         amount: 0,
         amountInput: '',
-        splitMethod: 'CUSTOM'
+        splitMethod: 'CUSTOM',
+        isQtyPrice: isQtyMode
       });
 
       // Default otomatis Bagi Rata ke semua peserta aktif (Semua)
@@ -741,9 +750,26 @@
       if (!exp) return;
       if (field === 'name') {
         exp.name = value;
+      } else if (field === 'qty') {
+        exp.qty = Math.max(1, parseInt(value, 10) || 1);
+        const unit = exp.unitPrice !== undefined ? Number(exp.unitPrice) || 0 : Math.round((Number(exp.amount) || 0) / exp.qty);
+        exp.unitPrice = unit;
+        exp.amount = Math.max(0, Math.round(exp.qty * unit));
+        exp.amountInput = String(exp.amount);
+      } else if (field === 'unitPriceFormula') {
+        exp.unitPriceInput = String(value || '');
+        exp.unitPrice = Math.max(0, Math.round(this.evaluateMathInput(value, 0)));
+        const q = Math.max(1, parseInt(exp.qty, 10) || 1);
+        exp.qty = q;
+        exp.amount = Math.max(0, Math.round(q * exp.unitPrice));
+        exp.amountInput = String(exp.amount);
       } else if (field === 'amountFormula') {
         exp.amountInput = value;
         exp.amount = Math.max(0, this.evaluateMathInput(value, 0));
+      }
+      const rowSubEl = document.getElementById('cexp-row-subtotal-' + exp.id);
+      if (rowSubEl) {
+        rowSubEl.innerText = State.formatCurrency(exp.amount || 0);
       }
       const catTotalEl = document.getElementById('cat-total-display-' + exp.category.replace(/\s+/g, '-'));
       if (catTotalEl) {
@@ -903,13 +929,14 @@
         const discAmt = cf.discountEnabled ? Math.min(catTotal, Number(cf.discountAmount) || 0) : 0;
         const taxAmt = cf.taxEnabled ? Math.round(Math.max(0, catTotal - discAmt) * ((Number(cf.taxRate) || 0) / 100)) : 0;
         const svcAmt = cf.serviceEnabled ? Math.round(Number(cf.serviceAmount) || 0) : 0;
+        const isQtyPriceCat = this._isQtyPriceCategory(cat);
         const placeholderMap = {
           'Belanja': 'Nama item belanja (mis. Sabun, Snack, Air Mineral)...',
           'Transportasi': 'Nama item (mis. Bensin, Tol, Parkir)...',
           'Hiburan': 'Nama item (mis. Tiket Bioskop, Sewa Lapangan)...',
           'Lainnya': 'Nama item (mis. Patungan Kado, Perlengkapan)...'
         };
-        const ph = placeholderMap[cat] || 'Nama item biaya...';
+        const ph = placeholderMap[cat] || (isQtyPriceCat ? 'Nama menu / item...' : 'Nama item biaya...');
 
         return `
           <div class="p-3.5 rounded-xl border border-divider bg-surface/50 space-y-3">
@@ -919,36 +946,95 @@
             </div>
 
             <div class="space-y-2">
-              ${rows.map(r => `
-                <div class="flex items-center gap-1.5 sm:gap-2 w-full min-w-0">
-                  <input
-                    type="text"
-                    placeholder="${ph}"
-                    value="${State.escapeHtml(r.name || '')}"
-                    oninput="UI.updateCategoryBillRow('${r.id}', 'name', this.value)"
-                    class="flex-1 min-w-0 px-2.5 py-2 text-xs font-semibold rounded-lg border border-divider bg-canvas focus:border-papaya focus:outline-none text-ink"
-                  />
-                  <div class="relative w-28 sm:w-36 shrink-0">
-                    <span class="text-[10px] font-bold text-muted absolute left-2.5 top-1/2 -translate-y-1/2">Rp</span>
+              ${rows.map(r => {
+                if (isQtyPriceCat) {
+                  const rowQty = Math.max(1, parseInt(r.qty, 10) || 1);
+                  const rowUnit = r.unitPrice !== undefined ? Number(r.unitPrice) || 0 : Math.round((Number(r.amount) || 0) / rowQty);
+                  const rowUnitVal = r.unitPriceInput !== undefined && r.unitPriceInput !== '' ? r.unitPriceInput : (rowUnit || '');
+                  const rowSub = Number(r.amount) || (rowQty * rowUnit);
+                  return `
+                    <div class="p-2.5 rounded-xl border border-divider bg-canvas space-y-2">
+                      <div class="flex items-center gap-1.5 w-full min-w-0">
+                        <input
+                          type="text"
+                          placeholder="${ph}"
+                          value="${State.escapeHtml(r.name || '')}"
+                          oninput="UI.updateCategoryBillRow('${r.id}', 'name', this.value)"
+                          class="flex-1 min-w-0 px-2.5 py-1.5 text-xs font-semibold rounded-lg border border-divider bg-surface focus:bg-canvas focus:border-papaya focus:outline-none text-ink"
+                        />
+                        <button
+                          type="button"
+                          onclick="UI.removeCategoryBillRow('${r.id}')"
+                          class="text-muted hover:text-rose-500 p-1.5 rounded-lg hover:bg-surface transition-all-fast shrink-0 cursor-pointer"
+                          title="Hapus item"
+                          aria-label="Hapus item"
+                        >
+                          <i data-lucide="x" class="w-3.5 h-3.5"></i>
+                        </button>
+                      </div>
+                      <div class="flex items-center gap-2 w-full min-w-0">
+                        <div class="w-20 shrink-0">
+                          <label class="block text-[9px] font-bold uppercase text-muted mb-0.5">Qty</label>
+                          <input
+                            type="number"
+                            min="1"
+                            step="1"
+                            value="${rowQty}"
+                            oninput="UI.updateCategoryBillRow('${r.id}', 'qty', this.value)"
+                            class="w-full px-2 py-1.5 text-xs font-bold font-mono-num rounded-lg border border-divider bg-surface focus:bg-canvas focus:border-papaya focus:outline-none text-ink text-center"
+                          />
+                        </div>
+                        <div class="flex-1 min-w-0">
+                          <label class="block text-[9px] font-bold uppercase text-muted mb-0.5">Harga Satuan</label>
+                          <div class="relative">
+                            <span class="text-[10px] font-bold text-muted absolute left-2.5 top-1/2 -translate-y-1/2">Rp</span>
+                            <input
+                              type="text"
+                              placeholder="0"
+                              value="${State.escapeHtml(rowUnitVal)}"
+                              oninput="UI.updateCategoryBillRow('${r.id}', 'unitPriceFormula', this.value)"
+                              class="w-full pl-7 pr-2.5 py-1.5 text-xs font-bold font-mono-num rounded-lg border border-divider bg-surface focus:bg-canvas focus:border-papaya focus:outline-none text-ink text-right"
+                            />
+                          </div>
+                        </div>
+                        <div class="text-right shrink-0 min-w-[72px] pt-3">
+                          <span id="cexp-row-subtotal-${r.id}" class="text-xs font-extrabold font-mono-num text-ink">${State.formatCurrency(rowSub)}</span>
+                        </div>
+                      </div>
+                    </div>
+                  `;
+                }
+                return `
+                  <div class="flex items-center gap-1.5 sm:gap-2 w-full min-w-0">
                     <input
                       type="text"
-                      placeholder="Total biaya"
-                      value="${State.escapeHtml(r.amountInput !== undefined && r.amountInput !== '' ? r.amountInput : (r.amount || ''))}"
-                      oninput="UI.updateCategoryBillRow('${r.id}', 'amountFormula', this.value)"
-                      class="w-full pl-7 pr-2.5 py-2 text-xs font-bold font-mono-num rounded-lg border border-divider bg-canvas focus:border-papaya focus:outline-none text-ink text-right"
+                      placeholder="${ph}"
+                      value="${State.escapeHtml(r.name || '')}"
+                      oninput="UI.updateCategoryBillRow('${r.id}', 'name', this.value)"
+                      class="flex-1 min-w-0 px-2.5 py-2 text-xs font-semibold rounded-lg border border-divider bg-canvas focus:border-papaya focus:outline-none text-ink"
                     />
+                    <div class="relative w-28 sm:w-36 shrink-0">
+                      <span class="text-[10px] font-bold text-muted absolute left-2.5 top-1/2 -translate-y-1/2">Rp</span>
+                      <input
+                        type="text"
+                        placeholder="Total biaya"
+                        value="${State.escapeHtml(r.amountInput !== undefined && r.amountInput !== '' ? r.amountInput : (r.amount || ''))}"
+                        oninput="UI.updateCategoryBillRow('${r.id}', 'amountFormula', this.value)"
+                        class="w-full pl-7 pr-2.5 py-2 text-xs font-bold font-mono-num rounded-lg border border-divider bg-canvas focus:border-papaya focus:outline-none text-ink text-right"
+                      />
+                    </div>
+                    <button
+                      type="button"
+                      onclick="UI.removeCategoryBillRow('${r.id}')"
+                      class="text-muted hover:text-rose-500 p-1.5 rounded-lg hover:bg-canvas transition-all-fast shrink-0 cursor-pointer"
+                      title="Hapus baris"
+                      aria-label="Hapus baris"
+                    >
+                      <i data-lucide="x" class="w-3.5 h-3.5"></i>
+                    </button>
                   </div>
-                  <button
-                    type="button"
-                    onclick="UI.removeCategoryBillRow('${r.id}')"
-                    class="text-muted hover:text-rose-500 p-1.5 rounded-lg hover:bg-canvas transition-all-fast shrink-0 cursor-pointer"
-                    title="Hapus baris"
-                    aria-label="Hapus baris"
-                  >
-                    <i data-lucide="x" class="w-3.5 h-3.5"></i>
-                  </button>
-                </div>
-              `).join('')}
+                `;
+              }).join('')}
             </div>
 
             <button
@@ -957,7 +1043,7 @@
               class="w-full py-2.5 rounded-xl border border-dashed border-divider hover:border-papaya bg-canvas hover:bg-papaya-light text-ink text-xs font-bold transition-all-fast flex items-center justify-center gap-1.5 cursor-pointer touch-target"
             >
               <i data-lucide="plus-circle" class="w-4 h-4 text-papaya"></i>
-              <span>Tambah Biaya ${safeCatHtml}</span>
+              <span>${isQtyPriceCat ? 'Tambah Item' : 'Tambah Biaya ' + safeCatHtml}</span>
             </button>
 
             <!-- Accordion Pajak, Service & Diskon (UI/UX Identik dengan Kategori Makan & Minum) -->

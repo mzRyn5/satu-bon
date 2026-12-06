@@ -356,17 +356,20 @@
         } else {
           // Card form baru yang independen (baik untuk Belanja, struk Makan & Minum ke-2+, maupun struk NON_ITEMIZED)
           const rItems = Array.isArray(r.items) ? r.items : [];
+          const isQtyCard = (typeof this._isQtyPriceCategory === 'function' && this._isQtyPriceCategory(targetCat)) || isReceiptItemized;
           const rowsToAdd = rItems.length > 0
             ? rItems.map(it => {
                 const qty = Math.max(1, parseInt(it.qty, 10) || 1);
+                const unitPrice = Math.max(0, Math.round(Number(it.price) || 0));
                 const cleanName = String(it.name || r.title || targetCat).trim();
-                const displayName = (isReceiptItemized && qty > 1) ? `${qty}x ${cleanName}` : cleanName;
                 return {
-                  name: displayName,
-                  amount: Math.max(0, Math.round((Number(it.price) || 0) * qty))
+                  name: cleanName,
+                  qty: qty,
+                  unitPrice: unitPrice,
+                  amount: Math.max(0, Math.round(unitPrice * qty))
                 };
               }).filter(x => x.amount > 0)
-            : [{ name: String(r.title || targetCat).trim(), amount: Math.max(0, Math.round(Number(r.subtotal) || Number(r.grandTotal) || 0)) }].filter(x => x.amount > 0);
+            : [{ name: String(r.title || targetCat).trim(), qty: 1, unitPrice: Math.max(0, Math.round(Number(r.subtotal) || Number(r.grandTotal) || 0)), amount: Math.max(0, Math.round(Number(r.subtotal) || Number(r.grandTotal) || 0)) }].filter(x => x.amount > 0);
 
           rowsToAdd.forEach((row, idx) => {
             const newId = 'cexp_ocr_' + Date.now() + '_' + rIdx + '_' + idx + '_' + Math.random().toString(36).substring(2, 5);
@@ -374,9 +377,13 @@
               id: newId,
               category: targetCat,
               name: row.name,
+              qty: row.qty,
+              unitPrice: row.unitPrice,
+              unitPriceInput: String(row.unitPrice),
               amount: row.amount,
               amountInput: String(row.amount),
-              splitMethod: 'CUSTOM'
+              splitMethod: 'CUSTOM',
+              isQtyPrice: isQtyCard
             });
             activeParticipantIds.forEach(uid => {
               if (!this._itemizedState.participantCustomAssignments[uid]) {

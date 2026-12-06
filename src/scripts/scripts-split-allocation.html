@@ -1503,8 +1503,11 @@
             rem = 0;
           }
           if (participantShares[tUid]) {
+            const q = Math.max(1, parseInt(exp.qty, 10) || 1);
+            const baseLabel = exp.name || exp.category;
+            const displayLabel = (q > 1 && !/^\d+x\s/i.test(baseLabel)) ? `${q}x ${baseLabel}` : baseLabel;
             participantShares[tUid].otherShares.push({
-              name: exp.name || exp.category,
+              name: displayLabel,
               amount: myExpShare,
               category: exp.category
             });
