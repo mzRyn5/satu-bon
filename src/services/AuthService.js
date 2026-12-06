@@ -749,17 +749,16 @@ const AuthService = {
   },
 
   /**
-   * Daftar nama kelompok unik.
-   * Demi keamanan privasi multi-tenant di rilis publik, endpoint anonim mengembalikan [] secara default
-   * kecuali ScriptProperty SATU_BON_ALLOW_PUBLIC_GROUP_LISTING diaktifkan secara eksplisit.
+   * Daftar nama kelompok unik untuk dropdown Registrasi & Edit Profil.
+   * Aktif secara default; dapat dimatikan bila ScriptProperty SATU_BON_ALLOW_PUBLIC_GROUP_LISTING disetel 'false'.
    * @returns {Array<string>}
    */
   getPublicGroups() {
     const allowKey = (typeof CONFIG !== 'undefined' && CONFIG.PROPERTIES && CONFIG.PROPERTIES.ALLOW_PUBLIC_GROUP_LISTING) || 'SATU_BON_ALLOW_PUBLIC_GROUP_LISTING';
-    const allowPublic = (typeof PropertiesService !== 'undefined')
-      ? String(PropertiesService.getScriptProperties().getProperty(allowKey) || '').trim().toLowerCase() === 'true'
-      : false;
-    if (!allowPublic) {
+    const rawFlag = (typeof PropertiesService !== 'undefined')
+      ? String(PropertiesService.getScriptProperties().getProperty(allowKey) || '').trim().toLowerCase()
+      : '';
+    if (rawFlag === 'false') {
       return [];
     }
 

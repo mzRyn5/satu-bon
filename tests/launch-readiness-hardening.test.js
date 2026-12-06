@@ -164,8 +164,11 @@ test('P0-1 Privacy: getPublicGroups returns [] by default, getAllUsersForPicker 
     }
   });
 
-  // 1. Public group listing hidden by default
+  // 1. Public group listing active by default (returns GROUPS rows), and can be disabled via SATU_BON_ALLOW_PUBLIC_GROUP_LISTING='false'
+  assert.ok(ctx.AuthService.getPublicGroups().includes('Tim Alpha'));
+  ctx.PropertiesService.getScriptProperties().setProperty('SATU_BON_ALLOW_PUBLIC_GROUP_LISTING', 'false');
   assert.equal(ctx.AuthService.getPublicGroups().length, 0);
+  ctx.PropertiesService.getScriptProperties().deleteProperty('SATU_BON_ALLOW_PUBLIC_GROUP_LISTING');
 
   // 2. getAllUsersForPicker omits email field
   const tok1 = ctx.AuthService.createSessionToken('u1');
@@ -506,4 +509,66 @@ test('Audit P0/P1 Frontend, PWA & Ops: XSS escaping, API timeout, PWA offline ov
   assert.ok(pwaHtml.includes('id="pwa-offline-overlay"') && pwaHtml.includes('syncPwaOfflineOverlay'), 'pwa-wrapper must include offline fallback overlay');
   assert.ok(topbarHtml.includes('nav-safe-top'), 'comp-topbar must include nav-safe-top for iOS notch');
   assert.ok(codeJs.includes('function runBackupProductionSpreadsheet()') && codeJs.includes('function runPruneAuditLogs()'), 'Code.js must expose public trigger functions without trailing underscore');
+});
+
+
+test('Groups & Admin History: GROUPS member_count + cleanupUnusedGroups, and Super Admin full history (ACTIVE+CANCELLED) with group_name', () => {
+  const { ctx, tablesData } = loadGasSandbox({
+    tables: {
+      USERS: [
+        { user_id: 'adm', email: 'adm@gmail.com', role: 'SUPER_ADMIN', status: 'ACTIVE', display_name: 'Admin', group_name: '' },
+        { user_id: 'u1', email: 'u1@gmail.com', role: 'USER', status: 'ACTIVE', display_name: 'Alice', group_name: 'Tim Alpha' },
+        { user_id: 'u2', email: 'u2@gmail.com', role: 'USER', status: 'ACTIVE', display_name: 'Bob', group_name: 'Tim Beta' }
+      ],
+      GROUPS: [
+        { group_id: 'grp_1', name: 'Tim Alpha', normalized_name: 'tim alpha', status: 'ACTIVE' },
+        { group_id: 'grp_2', name: 'Tim Beta', normalized_name: 'tim beta', status: 'ACTIVE' },
+        { group_id: 'grp_empty', name: 'Grup Kosong', normalized_name: 'grup kosong', status: 'ACTIVE' }
+      ],
+      EXPENSES: [
+        { expense_id: 'exp_a', title: 'Makan Alpha', total_amount: 50000, payer_user_id: 'u1', created_by_user_id: 'u1', status: 'ACTIVE', created_at: '2026-12-02T10:00:00.000Z' },
+        { expense_id: 'exp_b', title: 'Kopi Beta Batal', total_amount: 30000, payer_user_id: 'u2', created_by_user_id: 'u2', status: 'CANCELLED', created_at: '2026-12-01T10:00:00.000Z' }
+      ],
+      EXPENSE_SHARES: [
+        { expense_share_id: 's1', expense_id: 'exp_a', user_id: 'u1', share_amount: 50000 },
+        { expense_share_id: 's2', expense_id: 'exp_b', user_id: 'u2', share_amount: 30000 }
+      ],
+      BANK_ACCOUNTS: [],
+      REIMBURSEMENTS: [],
+      AUDIT_LOGS: [],
+      DEVICE_CREDENTIALS: []
+    }
+  });
+
+  // 1. Admin GROUPS table includes member_count & unusedCount
+  const grpTable = ctx.AdminService.getTableData('adm', 'GROUPS');
+  assert.ok(grpTable.columns.includes('member_count'));
+  assert.equal(grpTable.unusedCount, 1);
+  const emptyRow = grpTable.rows.find(r => r.group_id === 'grp_empty');
+  assert.equal(emptyRow.member_count, '0 (Tidak Terpakai)');
+  const alphaRow = grpTable.rows.find(r => r.group_id === 'grp_1');
+  assert.equal(alphaRow.member_count, '1 Anggota');
+
+  // 2. cleanupUnusedGroups deletes ONLY the 0-member group
+  const cleanRes = ctx.AdminService.cleanupUnusedGroups('adm');
+  assert.equal(cleanRes.deletedCount, 1);
+  assert.deepEqual(Array.from(cleanRes.deletedNames), ['Grup Kosong']);
+  assert.equal(tablesData.GROUPS.length, 2);
+
+  // 3. Super Admin getUserExpenses returns BOTH ACTIVE and CANCELLED with resolved group_name
+  const admExpenses = ctx.ExpenseService.getUserExpenses('adm');
+  assert.equal(admExpenses.length, 2);
+  assert.equal(admExpenses.find(e => e.expense_id === 'exp_a').group_name, 'Tim Alpha');
+  assert.equal(admExpenses.find(e => e.expense_id === 'exp_b').group_name, 'Tim Beta');
+  assert.equal(admExpenses.find(e => e.expense_id === 'exp_b').status, 'CANCELLED');
+
+  // Regular user u2 does NOT see CANCELLED expense in getUserExpenses
+  const u2Expenses = ctx.ExpenseService.getUserExpenses('u2');
+  assert.equal(u2Expenses.length, 0);
+
+  // UI includes Admin group filter dropdown without 'Tanpa Kelompok'
+  const homeHtml = fs.readFileSync(path.join(process.cwd(), 'src/views/view-home.html'), 'utf8');
+  const expensesJs = fs.readFileSync(path.join(process.cwd(), 'src/scripts/scripts-expenses.html'), 'utf8');
+  assert.ok(homeHtml.includes('id="split-admin-group-filter"'), 'view-home must include Super Admin group filter dropdown');
+  assert.ok(!expensesJs.includes('Tanpa Kelompok'), 'Admin group filter must not include Tanpa Kelompok option');
 });

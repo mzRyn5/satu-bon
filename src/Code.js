@@ -320,6 +320,9 @@ function apiHandler(action, payload, sessionToken) {
       case 'adminResetTable':
         result = AdminService.resetTableData(userId, payload.tableName);
         break;
+      case 'cleanupUnusedGroups':
+        result = AdminService.cleanupUnusedGroups(userId);
+        break;
       case 'getAuditLogs':
         result = AdminService.getAuditLogs(userId, payload.limit);
         break;

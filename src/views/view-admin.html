@@ -210,7 +210,11 @@
         </span>
       </div>
 
-      <div class="flex items-center gap-2 self-end md:self-auto">
+      <div class="flex items-center gap-2 self-end md:self-auto flex-wrap">
+        <button id="btn-admin-cleanup-unused-groups" type="button" onclick="UI.handleCleanupUnusedGroups()" class="hidden px-3 py-1.5 text-xs font-bold rounded-lg border border-amber-300 bg-amber-50 hover:bg-amber-100 text-amber-800 shadow-xs inline-flex items-center gap-1.5 shrink-0 transition-all cursor-pointer" title="Hapus seluruh grup di tabel GROUPS yang tidak memiliki anggota aktif">
+          <i data-lucide="sparkles" class="w-3.5 h-3.5 text-amber-600"></i>
+          <span id="btn-admin-cleanup-unused-groups-label">Bersihkan Grup Kosong</span>
+        </button>
         <button id="btn-admin-reset-table" type="button" onclick="UI.handleResetCurrentEntityTable()" class="px-3 py-1.5 text-xs font-bold rounded-lg border border-rose-300 bg-rose-50 hover:bg-rose-100 text-rose-700 shadow-xs inline-flex items-center gap-1.5 shrink-0 transition-all cursor-pointer" title="Kosongkan seluruh baris pada tabel aktif">
           <i data-lucide="rotate-ccw" class="w-3.5 h-3.5 text-rose-600"></i>
           <span>Reset Tabel</span>

@@ -367,18 +367,90 @@ const AdminService = {
     if (!tableConfig) throw new Error(`Tabel entitas '${tableName}' tidak ditemukan`);
 
     const rows = Database.getTableRows(tableConfig.name);
+    let columns = tableConfig.columns.slice();
+    let unusedCount = 0;
+    let groupMemberCounts = null;
+
+    if (tableConfig.name === CONFIG.TABLES.GROUPS.name) {
+      groupMemberCounts = {};
+      const allUsers = Database.getTableRows(CONFIG.TABLES.USERS.name);
+      allUsers.forEach(u => {
+        if (u.status === CONFIG.USER_STATUS.SUSPENDED || u.status === CONFIG.USER_STATUS.DELETED) return;
+        const g = String(u.group_name || '').trim().toLowerCase();
+        if (g) groupMemberCounts[g] = (groupMemberCounts[g] || 0) + 1;
+      });
+      columns = columns.concat(['member_count']);
+    }
+
     const sanitizedRows = rows.map(r => {
       const copy = Object.assign({}, r);
       if (copy.password_hash) copy.password_hash = '********';
+      if (groupMemberCounts !== null) {
+        const key = String(copy.normalized_name || copy.name || '').trim().toLowerCase();
+        const cnt = groupMemberCounts[key] || 0;
+        copy.member_count = cnt === 0 ? '0 (Tidak Terpakai)' : `${cnt} Anggota`;
+        copy._member_count_num = cnt;
+        if (cnt === 0) unusedCount += 1;
+      }
       return copy;
     });
 
     return {
       tableName: tableConfig.name,
-      columns: tableConfig.columns,
+      columns: columns,
       rows: sanitizedRows,
+      unusedCount: unusedCount,
       allTables: Object.values(CONFIG.TABLES).map(t => ({ name: t.name, columnCount: t.columns.length }))
     };
+  },
+
+  /**
+   * Menghapus seluruh kelompok di tabel GROUPS yang memiliki 0 anggota aktif di tabel USERS
+   */
+  cleanupUnusedGroups(adminUserId) {
+    this.validateSuperAdmin(adminUserId);
+    return Database.withWriteLock(() => {
+      const allUsers = Database.getTableRows(CONFIG.TABLES.USERS.name, { bypassCache: true });
+      const activeGroupSet = {};
+      allUsers.forEach(u => {
+        if (u.status === CONFIG.USER_STATUS.SUSPENDED || u.status === CONFIG.USER_STATUS.DELETED) return;
+        const g = String(u.group_name || '').trim().toLowerCase();
+        if (g) activeGroupSet[g] = true;
+      });
+
+      const allGroups = Database.getTableRows(CONFIG.TABLES.GROUPS.name, { bypassCache: true });
+      const unusedGroups = allGroups.filter(g => {
+        const key = String(g.normalized_name || g.name || '').trim().toLowerCase();
+        return !activeGroupSet[key];
+      });
+
+      if (unusedGroups.length === 0) {
+        return { deletedCount: 0, deletedNames: [] };
+      }
+
+      const unusedIds = new Set(unusedGroups.map(g => g.group_id));
+      const deletedNames = unusedGroups.map(g => g.name || g.group_id);
+
+      if (typeof Database.deleteRowsWhere === 'function') {
+        Database.deleteRowsWhere(CONFIG.TABLES.GROUPS.name, g => unusedIds.has(g.group_id));
+      } else {
+        const kept = allGroups.filter(g => !unusedIds.has(g.group_id));
+        Database.setTableRows(CONFIG.TABLES.GROUPS.name, kept);
+      }
+
+      Database.insertRow(CONFIG.TABLES.AUDIT_LOGS.name, {
+        audit_id: Database.generateUUID(),
+        actor_user_id: adminUserId,
+        action: 'CLEANUP_UNUSED_GROUPS',
+        entity_type: 'GROUPS',
+        entity_id: 'BATCH',
+        before_json: '',
+        after_json: JSON.stringify({ deletedCount: deletedNames.length, deletedNames: deletedNames }),
+        created_at: Database.getCurrentTimestamp()
+      });
+
+      return { deletedCount: deletedNames.length, deletedNames: deletedNames };
+    });
   },
 
   /**

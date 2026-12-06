@@ -266,7 +266,7 @@ const ExpenseService = {
    * @returns {Array<Object>}
    */
   getUserExpenses(userId) {
-    const allExpenses = Database.queryRows(CONFIG.TABLES.EXPENSES.name, e => e.status === CONFIG.EXPENSE_STATUS.ACTIVE);
+    const allExpenses = Database.getTableRows(CONFIG.TABLES.EXPENSES.name);
     const allShares = Database.getTableRows(CONFIG.TABLES.EXPENSE_SHARES.name);
     const allUsers = Database.getTableRows(CONFIG.TABLES.USERS.name);
     const allReimbursements = Database.getTableRows(CONFIG.TABLES.REIMBURSEMENTS.name);
@@ -303,10 +303,11 @@ const ExpenseService = {
     const currentUser = userMap[userId];
     const isSuperAdmin = currentUser && currentUser.role === CONFIG.ROLES.SUPER_ADMIN;
 
-    // Filter bon: Jika Super Admin, tampilkan SEMUA bon aktif (panoramic view)
-    // Jika pengguna biasa, filter di mana user adalah pembayar ATAU peserta
+    // Filter bon: Jika Super Admin, tampilkan SEMUA bon di tabel (ACTIVE + CANCELLED)
+    // Jika pengguna biasa, filter bon ACTIVE di mana user adalah pembayar ATAU peserta
     const targetExpenses = allExpenses.filter(exp => {
       if (isSuperAdmin) return true;
+      if (exp.status !== CONFIG.EXPENSE_STATUS.ACTIVE) return false;
       return (exp.payer_user_id === userId) || Boolean(userParticipatingExpIds[exp.expense_id]);
     });
 
@@ -361,8 +362,22 @@ const ExpenseService = {
         myPaymentStatus = allSettled ? 'PAID' : 'PENDING';
       }
 
+      // Resolusi nama kelompok bon dari pembayar -> pembuat -> peserta pertama yang memiliki group_name
+      const creator = userMap[exp.created_by_user_id];
+      let resolvedGroupName = String((payer && payer.group_name) || (creator && creator.group_name) || '').trim();
+      if (!resolvedGroupName && rawExpShares.length > 0) {
+        for (let si = 0; si < rawExpShares.length; si++) {
+          const partUser = userMap[rawExpShares[si].user_id];
+          if (partUser && String(partUser.group_name || '').trim()) {
+            resolvedGroupName = String(partUser.group_name).trim();
+            break;
+          }
+        }
+      }
+
       return Object.assign({}, exp, {
         payer_name: payerName,
+        group_name: resolvedGroupName,
         shares: shares,
         my_payment_status: myPaymentStatus,
         my_share_amount: myShare ? myShare.share_amount : 0

@@ -7,6 +7,7 @@
   window.UI = window.UI || {};
   Object.assign(window.UI, {
     _activeStatusFilter: 'ALL',
+    _activeGroupFilter: 'ALL',
     _activeUnpaidFilter: 'ALL',
     _selectedChartYear: null,
     _selectedChartMonth: null,
@@ -101,10 +102,12 @@
       const currentBalances = State.get().overallBalances;
       if (currentExpenses && currentExpenses.length > 0) {
         this._renderHomeCashflowSummary(currentBalances);
+        this._syncAdminGroupFilterDropdown(currentExpenses);
         this.renderMonthlyChart(currentExpenses, this._selectedChartYear);
         this.filterUnpaidList(this._activeUnpaidFilter || 'ALL');
         this.applyExpensesFilters();
       } else {
+        this._syncAdminGroupFilterDropdown([]);
         this._renderExpensesSkeleton();
       }
 
@@ -121,6 +124,7 @@
           State.setExpensesList(expenses);
 
           this._renderHomeCashflowSummary(balances);
+          this._syncAdminGroupFilterDropdown(expenses);
           this.renderMonthlyChart(expenses, this._selectedChartYear);
           this.filterUnpaidList(this._activeUnpaidFilter || 'ALL');
           this.applyExpensesFilters();
@@ -592,6 +596,52 @@
     _expensesCurrentPage: 1,
     _currentFilteredExpenses: [],
 
+    _syncAdminGroupFilterDropdown(expenses) {
+      const sel = document.getElementById('split-admin-group-filter');
+      if (!sel) return;
+      const u = State.get().currentUser;
+      const isSuperAdmin = Boolean(u && u.role === 'SUPER_ADMIN');
+      if (!isSuperAdmin) {
+        sel.classList.add('hidden');
+        this._activeGroupFilter = 'ALL';
+        return;
+      }
+
+      sel.classList.remove('hidden');
+      const groupMap = {};
+      (expenses || []).forEach(e => {
+        const g = String(e.group_name || '').trim();
+        if (g) groupMap[g.toLowerCase()] = g;
+      });
+      (this._publicGroupsList || []).forEach(gName => {
+        const g = String(gName || '').trim();
+        if (g) groupMap[g.toLowerCase()] = g;
+      });
+
+      const sortedGroups = Object.keys(groupMap)
+        .map(k => groupMap[k])
+        .sort((a, b) => a.localeCompare(b, 'id'));
+
+      const currentVal = this._activeGroupFilter || 'ALL';
+      const opts = ['<option value="ALL">Semua Kelompok</option>'].concat(
+        sortedGroups.map(g => `<option value="${State.escapeHtml(g)}">${State.escapeHtml(g)}</option>`)
+      );
+      sel.innerHTML = opts.join('');
+      const hasCurrent = currentVal === 'ALL' || sortedGroups.some(g => g.toLowerCase() === currentVal.toLowerCase());
+      this._activeGroupFilter = hasCurrent ? currentVal : 'ALL';
+      sel.value = this._activeGroupFilter;
+    },
+
+    filterExpensesByGroup(groupVal) {
+      this._activeGroupFilter = String(groupVal || 'ALL').trim() || 'ALL';
+      this._expensesCurrentPage = 1;
+      const sel = document.getElementById('split-admin-group-filter');
+      if (sel && sel.value !== this._activeGroupFilter) {
+        sel.value = this._activeGroupFilter;
+      }
+      this.applyExpensesFilters();
+    },
+
     filterExpensesByStatus(status) {
       this._activeStatusFilter = status;
       this._expensesCurrentPage = 1;
@@ -613,10 +663,16 @@
     applyExpensesFilters() {
       const all = State.get().expensesList || [];
       const status = this._activeStatusFilter || 'ALL';
+      const groupFilter = this._activeGroupFilter || 'ALL';
       const term = this._currentSearchTerm || '';
-      const myId = State.get().currentUser.user_id;
+      const currentUser = State.get().currentUser;
+      const myId = currentUser.user_id;
+      const isSuperAdmin = currentUser.role === 'SUPER_ADMIN';
 
       let filtered = all.filter(e => {
+        if (isSuperAdmin && groupFilter !== 'ALL') {
+          if (String(e.group_name || '').trim().toLowerCase() !== groupFilter.toLowerCase()) return false;
+        }
         if (status === 'PENDING' && e.my_payment_status !== 'PENDING') return false;
         if (status === 'PAID' && e.my_payment_status !== 'PAID') return false;
         if (status === 'PAYER' && e.payer_user_id !== myId) return false;
@@ -670,7 +726,9 @@
 
       if (emptyState) emptyState.classList.add('hidden');
       const selectedId = State.get().selectedExpenseId;
-      const myId = State.get().currentUser.user_id;
+      const currentUser = State.get().currentUser;
+      const myId = currentUser.user_id;
+      const isSuperAdmin = currentUser.role === 'SUPER_ADMIN';
 
       // Logika Pagination (Maksimal 6 per halaman jika > 6)
       const pageSize = this._expensesPageSize || 6;
@@ -694,28 +752,32 @@
       container.innerHTML = expensesToRender.map(exp => {
         const isSelected = exp.expense_id === selectedId;
         const isPayer = exp.payer_user_id === myId;
+        const isCancelled = String(exp.status || '').toUpperCase() === 'CANCELLED';
         const catLower = String(exp.category || '').toLowerCase();
         const catIcon = catLower.includes('transport') ? 'car' : (catLower.includes('hiburan') ? 'ticket' : (catLower.includes('makan') ? 'utensils' : 'receipt'));
         const safeId = State.escapeJsAttr(exp.expense_id);
         const safeTitle = State.escapeHtml(exp.title);
         const safePayer = State.escapeHtml(exp.payer_name);
         const safeCat = State.escapeHtml(exp.category || 'Makan & Minum');
+        const safeGroup = exp.group_name ? State.escapeHtml(exp.group_name) : '';
 
         return `
-          <div role="button" tabindex="0" aria-pressed="${isSelected ? 'true' : 'false'}" onclick="UI.selectExpense('${safeId}')" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();UI.selectExpense('${safeId}');}" class="px-4 py-3.5 hover:bg-surface cursor-pointer transition-all-fast flex items-center justify-between gap-3 ${isSelected ? 'expense-row-selected' : ''}">
+          <div role="button" tabindex="0" aria-pressed="${isSelected ? 'true' : 'false'}" onclick="UI.selectExpense('${safeId}')" onkeydown="if(event.key==='Enter'||event.key===' '){event.preventDefault();UI.selectExpense('${safeId}');}" class="px-4 py-3.5 hover:bg-surface cursor-pointer transition-all-fast flex items-center justify-between gap-3 ${isSelected ? 'expense-row-selected' : ''} ${isCancelled ? 'opacity-75' : ''}">
             <div class="flex items-center gap-3 flex-1 min-w-0">
               <div class="w-9 h-9 rounded-xl ${isSelected ? 'bg-papaya-light border border-papaya text-papaya' : 'bg-surface border border-divider text-muted'} flex items-center justify-center shrink-0">
                 <i data-lucide="${catIcon}" class="w-4 h-4"></i>
               </div>
               <div class="pr-2 flex-1 min-w-0">
-                <h4 class="text-sm font-bold text-ink leading-snug truncate" title="${safeTitle}">${safeTitle}</h4>
+                <h4 class="text-sm font-bold text-ink leading-snug truncate ${isCancelled ? 'line-through text-muted' : ''}" title="${safeTitle}">${safeTitle}</h4>
                 <p class="text-xs text-muted mt-0.5 truncate">
                   ${isPayer ? '<strong class="text-emerald-600 font-semibold">Anda membayar</strong>' : 'Oleh <strong class="text-ink">' + safePayer + '</strong>'} &middot; ${State.formatDisplayDate(exp.expense_date)}
                 </p>
                 <div class="flex items-center gap-1.5 mt-1.5 flex-wrap">
                   <span class="text-[10px] px-2 py-0.5 rounded-md bg-surface text-muted border border-divider font-medium">${safeCat}</span>
-                  ${exp.my_payment_status === 'PAID' ? '<span class="text-[10px] px-2 py-0.5 rounded-md bg-emerald-50 text-emerald-700 border border-emerald-200 font-bold">Lunas</span>' : ''}
-                  ${exp.my_payment_status === 'PENDING' ? '<span class="text-[10px] px-2 py-0.5 rounded-md bg-papaya-light text-papaya font-bold border border-papaya">Belum Lunas</span>' : ''}
+                  ${(isSuperAdmin && safeGroup) ? `<span class="text-[10px] px-2 py-0.5 rounded-md bg-blue-50 text-blue-700 border border-blue-200 font-semibold">${safeGroup}</span>` : ''}
+                  ${isCancelled ? '<span class="text-[10px] px-2 py-0.5 rounded-md bg-rose-50 text-rose-700 border border-rose-200 font-bold">Dibatalkan</span>' : ''}
+                  ${(!isCancelled && exp.my_payment_status === 'PAID') ? '<span class="text-[10px] px-2 py-0.5 rounded-md bg-emerald-50 text-emerald-700 border border-emerald-200 font-bold">Lunas</span>' : ''}
+                  ${(!isCancelled && exp.my_payment_status === 'PENDING') ? '<span class="text-[10px] px-2 py-0.5 rounded-md bg-papaya-light text-papaya font-bold border border-papaya">Belum Lunas</span>' : ''}
                 </div>
               </div>
             </div>

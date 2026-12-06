@@ -1182,11 +1182,50 @@
       try {
         const res = await API.call('getAdminTableData', { tableName: targetTable });
         this._adminEntityTableData = res;
+        const cleanupBtn = document.getElementById('btn-admin-cleanup-unused-groups');
+        const cleanupLbl = document.getElementById('btn-admin-cleanup-unused-groups-label');
+        if (cleanupBtn) {
+          const unusedCount = Number(res && res.unusedCount) || 0;
+          if (targetTable === 'GROUPS' && unusedCount > 0) {
+            cleanupBtn.classList.remove('hidden');
+            if (cleanupLbl) cleanupLbl.innerText = `Bersihkan Grup Kosong (${unusedCount})`;
+          } else {
+            cleanupBtn.classList.add('hidden');
+          }
+        }
         this.filterAdminEntityTable();
       } catch (err) {
         API.showToast('Gagal memuat tabel: ' + err.message, 'error');
       }
       this.initLucide();
+    },
+
+    async handleCleanupUnusedGroups() {
+      const tableData = this._adminEntityTableData;
+      const unusedCount = Number(tableData && tableData.unusedCount) || 0;
+      if (unusedCount <= 0) {
+        API.showToast('Tidak ada grup kosong yang perlu dibersihkan.', 'info');
+        return;
+      }
+      const confirmed = await this.showConfirmModal({
+        title: 'Bersihkan Grup Tidak Terpakai?',
+        message: `Terdapat ${unusedCount} kelompok di tabel GROUPS yang memiliki 0 anggota aktif. Hapus seluruh grup kosong ini?`,
+        confirmLabel: 'Ya, Bersihkan',
+        danger: true
+      });
+      if (!confirmed) return;
+
+      try {
+        const res = await API.call('cleanupUnusedGroups');
+        const deleted = Number(res && res.deletedCount) || 0;
+        API.showToast(deleted > 0 ? `${deleted} grup kosong berhasil dibersihkan.` : 'Tidak ada grup kosong ditemukan.', 'success');
+        await this.loadAdminEntityTable('GROUPS');
+        if (typeof this.loadPublicGroupsForDatalist === 'function') {
+          this.loadPublicGroupsForDatalist();
+        }
+      } catch (err) {
+        API.showToast('Gagal membersihkan grup kosong: ' + err.message, 'error');
+      }
     },
 
     filterAdminEntityTable(query) {
@@ -1469,6 +1508,7 @@
 
       const container = document.getElementById('admin-dynamic-fields-container');
       container.innerHTML = cols.map((col, idx) => {
+        if (col === 'member_count') return '';
         const isPk = (idx === 0);
         const isTimestamp = (col === 'created_at' || col === 'updated_at');
 
@@ -1514,6 +1554,7 @@
 
       const container = document.getElementById('admin-dynamic-fields-container');
       container.innerHTML = cols.map((col, idx) => {
+        if (col === 'member_count') return '';
         const isPk = (idx === 0);
         const isTimestamp = (col === 'created_at' || col === 'updated_at');
         const val = row[col] !== undefined && row[col] !== null ? String(row[col]) : '';
@@ -1555,7 +1596,7 @@
       let firstErrorCol = null;
 
       cols.forEach(col => {
-        if (col === 'created_at' || col === 'updated_at') return;
+        if (col === 'created_at' || col === 'updated_at' || col === 'member_count') return;
         const isValid = this.validateAdminEntityInput(col, tName);
         if (!isValid) {
           hasError = true;
