@@ -279,7 +279,7 @@
         const timer = setTimeout(() => {
           delete this._pwaBioPending[reqId];
           reject(new Error('Timeout menunggu respon biometrik. Silakan coba lagi.'));
-        }, 65000);
+        }, 35000);
         this._pwaBioPending[reqId] = {
           resolve: (res) => {
             clearTimeout(timer);
@@ -482,7 +482,10 @@
       }
       this._bioBusy = true;
       const loginBtn = document.getElementById('btn-biometric-login');
-      if (loginBtn) loginBtn.disabled = true;
+      if (loginBtn) {
+        loginBtn.disabled = true;
+        loginBtn.innerHTML = '<span class="w-4 h-4 rounded-full border-2 border-papaya border-t-transparent animate-spin inline-block"></span>';
+      }
       try {
         const raw = localStorage.getItem('satubon_biometric_v1');
         if (!raw) throw new Error('Biometrik belum diaktifkan.');
@@ -508,7 +511,10 @@
         } else if (this._pwaBioBridgeSupported) {
           const res = await this._callPwaBiometricBridge('SATUBON_BIO_AUTH', {
             credentialId: saved.credentialId,
-            transports: Array.isArray(saved.transports) ? saved.transports : undefined
+            transports: Array.isArray(saved.transports) ? saved.transports : undefined,
+            userId: (saved.user && saved.user.user_id) || saved.identifier || '',
+            email: saved.email || '',
+            displayName: (saved.user && saved.user.display_name) || ''
           });
           if (!res || !res.ok) throw new Error((res && res.error) || 'Verifikasi biometrik gagal.');
         } else {
@@ -542,7 +548,11 @@
         }
       } finally {
         this._bioBusy = false;
-        if (loginBtn) loginBtn.disabled = false;
+        if (loginBtn) {
+          loginBtn.disabled = false;
+          loginBtn.innerHTML = '<i data-lucide="fingerprint" class="w-5 h-5 text-papaya"></i>';
+          this.initLucide();
+        }
       }
     }
   });
