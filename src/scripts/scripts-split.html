@@ -30,6 +30,7 @@
       participantIds: [],
       participantAssignments: {}, // { [userId]: [ { itemId, qty } ] }
       participantCustomAssignments: {}, // { [userId]: [ customExpId, ... ] }
+      participantCustomUnits: {}, // { [userId]: { [customExpId]: units } }
       participantChecked: {},
       userBreakdowns: {},
       wizardStep: 1, // 1 | 2 | 3
@@ -704,6 +705,7 @@
           </span>
         `;
       }).join('');
+      container.querySelectorAll('textarea').forEach(ta => this.autoGrowTextarea(ta));
     },
 
     addCategoryBillRow(catName, silent = false) {
@@ -780,6 +782,21 @@
       }
       this._refreshCategoryFeeBadges(exp.category);
       this.calculateItemizedLivePreview();
+    },
+
+    autoGrowTextarea(el) {
+      if (!el) return;
+      el.style.height = 'auto';
+      el.style.height = Math.max(30, el.scrollHeight) + 'px';
+    },
+
+    stepCategoryBillRowQty(expId, delta) {
+      const exp = (this._itemizedState.customExpenses || []).find(e => e.id === expId);
+      if (!exp) return;
+      const nextQty = Math.max(1, (parseInt(exp.qty, 10) || 1) + Number(delta || 0));
+      const input = document.getElementById('cexp-qty-input-' + expId);
+      if (input) input.value = nextQty;
+      this.updateCategoryBillRow(expId, 'qty', nextQty);
     },
 
     removeCategoryBillRow(expId) {
@@ -946,22 +963,53 @@
             </div>
 
             <div class="space-y-2">
-              ${rows.map(r => {
+              ${rows.map((r, rIdx) => {
                 if (isQtyPriceCat) {
                   const rowQty = Math.max(1, parseInt(r.qty, 10) || 1);
                   const rowUnit = r.unitPrice !== undefined ? Number(r.unitPrice) || 0 : Math.round((Number(r.amount) || 0) / rowQty);
                   const rowUnitVal = r.unitPriceInput !== undefined && r.unitPriceInput !== '' ? r.unitPriceInput : (rowUnit || '');
-                  const rowSub = Number(r.amount) || (rowQty * rowUnit);
                   return `
-                    <div class="p-2.5 rounded-xl border border-divider bg-canvas space-y-2">
-                      <div class="flex items-center gap-1.5 w-full min-w-0">
-                        <input
-                          type="text"
-                          placeholder="${ph}"
-                          value="${State.escapeHtml(r.name || '')}"
-                          oninput="UI.updateCategoryBillRow('${r.id}', 'name', this.value)"
-                          class="flex-1 min-w-0 px-2.5 py-1.5 text-xs font-semibold rounded-lg border border-divider bg-surface focus:bg-canvas focus:border-papaya focus:outline-none text-ink"
-                        />
+                    <div class="p-2 rounded-xl border border-divider bg-canvas hover:border-papaya/50 transition-all-fast">
+                      <!-- Single-Line Row: Nama Item (Wrap Text) + Qty Stepper + Harga + Hapus (Tanpa Subtotal Baris) -->
+                      <div class="flex items-start gap-1.5 sm:gap-2 w-full min-w-0">
+                        <textarea
+                          rows="1"
+                          placeholder="Nama item #${rIdx + 1}..."
+                          oninput="UI.autoGrowTextarea(this); UI.updateCategoryBillRow('${r.id}', 'name', this.value)"
+                          class="flex-1 min-w-0 px-2.5 py-1.5 text-xs font-semibold rounded-lg border border-divider bg-surface focus:bg-canvas focus:border-papaya focus:outline-none text-ink resize-none overflow-hidden whitespace-normal break-words leading-snug"
+                        >${State.escapeHtml(r.name || '')}</textarea>
+
+                        <!-- Stepper Qty Ringkas -->
+                        <div class="flex items-center border border-divider rounded-lg bg-surface overflow-hidden shrink-0">
+                          <button type="button" onclick="UI.stepCategoryBillRowQty('${r.id}', -1)" class="px-1.5 py-1.5 hover:bg-canvas text-muted hover:text-ink transition-all-fast cursor-pointer" aria-label="Kurangi jumlah">
+                            <i data-lucide="minus" class="w-3 h-3"></i>
+                          </button>
+                          <input
+                            type="number"
+                            id="cexp-qty-input-${r.id}"
+                            min="1"
+                            value="${rowQty}"
+                            oninput="UI.updateCategoryBillRow('${r.id}', 'qty', this.value)"
+                            class="w-7 text-center text-xs font-bold font-mono-num bg-transparent focus:outline-none border-x border-divider text-ink"
+                          />
+                          <button type="button" onclick="UI.stepCategoryBillRowQty('${r.id}', 1)" class="px-1.5 py-1.5 hover:bg-canvas text-muted hover:text-ink transition-all-fast cursor-pointer" aria-label="Tambah jumlah">
+                            <i data-lucide="plus" class="w-3 h-3"></i>
+                          </button>
+                        </div>
+
+                        <!-- Harga Satuan -->
+                        <div class="relative w-24 sm:w-32 shrink-0">
+                          <span class="text-[10px] font-bold text-muted absolute left-2 top-1/2 -translate-y-1/2">Rp</span>
+                          <input
+                            type="text"
+                            placeholder="Harga"
+                            value="${State.escapeHtml(rowUnitVal)}"
+                            oninput="UI.updateCategoryBillRow('${r.id}', 'unitPriceFormula', this.value)"
+                            class="w-full pl-6 pr-2 py-1.5 text-xs font-bold font-mono-num rounded-lg border border-divider bg-surface focus:bg-canvas focus:border-papaya focus:outline-none text-ink text-right"
+                          />
+                        </div>
+
+                        <!-- Hapus Baris -->
                         <button
                           type="button"
                           onclick="UI.removeCategoryBillRow('${r.id}')"
@@ -972,47 +1020,17 @@
                           <i data-lucide="x" class="w-3.5 h-3.5"></i>
                         </button>
                       </div>
-                      <div class="flex items-center gap-2 w-full min-w-0">
-                        <div class="w-20 shrink-0">
-                          <label class="block text-[9px] font-bold uppercase text-muted mb-0.5">Qty</label>
-                          <input
-                            type="number"
-                            min="1"
-                            step="1"
-                            value="${rowQty}"
-                            oninput="UI.updateCategoryBillRow('${r.id}', 'qty', this.value)"
-                            class="w-full px-2 py-1.5 text-xs font-bold font-mono-num rounded-lg border border-divider bg-surface focus:bg-canvas focus:border-papaya focus:outline-none text-ink text-center"
-                          />
-                        </div>
-                        <div class="flex-1 min-w-0">
-                          <label class="block text-[9px] font-bold uppercase text-muted mb-0.5">Harga Satuan</label>
-                          <div class="relative">
-                            <span class="text-[10px] font-bold text-muted absolute left-2.5 top-1/2 -translate-y-1/2">Rp</span>
-                            <input
-                              type="text"
-                              placeholder="0"
-                              value="${State.escapeHtml(rowUnitVal)}"
-                              oninput="UI.updateCategoryBillRow('${r.id}', 'unitPriceFormula', this.value)"
-                              class="w-full pl-7 pr-2.5 py-1.5 text-xs font-bold font-mono-num rounded-lg border border-divider bg-surface focus:bg-canvas focus:border-papaya focus:outline-none text-ink text-right"
-                            />
-                          </div>
-                        </div>
-                        <div class="text-right shrink-0 min-w-[72px] pt-3">
-                          <span id="cexp-row-subtotal-${r.id}" class="text-xs font-extrabold font-mono-num text-ink">${State.formatCurrency(rowSub)}</span>
-                        </div>
-                      </div>
                     </div>
                   `;
                 }
                 return `
-                  <div class="flex items-center gap-1.5 sm:gap-2 w-full min-w-0">
-                    <input
-                      type="text"
+                  <div class="flex items-start gap-1.5 sm:gap-2 w-full min-w-0">
+                    <textarea
+                      rows="1"
                       placeholder="${ph}"
-                      value="${State.escapeHtml(r.name || '')}"
-                      oninput="UI.updateCategoryBillRow('${r.id}', 'name', this.value)"
-                      class="flex-1 min-w-0 px-2.5 py-2 text-xs font-semibold rounded-lg border border-divider bg-canvas focus:border-papaya focus:outline-none text-ink"
-                    />
+                      oninput="UI.autoGrowTextarea(this); UI.updateCategoryBillRow('${r.id}', 'name', this.value)"
+                      class="flex-1 min-w-0 px-2.5 py-2 text-xs font-semibold rounded-lg border border-divider bg-canvas focus:border-papaya focus:outline-none text-ink resize-none overflow-hidden whitespace-normal break-words leading-snug"
+                    >${State.escapeHtml(r.name || '')}</textarea>
                     <div class="relative w-28 sm:w-36 shrink-0">
                       <span class="text-[10px] font-bold text-muted absolute left-2.5 top-1/2 -translate-y-1/2">Rp</span>
                       <input
@@ -1153,6 +1171,7 @@
           </div>
         `;
       }).join('');
+      container.querySelectorAll('textarea').forEach(ta => this.autoGrowTextarea(ta));
     },
 
     toggleCustomExpenseAllParticipants(expId) {
@@ -1641,6 +1660,7 @@
         const isMe = (uid === myId);
         return `<option value="${uid}" ${uid === currentPayer ? 'selected' : ''}>${name}${isMe ? ' (Saya)' : ''}</option>`;
       }).join('');
+      container.querySelectorAll('textarea').forEach(ta => this.autoGrowTextarea(ta));
     },
 
     handlePayerChange(val) {

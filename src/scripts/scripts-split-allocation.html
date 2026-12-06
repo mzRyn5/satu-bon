@@ -130,6 +130,84 @@
       this.initLucide();
     },
 
+    setCustomExpenseAllocationMode(expId, mode) {
+      const exp = (this._itemizedState.customExpenses || []).find(e => e.id === expId);
+      if (!exp) return;
+      exp.allocMode = (mode === 'UNIT') ? 'UNIT' : 'EQUAL';
+      if (exp.allocMode === 'UNIT') {
+        if (!this._itemizedState.participantCustomUnits) this._itemizedState.participantCustomUnits = {};
+        if (!exp.unitTotal || exp.unitTotal < 1) {
+          exp.unitTotal = Math.max(1, parseInt(exp.qty, 10) || 1);
+        }
+      }
+      this.renderMenuAllocationCards();
+      this.calculateItemizedLivePreview();
+      this.initLucide();
+    },
+
+    stepCustomExpenseParticipantUnit(expId, userId, delta) {
+      const exp = (this._itemizedState.customExpenses || []).find(e => e.id === expId);
+      if (!exp) return;
+      exp.allocMode = 'UNIT';
+      const maxUnits = Math.max(1, parseInt(exp.unitTotal, 10) || parseInt(exp.qty, 10) || 1);
+      if (!this._itemizedState.participantCustomUnits) this._itemizedState.participantCustomUnits = {};
+      if (!this._itemizedState.participantCustomUnits[userId]) this._itemizedState.participantCustomUnits[userId] = {};
+
+      const activeIds = this._itemizedState.participantIds || [];
+      let totalAssigned = 0;
+      activeIds.forEach(uid => {
+        totalAssigned += Number((this._itemizedState.participantCustomUnits[uid] && this._itemizedState.participantCustomUnits[uid][expId]) || 0);
+      });
+
+      const currentQty = Number(this._itemizedState.participantCustomUnits[userId][expId] || 0);
+      if (delta > 0) {
+        if (totalAssigned >= maxUnits) {
+          API.showToast(`Seluruh ${maxUnits} unit "${exp.name || exp.category}" sudah terbagi.`, 'info');
+          return;
+        }
+        this._itemizedState.participantCustomUnits[userId][expId] = currentQty + 1;
+      } else if (delta < 0 && currentQty > 0) {
+        this._itemizedState.participantCustomUnits[userId][expId] = currentQty - 1;
+        if (this._itemizedState.participantCustomUnits[userId][expId] <= 0) {
+          delete this._itemizedState.participantCustomUnits[userId][expId];
+        }
+      }
+      this.renderMenuAllocationCards();
+      this.calculateItemizedLivePreview();
+      this.initLucide();
+    },
+
+    setCustomExpenseParticipantUnit(expId, userId, rawVal) {
+      const exp = (this._itemizedState.customExpenses || []).find(e => e.id === expId);
+      if (!exp) return;
+      exp.allocMode = 'UNIT';
+      const maxUnits = Math.max(1, parseInt(exp.unitTotal, 10) || parseInt(exp.qty, 10) || 1);
+      if (!this._itemizedState.participantCustomUnits) this._itemizedState.participantCustomUnits = {};
+      if (!this._itemizedState.participantCustomUnits[userId]) this._itemizedState.participantCustomUnits[userId] = {};
+
+      const activeIds = this._itemizedState.participantIds || [];
+      let otherAssigned = 0;
+      activeIds.forEach(uid => {
+        if (uid === userId) return;
+        otherAssigned += Number((this._itemizedState.participantCustomUnits[uid] && this._itemizedState.participantCustomUnits[uid][expId]) || 0);
+      });
+
+      const available = Math.max(0, maxUnits - otherAssigned);
+      let nextQty = Math.max(0, Math.round(Number(rawVal) || 0));
+      if (nextQty > available) {
+        nextQty = available;
+        API.showToast(`Maksimal sisa ${available} unit untuk "${exp.name || exp.category}".`, 'info');
+      }
+      if (nextQty <= 0) {
+        delete this._itemizedState.participantCustomUnits[userId][expId];
+      } else {
+        this._itemizedState.participantCustomUnits[userId][expId] = nextQty;
+      }
+      this.renderMenuAllocationCards();
+      this.calculateItemizedLivePreview();
+      this.initLucide();
+    },
+
     toggleCustomExpenseParticipantPill(expId, userId) {
       if (!this._itemizedState.participantCustomAssignments) {
         this._itemizedState.participantCustomAssignments = {};
@@ -489,9 +567,9 @@
           <div class="p-3.5 rounded-xl border border-divider bg-surface space-y-2.5 transition-all-fast">
             <div class="flex flex-wrap items-start justify-between gap-2">
               <div class="min-w-0 flex-1">
-                <div class="text-xs sm:text-sm font-bold text-ink flex items-center gap-1.5">
+                <div class="text-xs sm:text-sm font-bold text-ink flex items-start gap-1.5">
                   <span class="text-[10px] font-mono-num font-bold text-papaya bg-papaya-light border border-papaya px-1.5 py-0.2 rounded shrink-0">#${idx + 1}</span>
-                  <span class="truncate">${it.name || 'Item'}</span>
+                  <span class="min-w-0 flex-1 whitespace-normal break-words leading-snug">${State.escapeHtml(it.name || 'Item')}</span>
                 </div>
                 <div class="text-[11px] font-mono-num text-muted mt-0.5 flex items-center gap-2 flex-wrap">
                   <span>Total ${State.formatCurrency(itemTotal)}</span>
@@ -506,27 +584,61 @@
       }).join('');
 
       const customCardsHtml = customEligible.map(exp => {
-        const takers = allParticipants.filter(p => (this._itemizedState.participantCustomAssignments[p.user_id] || []).includes(exp.id));
-        const perOrg = takers.length > 0 ? Math.floor((exp.amount || 0) / takers.length) : 0;
-        const isAllSelected = (takers.length === allParticipants.length && allParticipants.length > 0);
-        const badge = takers.length > 0
-          ? `<span class="px-2 py-0.5 rounded-md text-[10px] font-mono-num font-bold bg-emerald-500/15 text-emerald-600 border border-emerald-500/30 shrink-0">${takers.length > 1 ? `Patungan ${takers.length} org · ${State.formatCurrency(perOrg)}` : `1 org · ${State.formatCurrency(exp.amount || 0)}`}</span>`
-          : `<span class="px-2 py-0.5 rounded-md text-[10px] font-bold bg-amber-500/15 text-amber-600 border border-amber-500/30 shrink-0">Pilih penanggung</span>`;
+        const isQtyCat = typeof this._isQtyPriceCategory === 'function' && this._isQtyPriceCategory(exp.category);
+        const expQty = Math.max(1, parseInt(exp.qty, 10) || 1);
+        const isUnitMode = isQtyCat && (exp.allocMode === 'UNIT' || (exp.allocMode !== 'EQUAL' && expQty > 1));
+        const unitTotal = isUnitMode ? Math.max(1, parseInt(exp.unitTotal, 10) || expQty) : 1;
+        const unitsMap = this._itemizedState.participantCustomUnits || {};
 
-        return `
-          <div class="p-3.5 rounded-xl border border-divider bg-surface space-y-2.5 transition-all-fast">
-            <div class="flex items-start justify-between gap-2">
-              <div class="min-w-0">
-                <div class="text-xs sm:text-sm font-bold text-ink flex items-center gap-1.5">
-                  <span class="text-[10px] font-bold text-papaya bg-papaya-light border border-papaya px-1.5 py-0.2 rounded shrink-0">${exp.category}</span>
-                  <span class="truncate">${State.escapeHtml(exp.name || exp.category)}</span>
-                </div>
-                <div class="text-[11px] font-mono-num text-muted mt-0.5 flex items-center gap-2 flex-wrap">
-                  <span>Total ${State.formatCurrency(exp.amount || 0)}</span>
-                  ${badge}
-                </div>
-              </div>
+        let badge = '';
+        let bodyHtml = '';
+
+        if (isUnitMode) {
+          let assignedUnits = 0;
+          allParticipants.forEach(p => {
+            assignedUnits += Number((unitsMap[p.user_id] && unitsMap[p.user_id][exp.id]) || 0);
+          });
+          if (assignedUnits === unitTotal) {
+            badge = `<span class="px-2 py-0.5 rounded-md text-[10px] font-mono-num font-bold bg-emerald-500/15 text-emerald-600 border border-emerald-500/30 shrink-0">${assignedUnits}/${unitTotal} Unit</span>`;
+          } else if (assignedUnits < unitTotal) {
+            badge = `<span class="px-2 py-0.5 rounded-md text-[10px] font-mono-num font-bold bg-amber-500/15 text-amber-600 border border-amber-500/30 shrink-0">Sisa ${unitTotal - assignedUnits} dari ${unitTotal} unit</span>`;
+          } else {
+            badge = `<span class="px-2 py-0.5 rounded-md text-[10px] font-mono-num font-bold bg-rose-500/15 text-rose-600 border border-rose-500/30 shrink-0">Lebih ${assignedUnits - unitTotal} unit</span>`;
+          }
+
+          bodyHtml = `
+            <div class="flex flex-wrap items-center gap-1.5 pt-2 border-t border-divider">
+              ${allParticipants.map(p => {
+                const myUnits = Number((unitsMap[p.user_id] && unitsMap[p.user_id][exp.id]) || 0);
+                const isSelected = myUnits > 0;
+                return `
+                  <div class="inline-flex items-center rounded-lg border overflow-hidden transition-all-fast ${isSelected ? 'border-papaya bg-papaya-light' : 'border-divider bg-canvas'}">
+                    <button type="button" onclick="UI.stepCustomExpenseParticipantUnit('${exp.id}', '${p.user_id}', -1)" class="px-2 py-1.5 text-xs font-bold text-muted hover:text-ink hover:bg-surface cursor-pointer" aria-label="Kurangi unit">−</button>
+                    <span class="pl-2 pr-1 py-1 text-xs font-bold text-ink truncate max-w-[90px]">${State.escapeHtml(p.display_name)}</span>
+                    <input
+                      type="number"
+                      min="0"
+                      max="${unitTotal}"
+                      value="${myUnits}"
+                      onchange="UI.setCustomExpenseParticipantUnit('${exp.id}', '${p.user_id}', this.value)"
+                      aria-label="Jumlah unit ${State.escapeHtml(p.display_name)}"
+                      class="w-10 px-1 py-1 text-center text-xs font-bold font-mono-num bg-transparent text-ink focus:outline-none focus:bg-canvas rounded"
+                    />
+                    <button type="button" onclick="UI.stepCustomExpenseParticipantUnit('${exp.id}', '${p.user_id}', 1)" class="px-2 py-1.5 text-xs font-bold text-papaya hover:bg-surface cursor-pointer" aria-label="Tambah unit">+</button>
+                  </div>
+                `;
+              }).join('')}
             </div>
+          `;
+        } else {
+          const takers = allParticipants.filter(p => (this._itemizedState.participantCustomAssignments[p.user_id] || []).includes(exp.id));
+          const perOrg = takers.length > 0 ? Math.floor((exp.amount || 0) / takers.length) : 0;
+          const isAllSelected = (takers.length === allParticipants.length && allParticipants.length > 0);
+          badge = takers.length > 0
+            ? `<span class="px-2 py-0.5 rounded-md text-[10px] font-mono-num font-bold bg-emerald-500/15 text-emerald-600 border border-emerald-500/30 shrink-0">${takers.length > 1 ? `Patungan ${takers.length} org · ${State.formatCurrency(perOrg)}` : `1 org · ${State.formatCurrency(exp.amount || 0)}`}</span>`
+            : `<span class="px-2 py-0.5 rounded-md text-[10px] font-bold bg-amber-500/15 text-amber-600 border border-amber-500/30 shrink-0">Pilih teman</span>`;
+
+          bodyHtml = `
             <div class="flex flex-wrap items-center gap-1.5 pt-2 border-t border-divider">
               <button
                 type="button"
@@ -551,6 +663,32 @@
                 `;
               }).join('')}
             </div>
+          `;
+        }
+
+        const modeToggleHtml = isQtyCat ? `
+          <div class="p-0.5 rounded-lg bg-canvas border border-divider inline-flex items-center gap-0.5 text-[10px] shrink-0">
+            <button type="button" onclick="UI.setCustomExpenseAllocationMode('${exp.id}', 'EQUAL')" class="px-2 py-0.5 rounded-md font-bold cursor-pointer transition-all-fast ${!isUnitMode ? 'bg-papaya-light text-papaya' : 'text-muted hover:text-ink'}">Bagi Rata</button>
+            <button type="button" onclick="UI.setCustomExpenseAllocationMode('${exp.id}', 'UNIT')" class="px-2 py-0.5 rounded-md font-bold cursor-pointer transition-all-fast ${isUnitMode ? 'bg-papaya-light text-papaya' : 'text-muted hover:text-ink'}">Per Unit</button>
+          </div>
+        ` : '';
+
+        return `
+          <div class="p-3.5 rounded-xl border border-divider bg-surface space-y-2.5 transition-all-fast">
+            <div class="flex flex-wrap items-start justify-between gap-2">
+              <div class="min-w-0 flex-1">
+                <div class="text-xs sm:text-sm font-bold text-ink flex items-start gap-1.5">
+                  <span class="text-[10px] font-bold text-papaya bg-papaya-light border border-papaya px-1.5 py-0.2 rounded shrink-0">${State.escapeHtml(exp.category)}</span>
+                  <span class="min-w-0 flex-1 whitespace-normal break-words leading-snug">${State.escapeHtml(exp.name || exp.category)}</span>
+                </div>
+                <div class="text-[11px] font-mono-num text-muted mt-0.5 flex items-center gap-2 flex-wrap">
+                  <span>Total ${State.formatCurrency(exp.amount || 0)}</span>
+                  ${badge}
+                </div>
+              </div>
+              ${modeToggleHtml}
+            </div>
+            ${bodyHtml}
           </div>
         `;
       }).join('');
@@ -1479,6 +1617,44 @@
       customExpenses.forEach(exp => {
         const amt = Number(exp.amount) || 0;
         if (amt <= 0) return;
+
+        const isQtyCat = typeof this._isQtyPriceCategory === 'function' && this._isQtyPriceCategory(exp.category);
+        const expQty = Math.max(1, parseInt(exp.qty, 10) || 1);
+        const isUnitMode = isQtyCat && (exp.allocMode === 'UNIT' || (exp.allocMode !== 'EQUAL' && expQty > 1));
+
+        if (isUnitMode) {
+          const unitTotal = Math.max(1, parseInt(exp.unitTotal, 10) || expQty);
+          const unitsMap = this._itemizedState.participantCustomUnits || {};
+          const unitTakers = activeUids.filter(uid => Number((unitsMap[uid] && unitsMap[uid][exp.id]) || 0) > 0);
+          const assignedTotal = unitTakers.reduce((s, uid) => s + Number(unitsMap[uid][exp.id] || 0), 0);
+
+          if (unitTakers.length === 0 || assignedTotal !== unitTotal) {
+            customExpensesUnallocated = true;
+            unallocatedExpName = exp.name || exp.category;
+          }
+
+          if (unitTakers.length === 0) return;
+
+          const sumFloor = unitTakers.reduce((s, uid) => s + Math.floor((Number(unitsMap[uid][exp.id]) / unitTotal) * amt), 0);
+          const remTargetUid = unitTakers.includes(payerId) ? payerId : unitTakers[0];
+          const rem = assignedTotal === unitTotal ? (amt - sumFloor) : 0;
+
+          unitTakers.forEach(tUid => {
+            const myUnits = Number(unitsMap[tUid][exp.id] || 0);
+            const myExpShare = Math.floor((myUnits / unitTotal) * amt) + (tUid === remTargetUid ? rem : 0);
+            if (participantShares[tUid]) {
+              const baseLabel = exp.name || exp.category;
+              const displayLabel = myUnits > 1 ? `${myUnits}x ${baseLabel}` : baseLabel;
+              participantShares[tUid].otherShares.push({
+                name: displayLabel,
+                amount: myExpShare,
+                category: exp.category
+              });
+              participantShares[tUid].otherShareTotal += myExpShare;
+            }
+          });
+          return;
+        }
 
         let takers = [];
         if (exp.splitMethod === 'ALL') {

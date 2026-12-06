@@ -794,15 +794,14 @@
 
         return `
           <div class="p-2 rounded-xl border border-divider bg-surface hover:border-papaya/50 transition-all-fast space-y-1.5" id="bill-item-row-${it.id}">
-            <!-- Single-Line Row: Nama Menu + Qty Stepper + Harga + Hapus -->
-            <div class="flex items-center gap-1.5 sm:gap-2 w-full min-w-0">
-              <input 
-                type="text" 
-                placeholder="Nama menu #${idx + 1}..." 
-                value="${State.escapeHtml(it.name || '')}" 
-                oninput="UI.updateBillItem('${it.id}', 'name', this.value)" 
-                class="flex-1 min-w-0 px-2.5 py-1.5 text-xs font-semibold rounded-lg border border-divider bg-canvas focus:border-papaya focus:outline-none text-ink"
-              />
+            <!-- Single-Line Row: Nama Menu (Wrap Text) + Qty Stepper + Harga + Hapus (Tanpa Subtotal Baris) -->
+            <div class="flex items-start gap-1.5 sm:gap-2 w-full min-w-0">
+              <textarea
+                rows="1"
+                placeholder="Nama menu #${idx + 1}..."
+                oninput="UI.autoGrowTextarea(this); UI.updateBillItem('${it.id}', 'name', this.value)"
+                class="flex-1 min-w-0 px-2.5 py-1.5 text-xs font-semibold rounded-lg border border-divider bg-canvas focus:border-papaya focus:outline-none text-ink resize-none overflow-hidden whitespace-normal break-words leading-snug"
+              >${State.escapeHtml(it.name || '')}</textarea>
 
               <!-- Stepper Qty Ringkas -->
               <div class="flex items-center border border-divider rounded-lg bg-canvas overflow-hidden shrink-0">
@@ -834,11 +833,6 @@
                 />
               </div>
 
-              <!-- Subtotal Desktop (Compact) -->
-              <span id="item-subtotal-${it.id}" class="hidden sm:inline-block w-20 text-right text-xs font-bold font-mono-num text-ink shrink-0 truncate">
-                ${State.formatCurrency(lineSubtotal)}
-              </span>
-
               <!-- Hapus Baris -->
               <button type="button" onclick="UI.removeBillItem('${it.id}')" class="text-muted hover:text-rose-500 p-1.5 rounded-lg hover:bg-canvas transition-all-fast shrink-0 cursor-pointer" title="Hapus Menu" aria-label="Hapus Menu">
                 <i data-lucide="x" class="w-3.5 h-3.5"></i>
@@ -854,6 +848,9 @@
           </div>
         `;
       }).join('');
+      container.querySelectorAll('textarea').forEach(ta => {
+        if (typeof this.autoGrowTextarea === 'function') this.autoGrowTextarea(ta);
+      });
       this.initLucide();
     }
   });
