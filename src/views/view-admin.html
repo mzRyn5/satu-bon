@@ -146,7 +146,6 @@
         <div class="flex items-center justify-between gap-2">
           <div class="min-w-0">
             <h3 class="text-xs font-bold text-ink uppercase tracking-wider">Tren Transaksi 6 Bulan Terakhir</h3>
-            <p class="text-[11px] text-muted">Volume nominal dan jumlah bon aktif per bulan</p>
           </div>
           <span class="px-2 py-0.5 rounded-md text-[10px] font-bold bg-surface border border-divider text-muted shrink-0">6 Bulan</span>
         </div>
@@ -159,7 +158,6 @@
         <div class="flex items-center justify-between">
           <div>
             <h3 class="text-xs font-bold text-ink uppercase tracking-wider">Distribusi Kategori</h3>
-            <p class="text-[11px] text-muted">Proporsi nominal berdasarkan kategori biaya</p>
           </div>
         </div>
         <div id="admin-chart-category-breakdown" class="space-y-2.5">
@@ -256,7 +254,6 @@
     <div class="bg-canvas border border-divider rounded-2xl p-4 shadow-sm flex items-center justify-between gap-2">
       <div class="min-w-0">
         <h3 class="text-xs font-bold text-coffee uppercase tracking-wide">Jejak Audit Aktivitas Sistem</h3>
-        <p class="text-[11px] text-muted">Merekam setiap aksi administratif, perubahan role, dan manipulasi data entitas.</p>
       </div>
     </div>
 
@@ -303,7 +300,6 @@
                 Zona Kritis Super Admin
               </span>
             </div>
-            <p class="text-xs text-muted mt-0.5">Kosongkan seluruh data transaksi dan akun umum, dengan mempertahankan akun Super Admin</p>
           </div>
         </div>
       </div>
@@ -317,10 +313,12 @@
             <span>Data yang Akan Dihapus / Dikosongkan:</span>
           </div>
           <ul class="space-y-1 text-red-900/80 pl-5 list-disc text-[11px]">
-            <li><strong>EXPENSES:</strong> Seluruh riwayat transaksi bon & struk</li>
-            <li><strong>EXPENSE_ITEMS:</strong> Seluruh rincian item menu makanan/minuman</li>
-            <li><strong>EXPENSE_SHARES:</strong> Seluruh pembagian porsi & hitungan pajak</li>
-            <li><strong>SETTLEMENTS:</strong> Seluruh bukti transfer dan pelunasan</li>
+            <li><strong>EXPENSES:</strong> Seluruh riwayat transaksi bon, rincian item, &amp; biaya opsional</li>
+            <li><strong>EXPENSE_SHARES:</strong> Seluruh pembagian porsi peserta bon</li>
+            <li><strong>REIMBURSEMENTS:</strong> Seluruh catatan tagihan, status pelunasan, &amp; bukti transfer</li>
+            <li><strong>BANK_ACCOUNTS:</strong> Seluruh data rekening bank &amp; e-wallet</li>
+            <li><strong>GROUPS:</strong> Seluruh daftar master kelompok patungan</li>
+            <li><strong>DEVICE_CREDENTIALS:</strong> Seluruh kredensial login biometrik perangkat</li>
             <li><strong>AUDIT_LOGS:</strong> Seluruh jejak riwayat aktivitas sistem</li>
             <li><strong>USERS:</strong> Seluruh akun pengguna biasa (ber-role <code>USER</code>)</li>
           </ul>
@@ -330,12 +328,12 @@
         <div class="p-4 rounded-xl bg-emerald-50/70 border border-emerald-200 space-y-2">
           <div class="font-bold text-emerald-800 flex items-center gap-1.5">
             <i data-lucide="shield-check" class="w-4 h-4 text-emerald-600"></i>
-            <span>Data yang Tetap Dilindungi & Dipertahankan:</span>
+            <span>Data yang Tetap Dilindungi &amp; Dipertahankan:</span>
           </div>
           <ul class="space-y-1 text-emerald-900/80 pl-5 list-disc text-[11px]">
-            <li><strong>Akun Super Admin:</strong> Seluruh akun ber-role <code>SUPER_ADMIN</code> tetap utuh (email, kata sandi terenkripsi, & profil tidak dihapus)</li>
-            <li><strong>Struktur Database:</strong> 6 Tabel spreadsheet tetap utuh beserta baris header kolomnya</li>
-            <li><strong>Koneksi & Sesi:</strong> Hak akses konsol admin tetap aktif setelah pembersihan</li>
+            <li><strong>Akun Super Admin:</strong> Seluruh akun ber-role <code>SUPER_ADMIN</code> tetap utuh (email, kata sandi terenkripsi, &amp; profil tidak dihapus)</li>
+            <li><strong>Struktur 8 Tabel Spreadsheet:</strong> Seluruh 8 sheet database tetap utuh beserta baris header kolomnya</li>
+            <li><strong>Konfigurasi Sistem &amp; Sesi:</strong> Script Properties (Google OAuth, Gemini AI OCR) &amp; hak akses konsol admin tetap aktif</li>
           </ul>
         </div>
       </div>
@@ -389,7 +387,6 @@
           </div>
           <div class="min-w-0">
             <h3 class="text-sm font-bold text-coffee">Konfigurasi Tambahan: Google OAuth 2.0 Client ID</h3>
-            <p class="text-[11px] text-muted">Integrasi Google Sign-In Resmi untuk akses 1-klik pengguna</p>
           </div>
         </div>
         <span id="admin-google-status-badge" class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-amber-100 text-amber-800 border border-amber-300 shrink-0">
@@ -442,7 +439,6 @@
           </div>
           <div class="min-w-0">
             <h3 class="text-sm font-bold text-coffee">Konfigurasi Gemini AI OCR (Scan Struk)</h3>
-            <p class="text-[11px] text-muted">Default <code>gemini-3.5-flash-lite</code> (Free Tier Tercepat) dengan fallback otomatis &amp; auto-discovery</p>
           </div>
         </div>
         <span id="admin-gemini-status-badge" class="px-2 py-0.5 rounded-full text-[10px] font-bold bg-amber-100 text-amber-800 border border-amber-300 shrink-0">
@@ -536,7 +532,6 @@
           </div>
           <div>
             <h3 id="modal-admin-user-title" class="text-sm font-bold text-coffee">Tambah Pengguna Baru</h3>
-            <p class="text-[11px] text-muted">Atur data profil dan hak akses role akun</p>
           </div>
         </div>
         <button onclick="UI.closeModal('modal-admin-user')" class="p-1 rounded-lg text-muted hover:text-coffee hover:bg-surface">
@@ -659,7 +654,6 @@
           </div>
           <div>
             <h3 class="text-sm font-bold text-red-700">Konfirmasi Kritis Reset Database</h3>
-            <p class="text-[11px] text-muted">Tindakan ini permanen dan tidak dapat dibatalkan</p>
           </div>
         </div>
         <button type="button" onclick="UI.closeResetDatabaseModal()" class="p-1.5 rounded-lg text-muted hover:text-coffee hover:bg-surface transition-all">

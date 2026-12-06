@@ -978,3 +978,24 @@ test('Mobile/PWA Fixed Flex App-Shell, Zero-Overlap Bottom Nav, Hidden Scrollbar
   assert.ok(adminHtml.includes('id="admin-audit-cards-mobile"') && adminJs.includes("document.getElementById('admin-audit-cards-mobile')"), 'Audit Trail must render mobile card view');
   assert.ok(studioJs.includes('font-mono text-ink break-all leading-snug'), 'Database Studio mobile cards must wrap long unbroken strings cleanly');
 });
+
+test('Detail Bon Per-Category Grouping, Updated 8-Table Reset DB Info & Clean Admin Panel Headers', () => {
+  const expensesJs = fs.readFileSync(path.join(process.cwd(), 'src/scripts/scripts-expenses.html'), 'utf8');
+  const adminHtml = fs.readFileSync(path.join(process.cwd(), 'src/views/view-admin.html'), 'utf8');
+
+  // 1. Detail Bon groups both default items & other_expenses/custom_expenses + fees per category
+  assert.ok(expensesJs.includes('const ensureBillCatGroup = (catName) =>') && expensesJs.includes('<span>Rincian Tagihan:</span>'), 'Detail Bon must group bill items and fees by category');
+  assert.ok(expensesJs.includes('${g.items.length} Item') && expensesJs.includes('State.formatCurrency(catNetTotal)'), 'Detail Bon category header must show item count badge and category subtotal');
+
+  // 2. Admin Reset Database reflects actual 8 tables (no legacy EXPENSE_ITEMS / SETTLEMENTS / 6 Tabel)
+  ['EXPENSES', 'EXPENSE_SHARES', 'REIMBURSEMENTS', 'BANK_ACCOUNTS', 'GROUPS', 'DEVICE_CREDENTIALS', 'AUDIT_LOGS', 'USERS'].forEach(tbl => {
+    assert.ok(adminHtml.includes(`<strong>${tbl}:</strong>`), `Reset Database info must list actual table ${tbl}`);
+  });
+  assert.ok(!adminHtml.includes('EXPENSE_ITEMS') && !adminHtml.includes('SETTLEMENTS') && !adminHtml.includes('6 Tabel spreadsheet'), 'Reset Database info must not contain outdated legacy table names');
+
+  // 3. Admin Panel header/title subtitles removed while preserving instructional guide boxes
+  assert.ok(!adminHtml.includes('Volume nominal dan jumlah bon aktif per bulan'), 'Overview chart subtitle must be removed');
+  assert.ok(!adminHtml.includes('Merekam setiap aksi administratif, perubahan role'), 'Audit Trail subtitle must be removed');
+  assert.ok(!adminHtml.includes('Integrasi Google Sign-In Resmi untuk akses 1-klik pengguna'), 'Google OAuth card subtitle must be removed');
+  assert.ok(adminHtml.includes('Cara Mendapatkan Google Client ID:'), 'Instructional guide boxes in Reset Database tab must be preserved');
+});

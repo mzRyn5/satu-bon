@@ -1015,58 +1015,176 @@
         const isCreatorOrAdmin = (exp.created_by_user_id === myId) || (State.get().currentUser.role === 'SUPER_ADMIN');
         const isPayer = (exp.payer_user_id === myId);
 
-        // Parse rincian itemized jika bon menggunakan split per item
+        // Parse & kelompokkan seluruh rincian tagihan (item + pajak/service/diskon) per kategori
         let itemizedBreakdownHtml = '';
         let parsedBreakdown = null;
         try {
           if (exp.formula_inputs_json) {
             parsedBreakdown = JSON.parse(exp.formula_inputs_json);
-            if (parsedBreakdown.items && parsedBreakdown.items.length > 0) {
-              const itemsListHtml = parsedBreakdown.items.map(it => `
-                <div class="flex items-start justify-between gap-2.5 text-xs py-1 border-b border-divider/60">
-                  <span class="min-w-0 flex-1 whitespace-normal break-words leading-snug text-ink font-medium">${Number(it.qty) || 1}x ${State.escapeHtml(it.name)} <span class="text-muted text-[10px]">@${State.formatCurrency(it.price)}</span></span>
-                  <span class="font-bold text-coffee tabular-nums shrink-0 whitespace-nowrap">${State.formatCurrency(it.subtotal || (it.price * it.qty))}</span>
-                </div>
-              `).join('');
+            const billCatGroupsMap = {};
+            const billCatOrder = [];
+            const ensureBillCatGroup = (catName) => {
+              const key = String(catName || 'Lainnya').trim() || 'Lainnya';
+              if (!billCatGroupsMap[key]) {
+                billCatGroupsMap[key] = { items: [], itemsTotal: 0, tax: 0, service: 0, discount: 0 };
+                billCatOrder.push(key);
+              }
+              return billCatGroupsMap[key];
+            };
+
+            const parsedItems = Array.isArray(parsedBreakdown.items) ? parsedBreakdown.items : [];
+            const parsedOther = Array.isArray(parsedBreakdown.other_expenses)
+              ? parsedBreakdown.other_expenses
+              : (Array.isArray(parsedBreakdown.custom_expenses) ? parsedBreakdown.custom_expenses : []);
+
+            if (parsedItems.length > 0) {
+              const fg = ensureBillCatGroup('Makan & Minum');
+              parsedItems.forEach(it => {
+                const qty = Number(it.qty) || 1;
+                const price = Number(it.price) || 0;
+                const sub = it.subtotal !== undefined ? Number(it.subtotal) : (price * qty);
+                fg.itemsTotal += sub;
+                fg.items.push(`
+                  <div class="flex items-start justify-between gap-2.5 text-xs py-1 border-b border-divider/60 last:border-b-0">
+                    <span class="min-w-0 flex-1 whitespace-normal break-words leading-snug text-ink font-medium">${qty}x ${State.escapeHtml(it.name)} <span class="text-muted text-[10px]">@${State.formatCurrency(price)}</span></span>
+                    <span class="font-bold font-mono-num text-coffee tabular-nums shrink-0 whitespace-nowrap">${State.formatCurrency(sub)}</span>
+                  </div>
+                `);
+              });
+            }
+
+            if (parsedOther.length > 0) {
+              parsedOther.forEach(o => {
+                const og = ensureBillCatGroup(o.category || 'Lainnya');
+                const amt = Number(o.amount) || 0;
+                const qty = Number(o.qty) || 0;
+                const unitPrice = Number(o.unitPrice) || 0;
+                og.itemsTotal += amt;
+                const labelHtml = (qty > 0 && unitPrice > 0)
+                  ? `${qty}x ${State.escapeHtml(o.name || 'Item')} <span class="text-muted text-[10px]">@${State.formatCurrency(unitPrice)}</span>`
+                  : State.escapeHtml(o.name || 'Biaya Lainnya');
+                og.items.push(`
+                  <div class="flex items-start justify-between gap-2.5 text-xs py-1 border-b border-divider/60 last:border-b-0">
+                    <span class="min-w-0 flex-1 whitespace-normal break-words leading-snug text-ink font-medium">${labelHtml}</span>
+                    <span class="font-bold font-mono-num text-coffee tabular-nums shrink-0 whitespace-nowrap">${State.formatCurrency(amt)}</span>
+                  </div>
+                `);
+              });
+            }
+
+            // Hitung Pajak / Service / Diskon per kategori (prioritas agregasi category_fee_shares agar klop 100%)
+            let hasAggregatedPerCatFees = false;
+            if (Array.isArray(parsedBreakdown.participants)) {
+              parsedBreakdown.participants.forEach(p => {
+                const cfs = p && p.category_fee_shares;
+                if (cfs && typeof cfs === 'object' && Object.keys(cfs).length > 0) {
+                  hasAggregatedPerCatFees = true;
+                  Object.keys(cfs).forEach(catKey => {
+                    const f = cfs[catKey];
+                    if (!f) return;
+                    const t = Number(f.tax) || 0;
+                    const sv = Number(f.service) || 0;
+                    const dc = Number(f.discount) || 0;
+                    if (t > 0 || sv > 0 || dc > 0) {
+                      const g = ensureBillCatGroup(catKey);
+                      g.tax += t;
+                      g.service += sv;
+                      g.discount += dc;
+                    }
+                  });
+                }
+              });
+            }
+
+            // Fallback untuk bon lama sebelum category_fee_shares
+            if (!hasAggregatedPerCatFees && billCatOrder.length > 0) {
+              let otherTaxSum = 0;
+              let otherSvcSum = 0;
+              let otherDiscSum = 0;
+              const catFees = (parsedBreakdown.category_fees && typeof parsedBreakdown.category_fees === 'object')
+                ? parsedBreakdown.category_fees
+                : {};
+              billCatOrder.forEach(catKey => {
+                if (catKey === 'Makan & Minum') return;
+                const cf = catFees[catKey];
+                if (!cf) return;
+                const g = billCatGroupsMap[catKey];
+                const dc = Math.max(0, Number(cf.discountAmount) || 0);
+                const netBase = Math.max(0, g.itemsTotal - dc);
+                const t = cf.taxAmount !== undefined
+                  ? Math.max(0, Number(cf.taxAmount) || 0)
+                  : Math.round(netBase * ((Number(cf.taxRatePercent) || 0) / 100));
+                const sv = Math.max(0, Number(cf.serviceAmount) || 0);
+                g.discount += dc;
+                g.tax += t;
+                g.service += sv;
+                otherDiscSum += dc;
+                otherTaxSum += t;
+                otherSvcSum += sv;
+              });
+
+              const primaryCat = billCatGroupsMap['Makan & Minum'] ? 'Makan & Minum' : billCatOrder[0];
+              const pg = billCatGroupsMap[primaryCat];
+              pg.discount += Math.max(0, (Number(parsedBreakdown.discount_amount) || 0) - otherDiscSum);
+              const remTax = Math.max(0, (Number(parsedBreakdown.tax_amount) || 0) - otherTaxSum);
+              const remSvc = Math.max(0, (Number(parsedBreakdown.service_amount) || 0) - otherSvcSum);
+              if (remTax > 0 || remSvc > 0) {
+                pg.tax += remTax;
+                pg.service += remSvc;
+              } else if (!parsedBreakdown.tax_amount && !parsedBreakdown.service_amount && Number(parsedBreakdown.tax_service) > 0) {
+                pg.tax += Number(parsedBreakdown.tax_service) || 0;
+              }
+            }
+
+            if (billCatOrder.length > 0) {
+              const groupedSectionsHtml = billCatOrder.map((catName, idx) => {
+                const g = billCatGroupsMap[catName];
+                const catNetTotal = Math.max(0, g.itemsTotal + g.tax + g.service - g.discount);
+                const feeRowsHtml = [
+                  g.discount > 0 ? `
+                    <div class="flex items-start justify-between gap-2.5 text-[11px] pt-1 font-semibold text-emerald-700">
+                      <span class="min-w-0 flex-1 whitespace-normal break-words">Diskon / Promo</span>
+                      <span class="font-mono-num shrink-0 whitespace-nowrap">-${State.formatCurrency(g.discount)}</span>
+                    </div>
+                  ` : '',
+                  g.tax > 0 ? `
+                    <div class="flex items-start justify-between gap-2.5 text-[11px] pt-1 font-semibold text-muted">
+                      <span class="min-w-0 flex-1 whitespace-normal break-words">Pajak / PPN</span>
+                      <span class="font-mono-num text-coffee shrink-0 whitespace-nowrap">+${State.formatCurrency(g.tax)}</span>
+                    </div>
+                  ` : '',
+                  g.service > 0 ? `
+                    <div class="flex items-start justify-between gap-2.5 text-[11px] pt-1 font-semibold text-muted">
+                      <span class="min-w-0 flex-1 whitespace-normal break-words">Service / Adm</span>
+                      <span class="font-mono-num text-coffee shrink-0 whitespace-nowrap">+${State.formatCurrency(g.service)}</span>
+                    </div>
+                  ` : ''
+                ].filter(Boolean).join('');
+
+                return `
+                  <div class="${idx > 0 ? 'pt-3 mt-3 border-t border-dashed border-divider' : ''} space-y-1.5">
+                    <div class="flex items-center justify-between gap-2 pb-1">
+                      <div class="flex items-center gap-1.5 min-w-0">
+                        <span class="w-1.5 h-1.5 rounded-full bg-papaya shrink-0"></span>
+                        <span class="text-[11px] font-extrabold uppercase tracking-wider text-papaya truncate">${State.escapeHtml(catName)}</span>
+                        <span class="px-1.5 py-0.5 rounded bg-canvas border border-divider text-[10px] font-mono-num font-bold text-muted shrink-0">${g.items.length} Item</span>
+                      </div>
+                      <span class="text-xs font-mono-num font-extrabold text-ink shrink-0 whitespace-nowrap">${State.formatCurrency(catNetTotal)}</span>
+                    </div>
+                    <div class="space-y-0.5">${g.items.join('')}</div>
+                    ${feeRowsHtml ? `<div class="pt-1 border-t border-dashed border-divider/80 space-y-0.5">${feeRowsHtml}</div>` : ''}
+                  </div>
+                `;
+              }).join('');
 
               itemizedBreakdownHtml = `
                 <div class="mt-4 pt-3 border-t border-divider">
                   <h4 class="text-xs font-bold text-coffee uppercase tracking-wide mb-2 flex items-center gap-1.5">
                     <i data-lucide="receipt" class="w-3.5 h-3.5 text-papaya"></i>
-                    <span>Daftar Menu Struk:</span>
+                    <span>Rincian Tagihan:</span>
                   </h4>
-                  <div class="space-y-0.5 bg-surface p-2.5 rounded-xl border border-divider">
-                    ${itemsListHtml}
-                    ${parsedBreakdown.discount_amount > 0 ? `
-                      <div class="flex items-start justify-between gap-2.5 text-xs pt-1 mt-1 border-t border-dashed border-divider font-semibold text-emerald-700">
-                        <span class="min-w-0 flex-1 whitespace-normal break-words">Diskon / Promo:</span>
-                        <span class="font-mono-num shrink-0 whitespace-nowrap">-${State.formatCurrency(parsedBreakdown.discount_amount)}</span>
-                      </div>
-                    ` : ''}
-                    ${parsedBreakdown.tax_amount > 0 ? `
-                      <div class="flex items-start justify-between gap-2.5 text-xs pt-1 mt-1 border-t border-dashed border-divider font-semibold text-muted">
-                        <span class="min-w-0 flex-1 whitespace-normal break-words">Pajak (${parsedBreakdown.tax_rate || 0}%):</span>
-                        <span class="text-coffee tabular-nums shrink-0 whitespace-nowrap">${State.formatCurrency(parsedBreakdown.tax_amount)}</span>
-                      </div>
-                    ` : ''}
-                    ${parsedBreakdown.service_amount > 0 ? `
-                      <div class="flex items-start justify-between gap-2.5 text-xs pt-1 font-semibold text-muted">
-                        <span class="min-w-0 flex-1 whitespace-normal break-words">Service / Adm (Rata):</span>
-                        <span class="text-coffee tabular-nums shrink-0 whitespace-nowrap">${State.formatCurrency(parsedBreakdown.service_amount)}</span>
-                      </div>
-                    ` : ''}
-                    ${(parsedBreakdown.other_expenses && parsedBreakdown.other_expenses.length > 0) ? parsedBreakdown.other_expenses.map(o => `
-                      <div class="flex items-start justify-between gap-2.5 text-xs pt-1 font-semibold text-muted">
-                        <span class="min-w-0 flex-1 whitespace-normal break-words leading-snug">${State.escapeHtml(o.name || 'Biaya Lainnya')}:</span>
-                        <span class="text-coffee tabular-nums shrink-0 whitespace-nowrap">${State.formatCurrency(o.amount)}</span>
-                      </div>
-                    `).join('') : ''}
-                    ${(!parsedBreakdown.tax_amount && !parsedBreakdown.service_amount && parsedBreakdown.tax_service > 0) ? `
-                      <div class="flex items-center justify-between text-xs pt-1.5 mt-1 border-t border-dashed border-divider font-semibold text-muted">
-                        <span>Pajak / Service:</span>
-                        <span class="text-coffee tabular-nums">${State.formatCurrency(parsedBreakdown.tax_service)}</span>
-                      </div>
-                    ` : ''}
+                  <div class="bg-surface p-3 rounded-xl border border-divider">
+                    ${groupedSectionsHtml}
                   </div>
                 </div>
               `;
