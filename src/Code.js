@@ -144,6 +144,9 @@ function apiHandler(action, payload, sessionToken) {
       case 'registerBiometricDevice':
         result = AuthService.registerBiometricDevice(userId, payload.credentialId);
         break;
+      case 'checkBiometricDevice':
+        result = AuthService.checkBiometricDevice(userId, payload.credentialId, payload.biometricToken);
+        break;
       case 'revokeBiometricDevice':
         result = AuthService.revokeBiometricDevice(userId, payload.credentialId);
         break;

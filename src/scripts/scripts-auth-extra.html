@@ -298,22 +298,77 @@
       return Boolean(this._pwaBioBridgeSupported);
     },
 
+    _clearLocalBiometricConfig() {
+      try { localStorage.removeItem('satubon_biometric_v1'); } catch (e) {}
+      this.refreshBiometricUI();
+    },
+
+    async syncBiometricDeviceStatus() {
+      const u = State.get().currentUser;
+      if (!u) return;
+      let savedBio = null;
+      try {
+        const raw = localStorage.getItem('satubon_biometric_v1');
+        if (raw) savedBio = JSON.parse(raw);
+      } catch (e) {}
+      if (!savedBio) return;
+
+      // Hapus otomatis jika token tidak lengkap atau milik akun berbeda
+      if (!savedBio.enabled || !savedBio.credentialId || !savedBio.biometricToken || (savedBio.user && savedBio.user.user_id && savedBio.user.user_id !== u.user_id)) {
+        this._clearLocalBiometricConfig();
+        return;
+      }
+
+      try {
+        const checkRes = await API.call('checkBiometricDevice', {
+          credentialId: savedBio.credentialId,
+          biometricToken: savedBio.biometricToken
+        });
+        if (!checkRes || !checkRes.active) {
+          this._clearLocalBiometricConfig();
+        }
+      } catch (e) {}
+    },
+
     refreshBiometricUI() {
       this.initPwaBiometricBridge();
       const loginBtn = document.getElementById('btn-biometric-login');
-      const settingsLabel = document.getElementById('settings-biometric-label');
+      const toggleBtn = document.getElementById('btn-settings-biometric');
+      const toggleThumb = document.getElementById('settings-biometric-thumb');
+      const statusEl = document.getElementById('settings-biometric-status');
+      const currentUser = State.get().currentUser;
+
       let savedBio = null;
       try {
         const raw = localStorage.getItem('satubon_biometric_v1');
         if (raw) savedBio = JSON.parse(raw);
       } catch (e) {}
 
+      // Auto-bersihkan konfigurasi lama yang tidak memiliki biometricToken atau milik akun berbeda
+      if (savedBio && (!savedBio.biometricToken || !savedBio.credentialId || (currentUser && savedBio.user && savedBio.user.user_id && savedBio.user.user_id !== currentUser.user_id))) {
+        try { localStorage.removeItem('satubon_biometric_v1'); } catch (e) {}
+        savedBio = null;
+      }
+
+      const isActive = Boolean(savedBio && savedBio.enabled && savedBio.credentialId && savedBio.biometricToken);
+
       if (loginBtn) {
-        const showLoginBio = Boolean(savedBio && savedBio.enabled && savedBio.credentialId && this.isBiometricAvailable());
+        const showLoginBio = Boolean(isActive && this.isBiometricAvailable());
         loginBtn.classList.toggle('hidden', !showLoginBio);
       }
-      if (settingsLabel) {
-        settingsLabel.innerText = (savedBio && savedBio.enabled) ? 'Nonaktifkan Sidik Jari' : 'Aktifkan Sidik Jari';
+      if (toggleBtn) {
+        toggleBtn.setAttribute('aria-checked', isActive ? 'true' : 'false');
+        toggleBtn.classList.toggle('bg-papaya', isActive);
+        toggleBtn.classList.toggle('bg-divider', !isActive);
+      }
+      if (toggleThumb) {
+        toggleThumb.classList.toggle('translate-x-5', isActive);
+        toggleThumb.classList.toggle('translate-x-0.5', !isActive);
+      }
+      if (statusEl) {
+        statusEl.innerText = isActive ? 'Aktif di perangkat ini' : 'Nonaktif';
+        statusEl.classList.toggle('text-emerald-600', isActive);
+        statusEl.classList.toggle('text-muted', !isActive);
       }
     },
 
@@ -459,9 +514,17 @@
         }
         const loginInput = document.getElementById('login-email');
         if (loginInput && saved.identifier) loginInput.value = saved.identifier;
-        API.showToast('Token biometrik perlu didaftarkan ulang. Masuk dengan kata sandi lalu aktifkan kembali Sidik Jari di Pengaturan.', 'info');
+        this._clearLocalBiometricConfig();
+        API.showToast('Konfigurasi biometrik di perangkat ini telah dihapus. Silakan masuk dengan kata sandi.', 'info');
       } catch (err) {
-        API.showToast(err.message || 'Verifikasi sidik jari gagal.', 'error');
+        const msg = String((err && err.message) || 'Verifikasi sidik jari gagal.');
+        const isRevokedOrMissing = /tidak valid|belum terdaftar|dicabut|dinonaktifkan|rusak|tidak lengkap|no credential|invalidstate|notfound/i.test(msg);
+        if (isRevokedOrMissing) {
+          this._clearLocalBiometricConfig();
+          API.showToast('Konfigurasi biometrik di perangkat ini sudah tidak aktif dan telah dihapus. Silakan masuk dengan kata sandi.', 'info');
+        } else {
+          API.showToast(msg, 'error');
+        }
       } finally {
         this._bioBusy = false;
         if (loginBtn) loginBtn.disabled = false;

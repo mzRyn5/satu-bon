@@ -777,6 +777,21 @@ const AuthService = {
     if (!cleanCred || cleanCred.length < 8) {
       throw new Error('Credential biometrik tidak valid.');
     }
+    const props = PropertiesService.getScriptProperties();
+    // Kebijakan 1 perangkat aktif per akun: cabut semua perangkat biometrik lama milik userId ini
+    try {
+      const allProps = props.getProperties();
+      Object.keys(allProps).forEach(k => {
+        if (!k.startsWith('BIO_CRED_')) return;
+        try {
+          const prev = JSON.parse(allProps[k]);
+          if (prev && prev.userId === userId) {
+            props.deleteProperty(k);
+          }
+        } catch (e) {}
+      });
+    } catch (e) {}
+
     const biometricToken = 'bio_' + Utilities.getUuid().replace(/-/g, '') + Utilities.getUuid().replace(/-/g, '').slice(0, 12);
     const key = this._biometricPropKey(cleanCred);
     const record = {
@@ -784,8 +799,31 @@ const AuthService = {
       tokenHash: this.hashPassword(cleanCred + ':' + biometricToken),
       createdAt: Database.getCurrentTimestamp()
     };
-    PropertiesService.getScriptProperties().setProperty(key, JSON.stringify(record));
+    props.setProperty(key, JSON.stringify(record));
     return { biometricToken: biometricToken };
+  },
+
+  /**
+   * Memeriksa apakah konfigurasi biometrik lokal masih menjadi perangkat aktif untuk userId ini
+   * @param {string} userId
+   * @param {string} credentialId
+   * @param {string} biometricToken
+   * @returns {Object} { active: boolean }
+   */
+  checkBiometricDevice(userId, credentialId, biometricToken) {
+    const cleanCred = String(credentialId || '').trim();
+    const cleanToken = String(biometricToken || '').trim();
+    if (!cleanCred || !cleanToken) return { active: false };
+    const key = this._biometricPropKey(cleanCred);
+    const raw = PropertiesService.getScriptProperties().getProperty(key);
+    if (!raw) return { active: false };
+    try {
+      const rec = JSON.parse(raw);
+      const expectedHash = this.hashPassword(cleanCred + ':' + cleanToken);
+      return { active: Boolean(rec && rec.userId === userId && rec.tokenHash === expectedHash) };
+    } catch (e) {
+      return { active: false };
+    }
   },
 
   /**

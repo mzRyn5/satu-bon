@@ -1005,6 +1005,9 @@
       if (grpInput) grpInput.value = u.group_name || '';
       this.loadPublicGroupsForDatalists();
       this.refreshBiometricUI();
+      if (typeof this.syncBiometricDeviceStatus === 'function') {
+        this.syncBiometricDeviceStatus();
+      }
 
       const bankCard = document.getElementById('settings-bank-card');
       if (bankCard) {
@@ -1457,6 +1460,9 @@
       if (!loginSuccess) return;
 
       State.setSession(res.user, res.sessionToken, isRemember);
+      if (typeof this.syncBiometricDeviceStatus === 'function') {
+        this.syncBiometricDeviceStatus();
+      }
       if (isRemember) {
         try { localStorage.setItem('sb_remember_email', email); } catch (e) {}
       } else {

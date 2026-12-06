@@ -699,6 +699,12 @@ function handleLocalApi(action, payload, token) {
     const cleanCred = String(payload.credentialId || '').trim();
     if (!cleanCred || cleanCred.length < 8) throw new Error('Credential biometrik tidak valid.');
     if (!db.biometricDevices) db.biometricDevices = {};
+    // Kebijakan 1 perangkat aktif per akun: cabut perangkat lama milik user ini
+    Object.keys(db.biometricDevices).forEach(k => {
+      if (db.biometricDevices[k] && db.biometricDevices[k].userId === myId) {
+        delete db.biometricDevices[k];
+      }
+    });
     const biometricToken = 'bio_' + crypto.randomUUID().replace(/-/g, '');
     db.biometricDevices[cleanCred] = {
       userId: myId,
@@ -707,6 +713,15 @@ function handleLocalApi(action, payload, token) {
     };
     saveDb();
     return { biometricToken };
+  }
+
+  if (action === 'checkBiometricDevice') {
+    const cleanCred = String(payload.credentialId || '').trim();
+    const cleanTok = String(payload.biometricToken || '').trim();
+    if (!cleanCred || !cleanTok || !db.biometricDevices) return { active: false };
+    const rec = db.biometricDevices[cleanCred];
+    const active = Boolean(rec && rec.userId === myId && rec.tokenHash === hashPassword(cleanCred + ':' + cleanTok));
+    return { active };
   }
 
   if (action === 'revokeBiometricDevice') {

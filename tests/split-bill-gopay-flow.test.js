@@ -531,14 +531,27 @@ test('Task 2.7: PDF Khusus Admin, Leading Zero Rekening, Login Username/Biometri
   assert.ok(!mainHtml.includes("API.call('verifySession')"), 'scripts-main.html tidak boleh auto-login dengan verifySession tanpa klik Masuk');
   assert.ok(homeView.includes('<span>Riwayat Bon</span>') && !homeView.includes('Riwayat & Buku Kas Bon') && !homeView.includes('Catat bon pertama Anda dengan scan struk AI'), 'view-home.html harus memakai label Riwayat Bon saja dan tanpa subtitle empty state');
   assert.ok(settingsHtml.indexOf('id="settings-logout-card"') > settingsHtml.indexOf('Aplikasi di Layar Utama'), 'Kartu Keluar dari Akun harus berada di paling bawah halaman Pengaturan');
+  assert.ok(settingsHtml.includes('id="settings-biometric-card"') && settingsHtml.includes('role="switch"') && settingsHtml.indexOf('id="settings-biometric-card"') > settingsHtml.indexOf('id="btn-save-profile"'), 'Konfigurasi biometrik harus berada di kartu terpisah dengan Toggle Switch (tidak sejajar dengan Simpan Profil)');
+  assert.ok(authExtraJs.includes('_clearLocalBiometricConfig(') && authExtraJs.includes('syncBiometricDeviceStatus('), 'scripts-auth-extra.html harus memiliki _clearLocalBiometricConfig & syncBiometricDeviceStatus');
 
-  // 10. Uji persistent biometric device token tetap bisa login meski sudah logout
-  const bioReg = handleLocalApi('registerBiometricDevice', { credentialId: 'cred_device_andi_123456' }, andi.sessionToken);
-  assert.ok(bioReg.biometricToken && bioReg.biometricToken.startsWith('bio_'));
+  // 10. Uji persistent biometric device token & auto-cabut perangkat lama saat ganti device
+  const bioRegA = handleLocalApi('registerBiometricDevice', { credentialId: 'cred_device_andi_A_123456' }, andi.sessionToken);
+  assert.ok(bioRegA.biometricToken && bioRegA.biometricToken.startsWith('bio_'));
+  const checkA1 = handleLocalApi('checkBiometricDevice', { credentialId: 'cred_device_andi_A_123456', biometricToken: bioRegA.biometricToken }, andi.sessionToken);
+  assert.equal(checkA1.active, true);
+
+  // Ganti ke Perangkat B -> Perangkat A otomatis dicabut
+  const bioRegB = handleLocalApi('registerBiometricDevice', { credentialId: 'cred_device_andi_B_654321' }, andi.sessionToken);
+  assert.ok(bioRegB.biometricToken && bioRegB.biometricToken.startsWith('bio_'));
+  const checkA2 = handleLocalApi('checkBiometricDevice', { credentialId: 'cred_device_andi_A_123456', biometricToken: bioRegA.biometricToken }, andi.sessionToken);
+  assert.equal(checkA2.active, false, 'Perangkat A harus otomatis nonaktif setelah daftar di Perangkat B');
+  assert.throws(() => handleLocalApi('loginWithBiometric', { credentialId: 'cred_device_andi_A_123456', biometricToken: bioRegA.biometricToken }), /tidak valid|belum terdaftar/i);
+
+  // Perangkat B tetap bisa login meski sudah logout
   handleLocalApi('logout', {}, andi.sessionToken);
-  const bioLogin = handleLocalApi('loginWithBiometric', { credentialId: 'cred_device_andi_123456', biometricToken: bioReg.biometricToken });
-  assert.equal(bioLogin.user.email, 'andi@gmail.com');
-  assert.ok(bioLogin.sessionToken && bioLogin.sessionToken !== andi.sessionToken);
-  handleLocalApi('revokeBiometricDevice', { credentialId: 'cred_device_andi_123456' }, bioLogin.sessionToken);
-  assert.throws(() => handleLocalApi('loginWithBiometric', { credentialId: 'cred_device_andi_123456', biometricToken: bioReg.biometricToken }), /tidak valid|belum terdaftar/i);
+  const bioLoginB = handleLocalApi('loginWithBiometric', { credentialId: 'cred_device_andi_B_654321', biometricToken: bioRegB.biometricToken });
+  assert.equal(bioLoginB.user.email, 'andi@gmail.com');
+  assert.ok(bioLoginB.sessionToken && bioLoginB.sessionToken !== andi.sessionToken);
+  handleLocalApi('revokeBiometricDevice', { credentialId: 'cred_device_andi_B_654321' }, bioLoginB.sessionToken);
+  assert.throws(() => handleLocalApi('loginWithBiometric', { credentialId: 'cred_device_andi_B_654321', biometricToken: bioRegB.biometricToken }), /tidak valid|belum terdaftar/i);
 });

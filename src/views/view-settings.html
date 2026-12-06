@@ -62,16 +62,38 @@
               </div>
             </div>
           </div>
-          <div class="flex items-center justify-between gap-2 pt-1">
-            <button type="button" id="btn-settings-biometric" onclick="UI.toggleBiometricSetup()" class="px-3 py-1.5 text-[11px] font-bold rounded-lg border border-divider bg-surface hover:bg-canvas text-ink inline-flex items-center gap-1.5 cursor-pointer">
-              <i data-lucide="fingerprint" class="w-3.5 h-3.5 text-papaya"></i>
-              <span id="settings-biometric-label">Aktifkan Sidik Jari</span>
-            </button>
-            <button type="submit" id="btn-save-profile" class="px-3.5 py-1.5 text-[11px] font-bold rounded-lg btn-primary-ember text-white cursor-pointer">
+          <div class="flex items-center justify-end pt-1">
+            <button type="submit" id="btn-save-profile" class="px-4 py-2 text-xs font-bold rounded-xl btn-primary-ember text-white cursor-pointer">
               Simpan Profil
             </button>
           </div>
         </form>
+      </div>
+
+      <!-- Card 1B: Keamanan & Login Biometrik (Terpisah dari Simpan Profil) -->
+      <div id="settings-biometric-card" class="sb-card p-5">
+        <div class="flex items-center justify-between gap-3">
+          <div class="flex items-center gap-3 min-w-0">
+            <div class="w-10 h-10 rounded-xl bg-papaya-light border border-papaya/40 flex items-center justify-center shrink-0">
+              <i data-lucide="fingerprint" class="w-5 h-5 text-papaya"></i>
+            </div>
+            <div class="min-w-0">
+              <h3 class="text-xs font-bold text-ink uppercase tracking-wide">Login Biometrik</h3>
+              <p id="settings-biometric-status" class="text-[11px] font-medium text-muted mt-0.5">Nonaktif</p>
+            </div>
+          </div>
+          <button
+            type="button"
+            id="btn-settings-biometric"
+            role="switch"
+            aria-checked="false"
+            aria-label="Aktifkan atau nonaktifkan login biometrik"
+            onclick="UI.toggleBiometricSetup()"
+            class="relative inline-flex h-6 w-11 shrink-0 items-center rounded-full bg-divider transition-colors duration-200 focus:outline-none focus:ring-2 focus:ring-papaya/40 cursor-pointer"
+          >
+            <span id="settings-biometric-thumb" class="inline-block h-5 w-5 transform rounded-full bg-white shadow-md transition-transform duration-200 translate-x-0.5"></span>
+          </button>
+        </div>
       </div>
 
       <!-- Card 2: Tampilan (Light / Dark / Sistem) -->
