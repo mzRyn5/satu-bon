@@ -66,15 +66,15 @@
     </form>
   </div>
 
-  <!-- Card 2: Keamanan & PIN Cepat 6 Digit (100% Sistem Sendiri, 0% Google/Passkey) -->
+  <!-- Card 2: Keamanan & Login Biometrik (Terpisah dari Simpan Profil) -->
   <div id="settings-biometric-card" class="sb-card p-5">
     <div class="flex items-center justify-between gap-3">
       <div class="flex items-center gap-3 min-w-0">
         <div class="w-10 h-10 rounded-xl bg-papaya-light border border-papaya/40 flex items-center justify-center shrink-0">
-          <i data-lucide="key-round" class="w-5 h-5 text-papaya"></i>
+          <i data-lucide="fingerprint" class="w-5 h-5 text-papaya"></i>
         </div>
         <div class="min-w-0">
-          <h3 class="text-xs font-bold text-ink uppercase tracking-wide">PIN Cepat 6 Digit</h3>
+          <h3 class="text-xs font-bold text-ink uppercase tracking-wide">Login Biometrik</h3>
           <p id="settings-biometric-status" class="text-[11px] font-medium text-muted mt-0.5">Nonaktif</p>
         </div>
       </div>
@@ -83,8 +83,8 @@
         id="btn-settings-biometric"
         role="switch"
         aria-checked="false"
-        aria-label="Aktifkan atau nonaktifkan PIN Cepat 6 Digit"
-        onclick="UI.toggleQuickPinSetup()"
+        aria-label="Aktifkan atau nonaktifkan login biometrik"
+        onclick="UI.toggleBiometricSetup()"
         class="relative inline-flex h-6 w-11 shrink-0 items-center rounded-full bg-divider transition-colors duration-200 focus:outline-none focus:ring-2 focus:ring-papaya/40 cursor-pointer"
       >
         <span id="settings-biometric-thumb" class="inline-block h-5 w-5 transform rounded-full bg-white shadow-md transition-transform duration-200 translate-x-0.5"></span>

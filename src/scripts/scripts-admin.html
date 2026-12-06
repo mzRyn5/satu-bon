@@ -1053,12 +1053,19 @@
       const pkCol = cols[0];
 
       // 1. Render Header Kolom
+      const escAttr = (s) => String(s == null ? '' : s)
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+        .replace(/"/g, '&quot;')
+        .replace(/'/g, '&#39;');
+
       thead.innerHTML = `
         <tr>
           ${cols.map((col, idx) => `
-            <th class="py-3 px-3.5 font-bold ${idx === 0 ? 'bg-surface' : ''}">${col}</th>
+            <th class="py-3 px-3.5 font-bold ${idx === 0 ? 'bg-surface' : ''}">${escAttr(col)}</th>
           `).join('')}
-          <th class="py-3 px-3.5 font-bold text-right sticky right-0 bg-surface shadow-xs">Aksi</th>
+          <th class="py-3 px-3.5 font-bold text-right sticky right-0 z-10 min-w-[88px] bg-surface border-l border-divider shadow-xs">Aksi</th>
         </tr>
       `;
 
@@ -1072,21 +1079,23 @@
 
       tbody.innerHTML = rows.map((r, rowIdx) => {
         const pkVal = r[pkCol];
+        const safePkCol = String(pkCol || '').replace(/'/g, "\\'");
+        const safePkVal = String(pkVal == null ? '' : pkVal).replace(/'/g, "\\'");
         return `
           <tr class="hover:bg-surface/80 transition-colors">
             ${cols.map((col, colIdx) => {
               const val = r[col];
-              let displayVal = (val === undefined || val === null) ? '' : String(val);
+              const displayVal = (val === undefined || val === null) ? '' : String(val);
               const isTruncated = displayVal.length > 40;
               const shortVal = isTruncated ? displayVal.substring(0, 37) + '...' : displayVal;
 
               return `
-                <td class="py-2.5 px-3.5 ${colIdx === 0 ? 'font-bold text-coffee' : 'text-ink'}" title="${displayVal}">
-                  ${shortVal}
+                <td class="py-2.5 px-3.5 ${colIdx === 0 ? 'font-bold text-coffee' : 'text-ink'}" title="${escAttr(displayVal)}">
+                  ${escAttr(shortVal)}
                 </td>
               `;
             }).join('')}
-            <td class="py-2.5 px-3.5 text-right sticky right-0 bg-canvas group-hover:bg-surface shadow-xs">
+            <td class="py-2.5 px-3.5 text-right sticky right-0 z-10 min-w-[88px] bg-canvas border-l border-divider shadow-xs">
               <div class="flex items-center justify-end gap-1.5">
                 <button 
                   type="button" 
@@ -1099,7 +1108,7 @@
                 </button>
                 <button 
                   type="button" 
-                  onclick="UI.handleDeleteEntityRow('${pkCol}', '${pkVal}')" 
+                  onclick="UI.handleDeleteEntityRow('${safePkCol}', '${safePkVal}')" 
                   class="w-7 h-7 rounded-lg border border-rose-200 bg-surface hover:bg-rose-50 text-rose-600 inline-flex items-center justify-center transition-all shadow-xs cursor-pointer" 
                   title="Hapus Baris"
                   aria-label="Hapus Baris"

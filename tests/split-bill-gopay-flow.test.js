@@ -524,7 +524,7 @@ test('Task 2.7: PDF Khusus Admin, Leading Zero Rekening, Login Username/Biometri
   const splitScriptsHtml = fs.readFileSync(path.join(__dirname, '../src/scripts/scripts-split.html'), 'utf8');
   assert.ok(!splitScriptsHtml.includes('Daftar Item (${itemizedCats'), 'scripts-split.html tidak boleh menambahkan label kategori pada heading Daftar Item');
   assert.ok(homeView.includes('id="home-trend-chart-card" class="hidden '), 'Kartu Grafik Tren di view-home.html harus disembunyikan sementara');
-  assert.ok(authExtraJs.includes('_pingPwaBiometricBridge(') && authExtraJs.includes('_bioBusy') && authExtraJs.includes("API.call('loginWithQuickPin'") && authExtraJs.includes('restoreRememberedLogin('), 'scripts-auth-extra.html harus memakai _bioBusy, loginWithQuickPin 6 digit & restoreRememberedLogin');
+  assert.ok(authExtraJs.includes('_pingPwaBiometricBridge(') && authExtraJs.includes('_bioBusy') && authExtraJs.includes("API.call('loginWithBiometric'") && authExtraJs.includes('restoreRememberedLogin('), 'scripts-auth-extra.html harus memakai _bioBusy, loginWithBiometric persisten & restoreRememberedLogin');
 
   // 9b. Guardrail tanpa auto-login saat boot, Keluar dari Akun di paling bawah Pengaturan, & Riwayat Bon bersih
   const stateHtml = fs.readFileSync(path.join(__dirname, '../src/scripts/scripts-state.html'), 'utf8');
@@ -628,9 +628,9 @@ test('Task 2.7: PDF Khusus Admin, Leading Zero Rekening, Login Username/Biometri
   const topbarHtml = fs.readFileSync(path.join(__dirname, '../src/components/comp-topbar.html'), 'utf8');
   const stylesHtml = fs.readFileSync(path.join(__dirname, '../src/styles/styles.html'), 'utf8');
   assert.ok(quickPinModal.includes('id="modal-quick-pin"') && quickPinModal.includes('pressQuickPinDigit'), 'modal-quick-pin.html harus menyediakan Numpad 6 digit');
-  assert.ok(adminScriptsHtml.includes('handleResetCurrentEntityTable(') && adminScriptsHtml.includes('<svg xmlns="http://www.w3.org/2000/svg"'), 'Database Studio Admin harus memakai inline SVG untuk ikon aksi & mendukung Reset Per Tabel');
+  assert.ok(adminScriptsHtml.includes('handleResetCurrentEntityTable(') && adminScriptsHtml.includes('<svg xmlns="http://www.w3.org/2000/svg"') && adminScriptsHtml.includes('escAttr(displayVal)'), 'Database Studio Admin harus meng-escape HTML title/sel, memakai inline SVG untuk ikon aksi & mendukung Reset Per Tabel');
   assert.ok(adminView.includes('id="btn-admin-reset-table"') && adminView.includes('value="GROUPS"'), 'view-admin.html harus menyediakan tombol Reset Tabel & pilihan tabel GROUPS');
-  assert.ok(settingsHtml.includes('max-w-3xl mx-auto') && settingsHtml.includes('PIN Cepat 6 Digit'), 'view-settings.html harus memakai layout single-column simetris & kartu PIN Cepat 6 Digit');
+  assert.ok(settingsHtml.includes('max-w-3xl mx-auto') && settingsHtml.includes('Login Biometrik'), 'view-settings.html harus memakai layout single-column simetris & kartu Login Biometrik');
   assert.ok(homeView.indexOf('id="btn-home-export-pdf"') > homeView.indexOf('<span>Riwayat Bon</span>'), 'Tombol Ekspor PDF & Excel harus berada di header toolbar Riwayat Bon, bukan di samping Catat Bon');
   assert.ok(topbarHtml.includes('desktop-only-nav') && stylesHtml.includes('.desktop-only-nav') && !mainHtml.includes("topbarMainNav.classList.add('hidden', 'sm:flex')"), 'Navigasi Beranda versi web harus tampil menggunakan .desktop-only-nav tanpa tertimpa .hidden !important');
 });
