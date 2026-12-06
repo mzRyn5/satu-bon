@@ -674,6 +674,10 @@
     _deferredInstallPrompt: null,
 
     initPWA() {
+      this._pwaTopStandalone = false;
+      this._pwaTopCanInstall = false;
+      this._pwaInstallPending = {};
+
       window.addEventListener('beforeinstallprompt', (e) => {
         e.preventDefault();
         this._deferredInstallPrompt = e;
@@ -683,9 +687,30 @@
 
       window.addEventListener('appinstalled', () => {
         this._deferredInstallPrompt = null;
+        this._pwaTopStandalone = true;
         API.showToast('Satu Bon berhasil dipasang di layar utama!', 'success');
         this.updatePWAStatusUI();
       });
+
+      window.addEventListener('message', (event) => {
+        const msg = event && event.data;
+        if (!msg || !msg.type) return;
+        if (msg.type === 'SATUBON_PWA_STATUS') {
+          this._pwaTopStandalone = Boolean(msg.isStandalone);
+          this._pwaTopCanInstall = Boolean(msg.canInstall);
+          this.updatePWAStatusUI();
+        } else if (msg.type === 'SATUBON_PWA_INSTALL_RESULT' && msg.requestId && this._pwaInstallPending[msg.requestId]) {
+          const { resolve } = this._pwaInstallPending[msg.requestId];
+          delete this._pwaInstallPending[msg.requestId];
+          resolve(msg);
+        }
+      });
+
+      try {
+        if (window.top && window.top !== window) {
+          window.top.postMessage({ type: 'SATUBON_PWA_PING', requestId: 'pwa_ping_' + Date.now() }, '*');
+        }
+      } catch (e) {}
 
       this.updatePWAStatusUI();
     },
@@ -698,20 +723,45 @@
           API.showToast('Memasang Satu Bon...', 'info');
         }
         this._deferredInstallPrompt = null;
+        return;
+      }
+
+      // Bridge ke top-level pwa-wrapper (Netlify) agar tombol Pasang memicu dialog instalasi native Android/Chrome
+      const isInIframe = (() => { try { return Boolean(window.top && window.top !== window); } catch (e) { return false; } })();
+      if (isInIframe) {
+        try {
+          const reqId = 'pwa_inst_' + Date.now();
+          const bridgeRes = await new Promise((resolve) => {
+            const t = setTimeout(() => {
+              delete this._pwaInstallPending[reqId];
+              resolve(null);
+            }, 3500);
+            this._pwaInstallPending[reqId] = {
+              resolve: (r) => { clearTimeout(t); resolve(r); }
+            };
+            window.top.postMessage({ type: 'SATUBON_PWA_INSTALL', requestId: reqId }, '*');
+          });
+          if (bridgeRes && bridgeRes.ok) {
+            if (bridgeRes.outcome === 'accepted') {
+              API.showToast('Memasang Satu Bon di layar utama...', 'success');
+            }
+            return;
+          }
+        } catch (e) {}
+      }
+
+      const isIOS = /iPad|iPhone|iPod/.test(navigator.userAgent) && !window.MSStream;
+      if (isIOS) {
+        API.showToast('Di Safari iPhone: Ketuk tombol Bagikan lalu pilih "Tambah ke Layar Utama"', 'info');
+        const iosBox = document.getElementById('pwa-instructions-ios');
+        if (iosBox) iosBox.classList.remove('hidden');
       } else {
-        const isIOS = /iPad|iPhone|iPod/.test(navigator.userAgent) && !window.MSStream;
-        if (isIOS) {
-          API.showToast('Di Safari iPhone: Ketuk tombol Bagikan 📤 lalu pilih "Tambah ke Layar Utama ➕"', 'info');
-          const iosBox = document.getElementById('pwa-instructions-ios');
-          if (iosBox) iosBox.classList.remove('hidden');
-        } else {
-          API.showToast('Buka menu peramban (titik tiga) lalu pilih "Tambahkan ke Layar Utama"', 'info');
-        }
+        API.showToast('Buka menu browser (titik tiga ⋮) lalu pilih "Install app / Tambahkan ke Layar Utama"', 'info');
       }
     },
 
     updatePWAStatusUI() {
-      const isStandalone = window.matchMedia('(display-mode: standalone)').matches || window.navigator.standalone;
+      const isStandalone = Boolean(this._pwaTopStandalone) || window.matchMedia('(display-mode: standalone)').matches || window.navigator.standalone;
       const statusBadge = document.getElementById('pwa-status-badge');
       const installBtn = document.getElementById('btn-pwa-install');
       const instructions = document.getElementById('pwa-instructions-ios');

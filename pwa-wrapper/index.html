@@ -345,10 +345,33 @@
       setTimeout(hidePremiumSplash, 5500);
     }
 
-    // Sinkronisasi tema Light/Dark & postMessage Biometric Bridge (WebAuthn Top-Level Origin untuk PWA)
+    let activeBioAbortController = null;
+    let lastIframeSource = null;
+
+    function abortPendingBiometric() {
+      if (activeBioAbortController) {
+        try { activeBioAbortController.abort(); } catch (e) {}
+        activeBioAbortController = null;
+      }
+    }
+
+    function notifyIframePwaStatus(targetWin) {
+      const dest = targetWin || lastIframeSource || (appFrame && appFrame.contentWindow);
+      if (!dest || typeof dest.postMessage !== 'function') return;
+      try {
+        dest.postMessage({
+          type: 'SATUBON_PWA_STATUS',
+          isStandalone: isStandalone,
+          canInstall: Boolean(deferredPrompt)
+        }, '*');
+      } catch (e) {}
+    }
+
+    // Sinkronisasi tema Light/Dark, postMessage Biometric Bridge (AbortController) & PWA Install Bridge
     window.addEventListener('message', async (event) => {
       if (!event || !event.data || !event.data.type) return;
       const msg = event.data;
+      if (event.source) lastIframeSource = event.source;
 
       if (msg.type === 'SATUBON_THEME') {
         const theme = msg.theme === 'dark' ? 'dark' : 'light';
@@ -367,6 +390,33 @@
         } catch (e) {}
       };
 
+      if (msg.type === 'SATUBON_PWA_PING') {
+        reply({
+          type: 'SATUBON_PWA_STATUS',
+          isStandalone: isStandalone,
+          canInstall: Boolean(deferredPrompt)
+        });
+        return;
+      }
+
+      if (msg.type === 'SATUBON_PWA_INSTALL') {
+        if (deferredPrompt) {
+          try {
+            if (banner) banner.classList.remove('show-banner');
+            deferredPrompt.prompt();
+            const choice = await deferredPrompt.userChoice;
+            deferredPrompt = null;
+            notifyIframePwaStatus(event.source);
+            reply({ type: 'SATUBON_PWA_INSTALL_RESULT', ok: true, outcome: choice ? choice.outcome : 'dismissed' });
+          } catch (installErr) {
+            reply({ type: 'SATUBON_PWA_INSTALL_RESULT', ok: false, error: (installErr && installErr.message) || 'Gagal memicu instalasi PWA.' });
+          }
+        } else {
+          reply({ type: 'SATUBON_PWA_INSTALL_RESULT', ok: false, canInstall: false });
+        }
+        return;
+      }
+
       if (msg.type === 'SATUBON_BIO_PING') {
         let supported = false;
         try {
@@ -380,13 +430,16 @@
       }
 
       if (msg.type === 'SATUBON_BIO_REGISTER') {
+        abortPendingBiometric();
+        const controller = typeof AbortController !== 'undefined' ? new AbortController() : null;
+        activeBioAbortController = controller;
         try {
           if (!window.PublicKeyCredential || !navigator.credentials) {
             throw new Error('Perangkat tidak mendukung autentikasi biometrik.');
           }
           const challenge = new Uint8Array(32);
           window.crypto.getRandomValues(challenge);
-          const cred = await navigator.credentials.create({
+          const createOpts = {
             publicKey: {
               challenge: challenge,
               rp: { name: 'Satu Bon' },
@@ -399,17 +452,24 @@
               authenticatorSelection: { authenticatorAttachment: 'platform', userVerification: 'required' },
               timeout: 60000
             }
-          });
+          };
+          if (controller) createOpts.signal = controller.signal;
+          const cred = await navigator.credentials.create(createOpts);
           if (!cred || !cred.rawId) throw new Error('Registrasi biometrik dibatalkan.');
           const credIdB64 = btoa(String.fromCharCode(...new Uint8Array(cred.rawId)));
           reply({ type: 'SATUBON_BIO_RESULT', ok: true, credentialId: credIdB64 });
         } catch (err) {
           reply({ type: 'SATUBON_BIO_RESULT', ok: false, error: (err && err.message) || 'Gagal mengaktifkan sidik jari.' });
+        } finally {
+          if (activeBioAbortController === controller) activeBioAbortController = null;
         }
         return;
       }
 
       if (msg.type === 'SATUBON_BIO_AUTH') {
+        abortPendingBiometric();
+        const controller = typeof AbortController !== 'undefined' ? new AbortController() : null;
+        activeBioAbortController = controller;
         try {
           if (!window.PublicKeyCredential || !navigator.credentials) {
             throw new Error('Perangkat tidak mendukung autentikasi biometrik.');
@@ -417,18 +477,22 @@
           const challenge = new Uint8Array(32);
           window.crypto.getRandomValues(challenge);
           const rawIdBytes = Uint8Array.from(atob(String(msg.credentialId || '')), c => c.charCodeAt(0));
-          const assertion = await navigator.credentials.get({
+          const getOpts = {
             publicKey: {
               challenge: challenge,
               allowCredentials: [{ type: 'public-key', id: rawIdBytes }],
               userVerification: 'required',
               timeout: 60000
             }
-          });
+          };
+          if (controller) getOpts.signal = controller.signal;
+          const assertion = await navigator.credentials.get(getOpts);
           if (!assertion) throw new Error('Verifikasi sidik jari dibatalkan.');
           reply({ type: 'SATUBON_BIO_RESULT', ok: true });
         } catch (err) {
           reply({ type: 'SATUBON_BIO_RESULT', ok: false, error: (err && err.message) || 'Verifikasi sidik jari gagal.' });
+        } finally {
+          if (activeBioAbortController === controller) activeBioAbortController = null;
         }
       }
     });
@@ -452,6 +516,7 @@
       e.preventDefault();
       if (isStandalone) return;
       deferredPrompt = e;
+      notifyIframePwaStatus();
       if (banner) setTimeout(() => banner.classList.add('show-banner'), 1500);
     });
 
@@ -462,6 +527,7 @@
           deferredPrompt.prompt();
           await deferredPrompt.userChoice;
           deferredPrompt = null;
+          notifyIframePwaStatus();
         }
       });
     }
@@ -473,6 +539,7 @@
     window.addEventListener('appinstalled', () => {
       if (banner) banner.classList.remove('show-banner');
       deferredPrompt = null;
+      notifyIframePwaStatus();
     });
   </script>
 </body>
