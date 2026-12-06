@@ -147,6 +147,10 @@ const CONFIG = {
     AUDIT_LOGS: {
       name: 'AUDIT_LOGS',
       columns: ['audit_id', 'actor_user_id', 'action', 'entity_type', 'entity_id', 'before_json', 'after_json', 'created_at']
+    },
+    GROUPS: {
+      name: 'GROUPS',
+      columns: ['group_id', 'name', 'normalized_name', 'status', 'created_by', 'created_at', 'updated_at']
     }
   }
 };

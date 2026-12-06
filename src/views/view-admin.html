@@ -28,6 +28,15 @@
             <i data-lucide="file-down" class="w-3.5 h-3.5 text-papaya"></i>
             <span class="hidden sm:inline">Ekspor PDF</span>
           </button>
+          <button
+            type="button"
+            onclick="UI.handleExportExcel()"
+            class="px-2.5 py-1 rounded-lg text-[11px] font-bold border border-divider bg-surface hover:bg-canvas text-coffee inline-flex items-center gap-1 cursor-pointer transition-all"
+            title="Ekspor Rekap Laporan Excel (Khusus Admin)"
+          >
+            <i data-lucide="file-spreadsheet" class="w-3.5 h-3.5 text-emerald-600"></i>
+            <span class="hidden sm:inline">Ekspor Excel</span>
+          </button>
         </div>
       </div>
     </div>
@@ -674,7 +683,7 @@
       <div class="flex items-center justify-between border-b border-divider pb-3">
         <div class="flex items-center gap-2">
           <div class="w-8 h-8 rounded-xl bg-papaya-light text-coffee flex items-center justify-center">
-            <i data-lucide="edit-3" class="w-4 h-4 text-papaya"></i>
+            <i data-lucide="square-pen" class="w-4 h-4 text-papaya"></i>
           </div>
           <div>
             <h3 id="modal-admin-row-title" class="text-sm font-bold text-coffee">Form Baris Entitas</h3>

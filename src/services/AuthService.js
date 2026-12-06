@@ -308,6 +308,9 @@ const AuthService = {
         displayName: pending.displayName
       });
       Database.insertRow(CONFIG.TABLES.USERS.name, user);
+      if (user.group_name) {
+        try { this.ensureGroupExists(user.group_name, user.user_id); } catch (e) {}
+      }
       cache.remove(key);
       return this.createAuthenticatedResult(user);
     };
@@ -495,18 +498,70 @@ const AuthService = {
   },
 
   /**
-   * Daftar nama kelompok unik yang sudah tersimpan (publik untuk combobox pendaftaran & profil)
+   * Memastikan nama kelompok tersimpan permanen di master entity GROUPS (dedup case-insensitive)
+   * @param {string} groupName
+   * @param {string} [actorUserId]
+   * @returns {Object|null}
+   */
+  ensureGroupExists(groupName, actorUserId) {
+    const cleanName = String(groupName || '').trim().replace(/\s+/g, ' ').slice(0, 80);
+    if (!cleanName) return null;
+    const norm = cleanName.toLowerCase();
+    const existing = Database.queryRows(CONFIG.TABLES.GROUPS.name, g =>
+      String(g.normalized_name || g.name || '').trim().toLowerCase() === norm
+    );
+    if (existing.length > 0) {
+      if (existing[0].status && existing[0].status !== 'ACTIVE') {
+        Database.updateRowById(CONFIG.TABLES.GROUPS.name, 'group_id', existing[0].group_id, {
+          status: 'ACTIVE',
+          updated_at: Database.getCurrentTimestamp()
+        });
+      }
+      return existing[0];
+    }
+    const now = Database.getCurrentTimestamp();
+    const row = {
+      group_id: 'grp_' + Database.generateUUID().slice(0, 12),
+      name: cleanName,
+      normalized_name: norm,
+      status: 'ACTIVE',
+      created_by: actorUserId || '',
+      created_at: now,
+      updated_at: now
+    };
+    Database.insertRow(CONFIG.TABLES.GROUPS.name, row);
+    return row;
+  },
+
+  /**
+   * Daftar nama kelompok unik dari master entity GROUPS (+ auto-backfill dari USERS.group_name agar data lama tidak hilang)
    * @returns {Array<string>}
    */
   getPublicGroups() {
-    const users = Database.queryRows(CONFIG.TABLES.USERS.name, () => true);
     const map = {};
+    try {
+      const groupRows = Database.queryRows(CONFIG.TABLES.GROUPS.name, () => true);
+      groupRows.forEach(g => {
+        if (String(g.status || 'ACTIVE').toUpperCase() !== 'ACTIVE') return;
+        const name = String(g.name || '').trim();
+        if (name) {
+          const key = name.toLowerCase();
+          if (!map[key]) map[key] = name;
+        }
+      });
+    } catch (e) {}
+
+    // Auto-backfill dari kolom USERS.group_name yang belum masuk ke entity GROUPS
+    const users = Database.queryRows(CONFIG.TABLES.USERS.name, () => true);
     users.forEach(u => {
       if (u.status === CONFIG.USER_STATUS.SUSPENDED) return;
       const g = String(u.group_name || '').trim();
       if (g) {
         const key = g.toLowerCase();
-        if (!map[key]) map[key] = g;
+        if (!map[key]) {
+          map[key] = g;
+          try { this.ensureGroupExists(g, u.user_id); } catch (e) {}
+        }
       }
     });
     return Object.keys(map).map(k => map[k]).sort((a, b) => a.localeCompare(b, 'id'));
@@ -545,6 +600,9 @@ const AuthService = {
 
     if (data.groupName !== undefined) {
       updateFields.group_name = String(data.groupName || '').trim().replace(/\s+/g, ' ').slice(0, 80);
+      if (updateFields.group_name) {
+        try { this.ensureGroupExists(updateFields.group_name, userId); } catch (e) {}
+      }
     }
 
     Database.updateRowById(CONFIG.TABLES.USERS.name, 'user_id', userId, updateFields);
@@ -969,6 +1027,44 @@ const AuthService = {
 
     Database.insertRow(CONFIG.TABLES.BANK_ACCOUNTS.name, newAccount);
     return newAccount;
+  },
+
+  /**
+   * Perbarui rekening bank yang sudah ada milik pengguna
+   * @param {string} userId
+   * @param {string} accountId
+   * @param {Object} data
+   * @returns {Object}
+   */
+  updateBankAccount(userId, accountId, data) {
+    const cleanId = String(accountId || '').trim();
+    if (!cleanId) throw new Error('ID rekening tidak valid');
+    const existing = Database.queryRows(
+      CONFIG.TABLES.BANK_ACCOUNTS.name,
+      b => b.bank_account_id === cleanId && b.user_id === userId && b.status === CONFIG.BANK_STATUS.ACTIVE
+    );
+    if (existing.length === 0) {
+      throw new Error('Rekening tidak ditemukan atau bukan milik Anda');
+    }
+    const bankName = String(data.bank_name || '').trim();
+    const accountHolder = String(data.account_holder || '').trim();
+    const accountNumber = String(data.account_number || '').trim();
+    if (!bankName || !accountNumber || !accountHolder) {
+      throw new Error('Nama bank, no rekening, dan nama pemilik wajib diisi');
+    }
+    const visibility = data.visibility === CONFIG.BANK_VISIBILITY.PUBLIC
+      ? CONFIG.BANK_VISIBILITY.PUBLIC
+      : CONFIG.BANK_VISIBILITY.PRIVATE;
+
+    const updates = {
+      bank_name: bankName,
+      account_holder: accountHolder,
+      account_number: accountNumber,
+      visibility: visibility,
+      updated_at: Database.getCurrentTimestamp()
+    };
+    Database.updateRowById(CONFIG.TABLES.BANK_ACCOUNTS.name, 'bank_account_id', cleanId, updates);
+    return Object.assign({}, existing[0], updates);
   },
 
   /**

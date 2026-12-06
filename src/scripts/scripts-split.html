@@ -3959,7 +3959,7 @@
           if (currentWizardStep === 1) {
             stickyStatusEl.innerHTML = grandTotal > 0
               ? '<span class="text-emerald-700 font-bold flex items-center gap-1 truncate"><i data-lucide="check-circle-2" class="w-3.5 h-3.5 text-emerald-600 shrink-0"></i> <span>Nominal siap &middot; Lanjut pilih teman</span></span>'
-              : '<span class="text-muted font-semibold flex items-center gap-1 truncate"><i data-lucide="edit-3" class="w-3.5 h-3.5 text-papaya shrink-0"></i> <span>Isi judul & nominal bon</span></span>';
+              : '<span class="text-muted font-semibold flex items-center gap-1 truncate"><i data-lucide="pencil" class="w-3.5 h-3.5 text-papaya shrink-0"></i> <span>Isi judul & nominal bon</span></span>';
           } else if (currentWizardStep === 2) {
             stickyStatusEl.innerHTML = activeUids.length > 0
               ? `<span class="text-emerald-700 font-bold flex items-center gap-1 truncate"><i data-lucide="users" class="w-3.5 h-3.5 text-emerald-600 shrink-0"></i> <span>${activeUids.length} peserta dipilih</span></span>`

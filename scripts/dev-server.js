@@ -186,8 +186,33 @@ const tableCols = {
   EXPENSES: ['expense_id', 'group_id', 'title', 'category', 'total_amount', 'payer_user_id', 'expense_date', 'status'],
   EXPENSE_SHARES: ['expense_share_id', 'expense_id', 'user_id', 'input_value', 'share_amount'],
   REIMBURSEMENTS: ['reimbursement_id', 'group_id', 'from_user_id', 'to_user_id', 'amount', 'status', 'proof_drive_file_id', 'proof_file_name', 'note'],
-  AUDIT_LOGS: ['audit_id', 'actor_user_id', 'action', 'entity_type', 'created_at']
+  AUDIT_LOGS: ['audit_id', 'actor_user_id', 'action', 'entity_type', 'created_at'],
+  GROUPS: ['group_id', 'name', 'normalized_name', 'status', 'created_by', 'created_at', 'updated_at']
 };
+
+function ensureLocalGroupExists(groupName, actorUserId) {
+  const cleanName = String(groupName || '').trim().replace(/\s+/g, ' ').slice(0, 80);
+  if (!cleanName) return null;
+  if (!db.groups) db.groups = [];
+  const norm = cleanName.toLowerCase();
+  const existing = db.groups.find(g => String(g.normalized_name || g.name || '').trim().toLowerCase() === norm);
+  if (existing) {
+    existing.status = 'ACTIVE';
+    existing.updated_at = new Date().toISOString();
+    return existing;
+  }
+  const row = {
+    group_id: 'grp_' + crypto.randomUUID().replace(/-/g, '').slice(0, 12),
+    name: cleanName,
+    normalized_name: norm,
+    status: 'ACTIVE',
+    created_by: actorUserId || '',
+    created_at: new Date().toISOString(),
+    updated_at: new Date().toISOString()
+  };
+  db.groups.push(row);
+  return row;
+}
 
 /**
  * Eksekutor API Lokal (Menangani 40 Aksi Selaras dengan Google Apps Script)
@@ -202,15 +227,27 @@ function handleLocalApi(action, payload, token) {
 
   if (action === 'getPublicGroups') {
     const map = {};
+    if (!db.groups) db.groups = [];
+    db.groups.forEach(g => {
+      if (String(g.status || 'ACTIVE').toUpperCase() !== 'ACTIVE') return;
+      const name = String(g.name || '').trim();
+      if (name) {
+        const key = name.toLowerCase();
+        if (!map[key]) map[key] = name;
+      }
+    });
     (db.users || []).forEach(u => {
       if (u.status === 'SUSPENDED') return;
       const g = String(u.group_name || '').trim();
       if (g) {
         const key = g.toLowerCase();
-        if (!map[key]) map[key] = g;
+        if (!map[key]) {
+          map[key] = g;
+          ensureLocalGroupExists(g, u.user_id);
+        }
       }
     });
-    return Object.keys(map).map(k => map[k]).sort();
+    return Object.keys(map).map(k => map[k]).sort((a, b) => a.localeCompare(b, 'id'));
   }
 
   if (action === 'checkUsernameAvailability') {
@@ -384,6 +421,7 @@ function handleLocalApi(action, payload, token) {
       updated_at: new Date().toISOString()
     };
     db.users.push(newUser);
+    if (newUser.group_name) ensureLocalGroupExists(newUser.group_name, newUser.user_id);
     delete db.pendingSignups[email];
     const sessionToken = 'sb_sess_' + crypto.randomUUID().replace(/-/g, '');
     if (!db.sessions) db.sessions = {};
@@ -744,6 +782,7 @@ function handleLocalApi(action, payload, token) {
     }
     if (payload.groupName !== undefined) {
       myUser.group_name = String(payload.groupName || '').trim().replace(/\s+/g, ' ').slice(0, 80);
+      if (myUser.group_name) ensureLocalGroupExists(myUser.group_name, myId);
     }
     myUser.updated_at = new Date().toISOString();
     saveDb();
@@ -1423,6 +1462,23 @@ function handleLocalApi(action, payload, token) {
     return { success: true, bankAccount: newBank };
   }
 
+  if (action === 'updateBankAccount') {
+    const cleanId = String(payload.bankAccountId || payload.bank_account_id || '').trim();
+    const b = db.banks.find(x => x.bank_account_id === cleanId && x.user_id === myId && x.status === 'ACTIVE');
+    if (!b) throw new Error('Rekening tidak ditemukan atau bukan milik Anda');
+    const cleanBankName = String(payload.bank_name || '').trim();
+    const cleanHolder = String(payload.account_holder || '').trim();
+    const cleanAccNum = String(payload.account_number || '').trim();
+    if (!cleanBankName || !cleanAccNum || !cleanHolder) throw new Error('Nama bank, no rekening, dan nama pemilik wajib diisi');
+    b.bank_name = cleanBankName;
+    b.account_holder = cleanHolder;
+    b.account_number = cleanAccNum;
+    b.visibility = payload.visibility === 'PUBLIC' ? 'PUBLIC' : 'PRIVATE';
+    b.updated_at = new Date().toISOString();
+    saveDb();
+    return b;
+  }
+
   if (action === 'deleteBankAccount') {
     const b = db.banks.find(x => x.bank_account_id === payload.bankAccountId && x.user_id === myId);
     if (b) {
@@ -1439,9 +1495,22 @@ function handleLocalApi(action, payload, token) {
     return {
       success: true,
       reportUrl: '#local-pdf-preview',
-      fileName: 'Laporan_Satu_Bon.pdf',
+      fileName: 'Rekap_Satu_Bon.pdf',
       mimeType: 'application/pdf',
-      fileData: 'data:application/pdf;base64,JVBERi0xLjQKJcTl8uXrp/Og0MTGCjQgMCBvYmoKPDw...'
+      base64: Buffer.from('%PDF-1.4\n').toString('base64')
+    };
+  }
+
+  if (action === 'generateExcelReport') {
+    if (myUser.role !== 'SUPER_ADMIN') {
+      throw new Error('Akses ditolak: Operasi ini memerlukan hak akses Super Admin');
+    }
+    const html = '<table><tr><th>Judul Bon / Item</th><th>Total</th></tr></table>';
+    return {
+      success: true,
+      fileName: 'Rekap_Satu_Bon.xls',
+      mimeType: 'application/vnd.ms-excel',
+      base64: Buffer.from(html, 'utf8').toString('base64')
     };
   }
 

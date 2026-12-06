@@ -176,6 +176,9 @@ function apiHandler(action, payload, sessionToken) {
       case 'addBankAccount':
         result = AuthService.addBankAccount(userId, payload);
         break;
+      case 'updateBankAccount':
+        result = AuthService.updateBankAccount(userId, payload.bankAccountId || payload.bank_account_id, payload);
+        break;
       case 'deleteBankAccount':
         result = AuthService.deleteBankAccount(userId, payload.bankAccountId);
         break;
@@ -230,10 +233,14 @@ function apiHandler(action, payload, sessionToken) {
         result = ReimbursementService.getPaymentProof(userId, payload.reimbursementId);
         break;
 
-      // --- Export (Ekspor PDF Khusus Super Admin) ---
+      // --- Export (Ekspor PDF & Excel Khusus Super Admin) ---
       case 'generatePdfReport':
         AdminService.validateSuperAdmin(userId);
         result = ExportService.generatePdfReport(userId, payload);
+        break;
+      case 'generateExcelReport':
+        AdminService.validateSuperAdmin(userId);
+        result = ExportService.generateExcelReport(userId, payload);
         break;
       case 'generateCsvReport':
         result = ExportService.generateCsvReport(payload.groupId, userId);

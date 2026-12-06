@@ -557,4 +557,44 @@ test('Task 2.7: PDF Khusus Admin, Leading Zero Rekening, Login Username/Biometri
   assert.ok(bioLoginB.sessionToken && bioLoginB.sessionToken !== andi.sessionToken);
   handleLocalApi('revokeBiometricDevice', { credentialId: 'cred_device_andi_B_654321' }, bioLoginB.sessionToken);
   assert.throws(() => handleLocalApi('loginWithBiometric', { credentialId: 'cred_device_andi_B_654321', biometricToken: bioRegB.biometricToken }), /tidak valid|belum terdaftar/i);
+
+  // 11. Uji @76: updateBankAccount (leading zero terjaga), master entity GROUPS tidak hilang saat ganti kelompok, & Ekspor Excel khusus Admin
+  const addedBank = handleLocalApi('addBankAccount', {
+    bank_name: 'BCA',
+    account_number: '0012345678',
+    account_holder: 'Andi Pratama',
+    visibility: 'PUBLIC'
+  }, bioLoginB.sessionToken);
+  const bankId = (addedBank.bankAccount && addedBank.bankAccount.bank_account_id) || addedBank.bank_account_id;
+  const updatedBank = handleLocalApi('updateBankAccount', {
+    bankAccountId: bankId,
+    bank_name: 'Mandiri',
+    account_number: '00987654321',
+    account_holder: 'Andi P',
+    visibility: 'PRIVATE'
+  }, bioLoginB.sessionToken);
+  assert.equal(updatedBank.bank_name, 'Mandiri');
+  assert.equal(updatedBank.account_number, '00987654321', 'Leading zero rekening harus tetap terjaga setelah edit');
+  assert.equal(updatedBank.visibility, 'PRIVATE');
+
+  // Master entity GROUPS: ganti kelompok tidak menghilangkan kelompok lama
+  handleLocalApi('updateProfile', { groupName: 'Tim Lama Snapshot' }, bioLoginB.sessionToken);
+  handleLocalApi('updateProfile', { groupName: 'Tim Baru Aktif' }, bioLoginB.sessionToken);
+  const allGroups = handleLocalApi('getPublicGroups', {});
+  assert.ok(allGroups.includes('Tim Lama Snapshot') && allGroups.includes('Tim Baru Aktif'), 'Kelompok lama harus tetap tersimpan permanen di entity GROUPS saat user ganti kelompok');
+
+  // Ekspor Excel khusus Super Admin
+  assert.throws(() => handleLocalApi('generateExcelReport', {}, bioLoginB.sessionToken), /Super Admin|Akses ditolak/i);
+  const excelRes = handleLocalApi('generateExcelReport', {}, adminLogin.sessionToken);
+  assert.ok(excelRes.base64 && excelRes.fileName && excelRes.fileName.endsWith('.xls'));
+
+  // Guardrail UI: tidak ada edit-2/edit-3 usang, tombol tambah rekening icon-only, ExportService matriks & Excel
+  const adminScriptsHtml = fs.readFileSync(path.join(__dirname, '../src/scripts/scripts-admin.html'), 'utf8');
+  const exportSvcJs = fs.readFileSync(path.join(__dirname, '../src/services/ExportService.js'), 'utf8');
+  const configJs = fs.readFileSync(path.join(__dirname, '../src/core/Config.js'), 'utf8');
+  assert.ok(!adminScriptsHtml.includes('data-lucide="edit-2"') && !adminView.includes('data-lucide="edit-3"'), 'Panel Admin tidak boleh memakai ikon Lucide usang edit-2/edit-3');
+  assert.ok(!settingsHtml.includes('<span>Tambah Rekening</span>'), 'Tombol Tambah Rekening di Pengaturan harus berbentuk ikon saja');
+  assert.ok(homeView.includes('id="btn-home-export-excel"') && adminView.includes('UI.handleExportExcel()'), 'Tombol Ekspor Excel harus tersedia di Beranda & Panel Admin');
+  assert.ok(exportSvcJs.includes('_buildMatrixData(') && exportSvcJs.includes('generateExcelReport(') && exportSvcJs.includes('size: A4 landscape'), 'ExportService.js harus menghasilkan PDF matriks landscape & Excel .xls');
+  assert.ok(configJs.includes("name: 'GROUPS'"), 'Config.js harus mendefinisikan master entity GROUPS');
 });

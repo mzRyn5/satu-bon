@@ -421,9 +421,15 @@
         if (pdfBtn) {
           pdfBtn.classList.toggle('hidden', state.currentUser.role !== 'SUPER_ADMIN');
         }
+        const excelBtn = document.getElementById('btn-home-export-excel');
+        if (excelBtn) {
+          excelBtn.classList.toggle('hidden', state.currentUser.role !== 'SUPER_ADMIN');
+        }
       } else {
         const pdfBtn = document.getElementById('btn-home-export-pdf');
         if (pdfBtn) pdfBtn.classList.add('hidden');
+        const excelBtn = document.getElementById('btn-home-export-excel');
+        if (excelBtn) excelBtn.classList.add('hidden');
         this.loadPublicGroupsForDatalists();
         this.refreshBiometricUI();
         if (typeof this.restoreRememberedLogin === 'function') {
@@ -1055,19 +1061,69 @@
               <div class="font-mono text-ink mt-0.5">${b.account_number}</div>
               <div class="text-[11px] text-muted">a.n. ${b.account_holder}</div>
             </div>
-            <button onclick="UI.handleDeleteBankAccount('${b.bank_account_id}')" class="text-error hover:underline text-xs p-1 font-semibold inline-flex items-center gap-1">
-              <i data-lucide="trash-2" class="w-3.5 h-3.5"></i>
-              <span>Hapus</span>
-            </button>
+            <div class="flex items-center gap-1.5 shrink-0">
+              <button type="button" onclick="UI.openEditBankModal('${b.bank_account_id}')" class="w-8 h-8 rounded-lg border border-divider bg-canvas hover:border-papaya text-ink inline-flex items-center justify-center cursor-pointer transition-all" title="Edit Rekening" aria-label="Edit Rekening">
+                <i data-lucide="pencil" class="w-3.5 h-3.5 text-papaya"></i>
+              </button>
+              <button type="button" onclick="UI.handleDeleteBankAccount('${b.bank_account_id}')" class="w-8 h-8 rounded-lg border border-divider bg-canvas hover:border-rose-400 text-error inline-flex items-center justify-center cursor-pointer transition-all" title="Hapus Rekening" aria-label="Hapus Rekening">
+                <i data-lucide="trash-2" class="w-3.5 h-3.5"></i>
+              </button>
+            </div>
           </div>
         `).join('');
       } catch (err) {}
       this.initLucide();
     },
 
+    resetBankForm() {
+      const editIdEl = document.getElementById('bank-edit-id');
+      const titleEl = document.getElementById('bank-form-title');
+      const cancelBtn = document.getElementById('btn-cancel-bank-edit');
+      const submitLabel = document.getElementById('bank-submit-label');
+      if (editIdEl) editIdEl.value = '';
+      if (titleEl) titleEl.innerText = 'Tambah Rekening / E-Wallet Baru';
+      if (cancelBtn) cancelBtn.classList.add('hidden');
+      if (submitLabel) submitLabel.innerText = 'Simpan Rekening Ini';
+      const nameEl = document.getElementById('bank-name-input');
+      const numEl = document.getElementById('bank-number-input');
+      const holderEl = document.getElementById('bank-holder-input');
+      if (nameEl) nameEl.value = '';
+      if (numEl) numEl.value = '';
+      if (holderEl) holderEl.value = '';
+      const pubRadio = document.querySelector('input[name="bank-visibility"][value="PUBLIC"]');
+      if (pubRadio) pubRadio.checked = true;
+    },
+
     openBankModal() {
+      this.resetBankForm();
       document.getElementById('modal-bank').classList.remove('hidden');
       this.loadMyBankAccountsModal();
+      this.initLucide();
+    },
+
+    openEditBankModal(bankId) {
+      const banks = State.get().myBankAccounts || [];
+      const target = banks.find(b => b.bank_account_id === bankId);
+      if (!target) return;
+      document.getElementById('modal-bank').classList.remove('hidden');
+      this.loadMyBankAccountsModal();
+      const editIdEl = document.getElementById('bank-edit-id');
+      const titleEl = document.getElementById('bank-form-title');
+      const cancelBtn = document.getElementById('btn-cancel-bank-edit');
+      const submitLabel = document.getElementById('bank-submit-label');
+      if (editIdEl) editIdEl.value = target.bank_account_id;
+      if (titleEl) titleEl.innerText = 'Edit Rekening / E-Wallet';
+      if (cancelBtn) cancelBtn.classList.remove('hidden');
+      if (submitLabel) submitLabel.innerText = 'Simpan Perubahan';
+      const nameEl = document.getElementById('bank-name-input');
+      const numEl = document.getElementById('bank-number-input');
+      const holderEl = document.getElementById('bank-holder-input');
+      if (nameEl) nameEl.value = target.bank_name || '';
+      if (numEl) numEl.value = target.account_number || '';
+      if (holderEl) holderEl.value = target.account_holder || '';
+      const visVal = target.visibility === 'PRIVATE' ? 'PRIVATE' : 'PUBLIC';
+      const radio = document.querySelector(`input[name="bank-visibility"][value="${visVal}"]`);
+      if (radio) radio.checked = true;
       this.initLucide();
     },
 
@@ -1076,6 +1132,7 @@
       if (!container) return;
       try {
         const banks = await API.call('getBankAccounts');
+        State.setMyBankAccounts(banks);
         if (banks.length === 0) {
           container.innerHTML = '<p class="text-xs text-muted">Belum ada rekening yang disimpan.</p>';
           return;
@@ -1091,10 +1148,14 @@
               <div class="font-mono text-ink mt-0.5">${b.account_number}</div>
               <div class="text-[11px] text-muted">a.n. ${b.account_holder}</div>
             </div>
-            <button onclick="UI.handleDeleteBankAccount('${b.bank_account_id}')" class="text-error hover:underline text-xs inline-flex items-center gap-1">
-              <i data-lucide="trash-2" class="w-3.5 h-3.5"></i>
-              <span>Hapus</span>
-            </button>
+            <div class="flex items-center gap-1.5 shrink-0">
+              <button type="button" onclick="UI.openEditBankModal('${b.bank_account_id}')" class="w-8 h-8 rounded-lg border border-divider bg-canvas hover:border-papaya text-ink inline-flex items-center justify-center cursor-pointer transition-all" title="Edit Rekening" aria-label="Edit Rekening">
+                <i data-lucide="pencil" class="w-3.5 h-3.5 text-papaya"></i>
+              </button>
+              <button type="button" onclick="UI.handleDeleteBankAccount('${b.bank_account_id}')" class="w-8 h-8 rounded-lg border border-divider bg-canvas hover:border-rose-400 text-error inline-flex items-center justify-center cursor-pointer transition-all" title="Hapus Rekening" aria-label="Hapus Rekening">
+                <i data-lucide="trash-2" class="w-3.5 h-3.5"></i>
+              </button>
+            </div>
           </div>
         `).join('');
       } catch (err) {}
@@ -1104,25 +1165,35 @@
     async handleAddBankAccount(e) {
       e.preventDefault();
       const submitBtn = (e.target && e.target.querySelector('button[type="submit"]')) || e.submitter;
+      const editId = (document.getElementById('bank-edit-id')?.value || '').trim();
       const name = document.getElementById('bank-name-input').value;
       const num = document.getElementById('bank-number-input').value;
       const holder = document.getElementById('bank-holder-input').value;
       const vis = document.querySelector('input[name="bank-visibility"]:checked').value;
 
-      this.setButtonLoading(submitBtn, true, 'Menyimpan Rekening...');
+      this.setButtonLoading(submitBtn, true, editId ? 'Memperbarui Rekening...' : 'Menyimpan Rekening...');
       try {
-        await API.call('addBankAccount', {
-          bank_name: name,
-          account_number: num,
-          account_holder: holder,
-          visibility: vis,
-          label: 'Utama',
-          idempotency_key: 'idemp_bank_' + (num || '').trim()
-        });
-        API.showToast('Rekening berhasil ditambahkan!', 'success');
-        document.getElementById('bank-name-input').value = '';
-        document.getElementById('bank-number-input').value = '';
-        document.getElementById('bank-holder-input').value = '';
+        if (editId) {
+          await API.call('updateBankAccount', {
+            bankAccountId: editId,
+            bank_name: name,
+            account_number: num,
+            account_holder: holder,
+            visibility: vis
+          });
+          API.showToast('Rekening berhasil diperbarui!', 'success');
+        } else {
+          await API.call('addBankAccount', {
+            bank_name: name,
+            account_number: num,
+            account_holder: holder,
+            visibility: vis,
+            label: 'Utama',
+            idempotency_key: 'idemp_bank_' + (num || '').trim()
+          });
+          API.showToast('Rekening berhasil ditambahkan!', 'success');
+        }
+        this.resetBankForm();
         await this.loadSettingsBankList();
         this.closeModal('modal-bank');
       } catch (err) {}
@@ -1219,7 +1290,7 @@
         const blobUrl = URL.createObjectURL(blob);
         const a = document.createElement('a');
         a.href = blobUrl;
-        a.download = res.filename || `Laporan_SatuBon_${Date.now()}.pdf`;
+        a.download = res.fileName || res.filename || `Rekap_Satu_Bon_${Date.now()}.pdf`;
         document.body.appendChild(a);
         a.click();
         document.body.removeChild(a);
@@ -1228,6 +1299,35 @@
         API.showToast('Laporan PDF berhasil didownload!', 'success');
       } catch (err) {
         API.showToast(err.message || 'Gagal mengekspor PDF', 'error');
+      } finally {
+        this.hideLoadingOverlay();
+      }
+    },
+
+    async handleExportExcel() {
+      this.showLoadingOverlay('Menyiapkan file Excel...');
+      try {
+        const res = await API.call('generateExcelReport');
+        if (!res || !res.base64) {
+          throw new Error('Gagal menghasilkan file Excel');
+        }
+        const byteCharacters = atob(res.base64);
+        const byteNumbers = new Array(byteCharacters.length);
+        for (let i = 0; i < byteCharacters.length; i++) {
+          byteNumbers[i] = byteCharacters.charCodeAt(i);
+        }
+        const blob = new Blob([new Uint8Array(byteNumbers)], { type: res.mimeType || 'application/vnd.ms-excel' });
+        const blobUrl = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = blobUrl;
+        a.download = res.fileName || `Rekap_Satu_Bon_${Date.now()}.xls`;
+        document.body.appendChild(a);
+        a.click();
+        document.body.removeChild(a);
+        setTimeout(() => URL.revokeObjectURL(blobUrl), 1000);
+        API.showToast('File Excel berhasil didownload!', 'success');
+      } catch (err) {
+        API.showToast(err.message || 'Gagal mengekspor Excel', 'error');
       } finally {
         this.hideLoadingOverlay();
       }

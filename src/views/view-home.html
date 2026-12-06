@@ -24,6 +24,16 @@
         <span>Ekspor PDF</span>
       </button>
       <button
+        id="btn-home-export-excel"
+        type="button"
+        onclick="UI.handleExportExcel()"
+        class="hidden px-3.5 py-2.5 text-xs font-semibold rounded-xl btn-secondary-carbon flex items-center justify-center gap-2 touch-target cursor-pointer shrink-0"
+        title="Ekspor Rekap Laporan Excel (Khusus Admin)"
+      >
+        <i data-lucide="file-spreadsheet" class="w-4 h-4 text-emerald-500"></i>
+        <span>Ekspor Excel</span>
+      </button>
+      <button
         type="button"
         onclick="UI.navigate('split')"
         class="flex-1 sm:flex-initial px-4 sm:px-5 py-2.5 text-xs sm:text-sm font-bold rounded-xl btn-primary-ember flex items-center justify-center gap-2 touch-target cursor-pointer"
