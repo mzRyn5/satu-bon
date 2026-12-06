@@ -206,10 +206,16 @@
       const groupName = (document.getElementById('settings-group-input')?.value || '').trim();
       this.setButtonLoading(btn, true, 'Menyimpan...');
       try {
+        const prevGroup = String((State.get().currentUser && State.get().currentUser.group_name) || '').trim().toLowerCase();
         const updatedUser = await API.call('updateProfile', { username, groupName });
         if (updatedUser) {
+          const nextGroup = String(updatedUser.group_name || '').trim().toLowerCase();
           const token = State.get().sessionToken;
           State.setSession(updatedUser, token, true);
+          if (prevGroup !== nextGroup) {
+            if (typeof State.clearCustomGuests === 'function') State.clearCustomGuests();
+            State.setAllUsersForPicker([]);
+          }
           await this.loadSettingsData();
           API.showToast('Profil & kelompok berhasil diperbarui!', 'success');
         }

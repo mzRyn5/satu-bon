@@ -76,13 +76,23 @@
         });
       });
 
+      const myGroup = String((currentUser && currentUser.group_name) || '').trim().toLowerCase();
+      const activeIds = (this._itemizedState && Array.isArray(this._itemizedState.participantIds))
+        ? this._itemizedState.participantIds
+        : [];
+      const isEditingExpense = Boolean(this._itemizedState && this._itemizedState.editingExpenseId);
+
       guests.forEach(g => {
         if (!g || !g.user_id || seen.has(g.user_id)) return;
+        const guestGroup = String(g.group_name || '').trim().toLowerCase();
+        const isAllowedForGroup = (guestGroup === myGroup) || (isEditingExpense && activeIds.includes(g.user_id));
+        if (!isAllowedForGroup) return;
         seen.add(g.user_id);
         pool.push({
           user_id: g.user_id,
           display_name: g.display_name || 'Tamu',
           email: 'Tamu',
+          group_name: guestGroup,
           isRegistered: false,
           is_guest: true,
           is_me: false
@@ -1546,9 +1556,11 @@
           if (String(s.user_id).startsWith('guest_')) {
             const exists = (State.get().customGuests || []).some(g => g.user_id === s.user_id);
             if (!exists) {
+              const expGroup = String((exp && exp.group_name) || (State.get().currentUser && State.get().currentUser.group_name) || '').trim().toLowerCase();
               State.get().customGuests.push({
                 user_id: s.user_id,
                 display_name: s.display_name || 'Tamu',
+                group_name: expGroup,
                 weight: 1
               });
             }

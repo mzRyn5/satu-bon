@@ -656,3 +656,46 @@ test('UX & Financial Polish: Super Admin bank card, Detail Bon info popover, per
   // 4. Trash-icon guest deletion in Step 2 friend selection
   assert.ok(splitJs.includes("event.stopPropagation(); UI.deleteCustomGuest(") && splitJs.includes('data-lucide="trash-2"'), 'Friend list must expose icon-only trash button to delete guests');
 });
+
+test('Database Studio USERS Reset Password & Memory Guest Group Isolation', () => {
+  const studioJs = fs.readFileSync(path.join(process.cwd(), 'src/scripts/scripts-admin-studio.html'), 'utf8');
+  const adminJs = fs.readFileSync(path.join(process.cwd(), 'src/scripts/scripts-admin.html'), 'utf8');
+  const stateJs = fs.readFileSync(path.join(process.cwd(), 'src/scripts/scripts-state.html'), 'utf8');
+  const splitJs = fs.readFileSync(path.join(process.cwd(), 'src/scripts/scripts-split.html'), 'utf8');
+  const authExtraJs = fs.readFileSync(path.join(process.cwd(), 'src/scripts/scripts-auth-extra.html'), 'utf8');
+
+  // 1. Database Studio USERS table renders Reset Password action button without xmlns="http://"
+  assert.ok(!studioJs.includes('xmlns="http://'), 'scripts-admin-studio.html must NOT contain xmlns="http://" (GAS HtmlService truncation guard)');
+  assert.ok(studioJs.includes("tableData.tableName || '').toUpperCase() === 'USERS'"), 'Studio must detect USERS table');
+  assert.ok(studioJs.includes('this.handleQuickResetUserPassword(pkVal, displayName, email)'), 'Studio USERS row action must call handleQuickResetUserPassword');
+  assert.ok(studioJs.includes("w-[116px]"), 'Studio desktop Aksi column must widen for 3 buttons on USERS table');
+  assert.ok(adminJs.includes("this._adminEntityCurrentTable === 'USERS'"), 'handleQuickResetUserPassword must refresh USERS table in Studio');
+
+  // 2. Backend AdminService.resetUserTemporaryPassword generates SB#xxxxxx, revokes sessions, logs audit
+  const { ctx } = loadGasSandbox({
+    tables: {
+      USERS: [
+        { user_id: 'adm_1', email: 'admin@satubon.id', display_name: 'Admin', role: 'SUPER_ADMIN', status: 'ACTIVE', password_hash: 'v2$old$hash' },
+        { user_id: 'usr_1', email: 'budi@satubon.id', display_name: 'Budi', role: 'USER', status: 'ACTIVE', password_hash: 'v2$old$hash' }
+      ],
+      BANK_ACCOUNTS: [],
+      EXPENSES: [],
+      EXPENSE_SHARES: [],
+      REIMBURSEMENTS: [],
+      AUDIT_LOGS: [],
+      GROUPS: [],
+      DEVICE_CREDENTIALS: []
+    }
+  });
+  const resetRes = ctx.AdminService.resetUserTemporaryPassword('adm_1', 'usr_1');
+  assert.match(resetRes.temporaryPassword, /^SB#\d{6}$/, 'Temporary password must match SB#xxxxxx format');
+  assert.equal(resetRes.targetEmail, 'budi@satubon.id');
+  const updatedUser = Array.from(ctx.Database.getTableRows('USERS')).find(u => u.user_id === 'usr_1');
+  assert.ok(updatedUser.password_hash.startsWith('v2$') && updatedUser.password_hash !== 'v2$old$hash', 'User password_hash must be updated to new V2 hash');
+  assert.ok(Array.from(ctx.Database.getTableRows('AUDIT_LOGS')).some(l => l.action === 'RESET_TEMP_PASSWORD' && l.entity_id === 'usr_1'), 'Must log RESET_TEMP_PASSWORD to AUDIT_LOGS');
+
+  // 3. Memory guest group isolation (kept in client memory, never persisted to USERS table)
+  assert.ok(stateJs.includes('group_name: ownerGroup') && stateJs.includes('clearCustomGuests()'), 'State.addCustomGuest must tag group_name and expose clearCustomGuests');
+  assert.ok(splitJs.includes('const isAllowedForGroup = (guestGroup === myGroup)'), '_getKnownParticipantsPool must isolate memory guests by group_name');
+  assert.ok(authExtraJs.includes('if (prevGroup !== nextGroup)') && authExtraJs.includes('State.clearCustomGuests()'), 'handleSaveProfile must clear memory guests on group change');
+});

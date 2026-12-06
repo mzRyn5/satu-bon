@@ -138,9 +138,11 @@
       const clean = String(name || '').trim();
       if (!clean) return null;
       const guestId = 'guest_' + Date.now() + Math.random().toString(36).substring(2, 6);
+      const ownerGroup = String((this._data.currentUser && this._data.currentUser.group_name) || '').trim().toLowerCase();
       const newGuest = {
         user_id: guestId,
         display_name: clean,
+        group_name: ownerGroup,
         weight: 1
       };
       this._data.customGuests.push(newGuest);
@@ -150,6 +152,11 @@
 
     removeCustomGuest(guestId) {
       this._data.customGuests = (this._data.customGuests || []).filter(g => g.user_id !== guestId);
+      this.notify();
+    },
+
+    clearCustomGuests() {
+      this._data.customGuests = [];
       this.notify();
     },
 

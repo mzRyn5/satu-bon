@@ -660,6 +660,11 @@
           API.showToast('Kata sandi sementara berhasil dibuat!', 'success');
         }
 
+        // Refresh ringan Database Studio jika sedang menampilkan tabel USERS
+        if (this._adminEntityCurrentTable === 'USERS' && typeof this.loadAdminEntityTable === 'function') {
+          this.loadAdminEntityTable('USERS').catch(() => {});
+        }
+
         this.initLucide();
       } catch (err) {
         API.showToast(err.message || 'Gagal mereset kata sandi sementara', 'error');

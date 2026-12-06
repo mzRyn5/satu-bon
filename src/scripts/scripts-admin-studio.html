@@ -578,11 +578,13 @@
 
       const cols = tableData.columns || [];
       const pkCol = cols[0];
+      const isUsersTable = String(tableData.tableName || '').toUpperCase() === 'USERS';
 
       const editSvg = '<svg width="14" height="14" style="display:block;width:14px;height:14px;flex-shrink:0;" viewBox="0 0 24 24" fill="none" stroke="#F25C19" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M17 3a2.85 2.83 0 1 1 4 4L7.5 20.5 2 22l1.5-5.5Z"/><path d="m15 5 4 4"/></svg>';
+      const keySvg = '<svg width="14" height="14" style="display:block;width:14px;height:14px;flex-shrink:0;" viewBox="0 0 24 24" fill="none" stroke="#D97706" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><circle cx="7.5" cy="15.5" r="5.5"/><path d="m21 2-9.6 9.6"/><path d="m15.5 7.5 3 3L22 7l-3-3"/></svg>';
       const trashSvg = '<svg width="14" height="14" style="display:block;width:14px;height:14px;flex-shrink:0;" viewBox="0 0 24 24" fill="none" stroke="#E11D48" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 6h18"/><path d="M19 6v14c0 1-1 2-2 2H7c-1 0-2-1-2-2V6"/><path d="M8 6V4c0-1 1-2 2-2h4c1 0 2 1 2 2v2"/><line x1="10" x2="10" y1="11" y2="17"/><line x1="14" x2="14" y1="11" y2="17"/></svg>';
 
-      const buildActionButtons = (rowIdx, pkVal) => {
+      const buildActionButtons = (rowIdx, pkVal, row) => {
         const wrap = document.createElement('div');
         wrap.className = 'inline-flex items-center gap-1.5';
 
@@ -594,6 +596,23 @@
         btnEdit.innerHTML = editSvg;
         btnEdit.addEventListener('click', () => this.openEditEntityRowModal(rowIdx));
 
+        wrap.appendChild(btnEdit);
+
+        if (isUsersTable) {
+          const btnResetPass = document.createElement('button');
+          btnResetPass.type = 'button';
+          btnResetPass.className = 'w-7 h-7 rounded-lg border border-amber-200 bg-amber-50/70 hover:bg-amber-100 inline-flex items-center justify-center transition-all shadow-xs cursor-pointer';
+          btnResetPass.title = 'Reset Kata Sandi Sementara';
+          btnResetPass.setAttribute('aria-label', 'Reset Kata Sandi Sementara');
+          btnResetPass.innerHTML = keySvg;
+          btnResetPass.addEventListener('click', () => {
+            const displayName = (row && (row.display_name || row.username)) || String(pkVal || 'Pengguna');
+            const email = (row && row.email) || '-';
+            this.handleQuickResetUserPassword(pkVal, displayName, email);
+          });
+          wrap.appendChild(btnResetPass);
+        }
+
         const btnDel = document.createElement('button');
         btnDel.type = 'button';
         btnDel.className = 'w-7 h-7 rounded-lg border border-rose-200 bg-rose-50/70 hover:bg-rose-100 inline-flex items-center justify-center transition-all shadow-xs cursor-pointer';
@@ -602,7 +621,6 @@
         btnDel.innerHTML = trashSvg;
         btnDel.addEventListener('click', () => this.handleDeleteEntityRow(pkCol, pkVal));
 
-        wrap.appendChild(btnEdit);
         wrap.appendChild(btnDel);
         return wrap;
       };
@@ -611,7 +629,7 @@
       thead.innerHTML = '';
       const headTr = document.createElement('tr');
       const thAction = document.createElement('th');
-      thAction.className = 'py-3 px-3 font-bold bg-surface border-r border-divider w-[84px]';
+      thAction.className = 'py-3 px-3 font-bold bg-surface border-r border-divider ' + (isUsersTable ? 'w-[116px]' : 'w-[84px]');
       thAction.textContent = 'Aksi';
       headTr.appendChild(thAction);
 
@@ -646,7 +664,7 @@
 
         const tdAction = document.createElement('td');
         tdAction.className = 'py-2 px-3 border-r border-divider align-middle';
-        tdAction.appendChild(buildActionButtons(rowIdx, pkVal));
+        tdAction.appendChild(buildActionButtons(rowIdx, pkVal, r));
         tr.appendChild(tdAction);
 
         cols.forEach((col, colIdx) => {
@@ -681,7 +699,7 @@
           headInfo.appendChild(pkValueEl);
 
           cardHead.appendChild(headInfo);
-          cardHead.appendChild(buildActionButtons(rowIdx, pkVal));
+          cardHead.appendChild(buildActionButtons(rowIdx, pkVal, r));
           card.appendChild(cardHead);
 
           const grid = document.createElement('div');
