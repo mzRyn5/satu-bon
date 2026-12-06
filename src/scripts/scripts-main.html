@@ -626,7 +626,7 @@
             return;
           }
           if (typeof this.populateAdminUserDatalist === 'function') this.populateAdminUserDatalist();
-          if (typeof this.switchAdminView === 'function') this.switchAdminView(this._adminActiveView || 'users');
+          if (typeof this.switchAdminView === 'function') this.switchAdminView(this._adminActiveView || 'overview');
         }
       } catch (e) {
         console.warn(`[Navigate] View init notice (${viewName}):`, e);

@@ -507,12 +507,13 @@
     },
 
     switchAdminView(value) {
-      const targetVal = value || this._adminActiveView || 'overview';
+      let targetVal = value || this._adminActiveView || 'overview';
+      if (targetVal === 'users') targetVal = 'overview';
       this._adminActiveView = targetVal;
 
       // Update segmented pill button states
       const activeTabKey = targetVal.startsWith('entities') ? 'entities' : targetVal;
-      ['overview', 'users', 'entities', 'audit', 'system'].forEach(tab => {
+      ['overview', 'entities', 'audit', 'system'].forEach(tab => {
         const btn = document.getElementById('admin-nav-btn-' + tab);
         if (btn) {
           const isActive = (tab === activeTabKey);
@@ -534,21 +535,17 @@
       }
 
       const panelOverview = document.getElementById('admin-panel-overview');
-      const panelUsers = document.getElementById('admin-panel-users');
       const panelEntities = document.getElementById('admin-panel-entities');
       const panelAudit = document.getElementById('admin-panel-audit');
       const panelSystem = document.getElementById('admin-panel-system');
 
-      [panelOverview, panelUsers, panelEntities, panelAudit, panelSystem].forEach(p => {
+      [panelOverview, panelEntities, panelAudit, panelSystem].forEach(p => {
         if (p) p.classList.add('hidden');
       });
 
       if (targetVal === 'overview') {
         if (panelOverview) panelOverview.classList.remove('hidden');
         this.loadAdminOverview();
-      } else if (targetVal === 'users') {
-        if (panelUsers) panelUsers.classList.remove('hidden');
-        this.loadAdminUsers();
       } else if (targetVal === 'audit') {
         if (panelAudit) panelAudit.classList.remove('hidden');
         this.loadAdminAudit();
@@ -557,7 +554,7 @@
         this.loadAdminResetConfig();
       } else if (targetVal.startsWith('entities:') || targetVal === 'entities') {
         if (panelEntities) panelEntities.classList.remove('hidden');
-        const tName = targetVal.includes(':') ? targetVal.split(':')[1] : (this._adminEntityCurrentTable || 'USERS');
+        const tName = targetVal.includes(':') ? targetVal.split(':')[1] : (this._adminEntityCurrentTable || 'EXPENSES');
         this.loadAdminEntityTable(tName);
       }
 
@@ -1284,21 +1281,21 @@
         });
         tableFrag.appendChild(tr);
 
-        // --- Kartu Mobile ---
+        // --- Kartu Mobile (1 Card per Baris Data) ---
         if (mobileContainer) {
           const card = document.createElement('div');
-          card.className = 'p-3.5 rounded-xl border border-divider bg-surface space-y-2.5';
+          card.className = 'p-3.5 rounded-xl border border-divider bg-surface shadow-xs space-y-2.5';
 
           const cardHead = document.createElement('div');
           cardHead.className = 'flex items-start justify-between gap-2 pb-2 border-b border-divider';
 
           const headInfo = document.createElement('div');
-          headInfo.className = 'min-w-0';
+          headInfo.className = 'min-w-0 flex-1';
           const pkLabel = document.createElement('div');
-          pkLabel.className = 'text-[10px] font-bold uppercase tracking-wider text-muted';
+          pkLabel.className = 'text-[9px] font-bold uppercase tracking-wider text-muted';
           pkLabel.textContent = String(pkCol || 'ID');
           const pkValueEl = document.createElement('div');
-          pkValueEl.className = 'text-xs font-mono font-bold text-ink truncate';
+          pkValueEl.className = 'text-xs font-mono font-bold text-ink break-all';
           pkValueEl.textContent = (pkVal === undefined || pkVal === null) ? '-' : String(pkVal);
           headInfo.appendChild(pkLabel);
           headInfo.appendChild(pkValueEl);
@@ -1320,9 +1317,9 @@
             lbl.className = 'text-[9px] uppercase tracking-wider text-muted font-semibold truncate';
             lbl.textContent = String(col);
             const valEl = document.createElement('div');
-            valEl.className = 'font-mono text-ink truncate';
+            valEl.className = 'font-mono text-ink break-words';
             valEl.title = strVal;
-            valEl.textContent = strVal.length > 36 ? strVal.substring(0, 33) + '...' : strVal;
+            valEl.textContent = strVal.length > 48 ? strVal.substring(0, 45) + '...' : strVal;
             cell.appendChild(lbl);
             cell.appendChild(valEl);
             grid.appendChild(cell);

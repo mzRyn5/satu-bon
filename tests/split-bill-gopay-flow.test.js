@@ -633,7 +633,8 @@ test('Task 2.7: PDF Khusus Admin, Leading Zero Rekening, Login Username/Biometri
   assert.ok(settingsHtml.includes('max-w-3xl mx-auto') && settingsHtml.includes('Login Biometrik'), 'view-settings.html harus memakai layout single-column simetris & kartu Login Biometrik');
   assert.ok(!adminScriptsHtml.includes('xmlns="http://'), 'scripts-admin.html tidak boleh mengandung xmlns="http:// agar tidak dipotong oleh GAS HtmlService');
   assert.ok(authView.includes('w-full max-w-md mx-auto sb-card') && !authView.includes('lg:grid-cols-12'), 'view-auth.html harus memakai single-card compact rata tengah tanpa lg:grid-cols-12');
-  assert.ok(adminView.includes('id="admin-users-cards-mobile"') && adminScriptsHtml.includes("getElementById('admin-users-cards-mobile')"), 'Panel Admin menu Pengguna harus memiliki kontainer & renderer kartu mobile/PWA setara Database Studio');
+  assert.ok(!adminView.includes('id="admin-nav-btn-users"') && !adminView.includes('id="admin-panel-users"'), 'Tab menu Pengguna harus sudah dihapus dari Panel Admin');
+  assert.ok(adminView.includes('id="admin-entity-cards-mobile"') && stylesHtml.includes('.admin-studio-mobile') && stylesHtml.includes('.admin-studio-desktop'), 'Database Studio harus menyediakan tampilan card per baris di mobile (.admin-studio-mobile) dan tabel di desktop (.admin-studio-desktop)');
   assert.ok(topbarHtml.includes('id="nav-item-home"') && !topbarHtml.includes('id="nav-item-split"'), 'Navigasi topbar web cukup Beranda saja tanpa Catat Bon');
   assert.ok(topbarHtml.includes('desktop-only-nav') && stylesHtml.includes('.desktop-only-nav') && !mainHtml.includes("topbarMainNav.classList.add('hidden', 'sm:flex')"), 'Navigasi Beranda versi web harus tampil menggunakan .desktop-only-nav tanpa tertimpa .hidden !important');
 });

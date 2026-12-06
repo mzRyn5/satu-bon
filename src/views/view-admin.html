@@ -56,16 +56,6 @@
 
         <button 
           type="button" 
-          onclick="UI.switchAdminView('users')" 
-          id="admin-nav-btn-users"
-          class="admin-nav-pill px-3.5 py-1.5 rounded-lg text-xs font-semibold text-muted hover:text-coffee transition-all flex items-center gap-1.5 cursor-pointer shrink-0"
-        >
-          <i data-lucide="users" class="w-3.5 h-3.5"></i>
-          <span>Pengguna</span>
-        </button>
-
-        <button 
-          type="button" 
           onclick="UI.switchAdminView('entities')" 
           id="admin-nav-btn-entities"
           class="admin-nav-pill px-3.5 py-1.5 rounded-lg text-xs font-semibold text-muted hover:text-coffee transition-all flex items-center gap-1.5 cursor-pointer shrink-0"
@@ -179,96 +169,7 @@
     </div>
   </div>
 
-  <!-- TAB 1: MANAJEMEN PENGGUNA & ROLE -->
-  <div id="admin-panel-users" class="space-y-4 hidden">
-    <!-- Toolbar Kontrol Pengguna -->
-    <div class="bg-surface/70 border border-divider rounded-xl p-2.5 shadow-xs flex flex-col md:flex-row items-stretch md:items-center justify-between gap-2.5">
-      <div class="flex flex-wrap items-center gap-2 flex-1">
-        <!-- Input Search User -->
-        <div class="relative w-full sm:w-auto sm:min-w-[180px] sm:flex-1">
-          <i data-lucide="search" class="w-3.5 h-3.5 text-muted absolute left-3 top-1/2 -translate-y-1/2"></i>
-          <input 
-            type="text" 
-            id="admin-search-users" 
-            placeholder="Cari nama atau email pengguna..." 
-            oninput="UI.filterAdminUsers(this.value)"
-            class="w-full pl-8 pr-3 py-1.5 text-xs rounded-lg border border-divider bg-canvas focus:border-papaya focus:outline-none transition-all"
-          >
-        </div>
-
-        <!-- Filter Role -->
-        <select 
-          id="admin-filter-user-role" 
-          onchange="UI.filterAdminUsers()" 
-          class="text-xs font-semibold text-coffee bg-canvas border border-divider rounded-lg px-2.5 py-1.5 focus:outline-none focus:border-papaya cursor-pointer"
-        >
-          <option value="ALL">Semua Role</option>
-          <option value="USER">Role: USER</option>
-          <option value="SUPER_ADMIN">Role: SUPER_ADMIN</option>
-        </select>
-
-        <!-- Filter Status -->
-        <select 
-          id="admin-filter-user-status" 
-          onchange="UI.filterAdminUsers()" 
-          class="text-xs font-semibold text-coffee bg-canvas border border-divider rounded-lg px-2.5 py-1.5 focus:outline-none focus:border-papaya cursor-pointer"
-        >
-          <option value="ALL">Semua Status</option>
-          <option value="ACTIVE">Status: ACTIVE</option>
-          <option value="SUSPENDED">Status: SUSPENDED</option>
-        </select>
-      </div>
-
-      <div class="flex items-center gap-2 self-end md:self-auto">
-        <button 
-          type="button" 
-          onclick="UI.handleResetDatabaseSuperAdmin()" 
-          class="px-3 py-1.5 text-xs font-semibold rounded-lg border border-red-200 text-red-700 bg-red-50 hover:bg-red-100 transition-all flex items-center gap-1.5 cursor-pointer shadow-xs"
-          title="Kosongkan data aplikasi dan pertahankan akun Super Admin yang sudah ada"
-        >
-          <i data-lucide="trash-2" class="w-3.5 h-3.5 text-red-600"></i>
-          <span>Reset ke Super Admin</span>
-        </button>
-        <button onclick="UI.openCreateUserModal()" class="px-3.5 py-1.5 text-xs font-bold rounded-lg bg-coffee hover:bg-coffee-hover text-white shadow-xs inline-flex items-center gap-1.5 shrink-0 transition-all cursor-pointer">
-          <i data-lucide="user-plus" class="w-3.5 h-3.5 text-papaya"></i>
-          <span>Tambah Pengguna</span>
-        </button>
-      </div>
-    </div>
-
-    <!-- Tabel Pengguna (Responsif: Tabel di Desktop, Kartu di HP/PWA) -->
-    <div class="bg-canvas border border-divider rounded-2xl overflow-hidden shadow-sm">
-      <!-- Mode Desktop: Tabel Pengguna -->
-      <div class="admin-studio-desktop overflow-x-auto">
-        <table class="w-full text-left text-xs">
-          <thead class="bg-surface border-b border-divider text-muted uppercase text-[10px] tracking-wider">
-            <tr>
-              <th class="py-3 px-4 font-bold">Pengguna</th>
-              <th class="py-3 px-4 font-bold">Email</th>
-              <th class="py-3 px-4 font-bold text-center">Hak Akses Role</th>
-              <th class="py-3 px-4 font-bold text-center">Status Akun</th>
-              <th class="py-3 px-4 font-bold">Terdaftar</th>
-              <th class="py-3 px-4 font-bold text-right">Aksi</th>
-            </tr>
-          </thead>
-          <tbody id="admin-users-table-body" class="divide-y divide-divider">
-            <!-- Diisi dinamis -->
-          </tbody>
-        </table>
-      </div>
-
-      <!-- Mode Mobile / PWA: Kartu Ringkas per Pengguna (Setara Database Studio) -->
-      <div id="admin-users-cards-mobile" class="admin-studio-mobile p-3 space-y-2.5">
-        <!-- Kartu pengguna dinamis -->
-      </div>
-
-      <div id="admin-users-empty" class="hidden text-center py-8 text-xs text-muted">
-        Tidak ada data pengguna yang sesuai dengan filter pencarian.
-      </div>
-    </div>
-  </div>
-
-  <!-- TAB 2: CRUD SELURUH TABEL ENTITAS (12 TABEL) -->
+  <!-- TAB 2: CRUD SELURUH TABEL ENTITAS (DATABASE STUDIO) -->
   <div id="admin-panel-entities" class="space-y-3 hidden">
     <!-- Toolbar Kontrol CRUD Entitas -->
     <div class="bg-surface/70 border border-divider rounded-xl p-2.5 shadow-xs flex flex-col md:flex-row items-stretch md:items-center justify-between gap-2.5">
