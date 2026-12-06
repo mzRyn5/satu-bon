@@ -524,7 +524,7 @@ test('Task 2.7: PDF Khusus Admin, Leading Zero Rekening, Login Username/Biometri
   const splitScriptsHtml = fs.readFileSync(path.join(__dirname, '../src/scripts/scripts-split.html'), 'utf8');
   assert.ok(!splitScriptsHtml.includes('Daftar Item (${itemizedCats'), 'scripts-split.html tidak boleh menambahkan label kategori pada heading Daftar Item');
   assert.ok(homeView.includes('id="home-trend-chart-card" class="hidden '), 'Kartu Grafik Tren di view-home.html harus disembunyikan sementara');
-  assert.ok(authExtraJs.includes('_pingPwaBiometricBridge(') && authExtraJs.includes('_bioBusy') && authExtraJs.includes("API.call('loginWithBiometric'") && authExtraJs.includes('restoreRememberedLogin('), 'scripts-auth-extra.html harus memakai _bioBusy, loginWithBiometric persisten & restoreRememberedLogin');
+  assert.ok(authExtraJs.includes('_pingPwaBiometricBridge(') && authExtraJs.includes('_bioBusy') && authExtraJs.includes("API.call('loginWithQuickPin'") && authExtraJs.includes('restoreRememberedLogin('), 'scripts-auth-extra.html harus memakai _bioBusy, loginWithQuickPin 6 digit & restoreRememberedLogin');
 
   // 9b. Guardrail tanpa auto-login saat boot, Keluar dari Akun di paling bawah Pengaturan, & Riwayat Bon bersih
   const stateHtml = fs.readFileSync(path.join(__dirname, '../src/scripts/scripts-state.html'), 'utf8');
@@ -597,4 +597,40 @@ test('Task 2.7: PDF Khusus Admin, Leading Zero Rekening, Login Username/Biometri
   assert.ok(homeView.includes('id="btn-home-export-excel"') && adminView.includes('UI.handleExportExcel()'), 'Tombol Ekspor Excel harus tersedia di Beranda & Panel Admin');
   assert.ok(exportSvcJs.includes('_buildMatrixData(') && exportSvcJs.includes('generateExcelReport(') && exportSvcJs.includes('size: A4 landscape') && exportSvcJs.includes('_resolveDisplayName(') && exportSvcJs.includes('<th>Pembayar</th>') && exportSvcJs.includes('table-header-group') && exportSvcJs.includes('page-break-inside: avoid'), 'ExportService.js harus menghasilkan Enterprise PDF matriks landscape & Excel .xls dengan kolom Pembayar dan resolusi nama guest');
   assert.ok(configJs.includes("name: 'GROUPS'") && configJs.includes("'display_name', 'input_value'"), 'Config.js harus mendefinisikan master entity GROUPS dan menyimpan display_name di EXPENSE_SHARES');
+
+  // 12. Uji @80: PIN Cepat 6 Digit (100% self-contained, 5x salah auto-cabut, 1 perangkat aktif), Reset Per Tabel Admin, Inline SVG & Navigasi Web
+  const pinRegA = handleLocalApi('registerQuickPin', { pin: '123456', deviceId: 'dev_pin_andi_A_12345' }, bioLoginB.sessionToken);
+  assert.ok(pinRegA.pinToken && pinRegA.pinToken.startsWith('pin_'));
+  assert.equal(handleLocalApi('checkQuickPinDevice', { deviceId: 'dev_pin_andi_A_12345', pinToken: pinRegA.pinToken }, bioLoginB.sessionToken).active, true);
+  // PIN salah ditolak
+  assert.throws(() => handleLocalApi('loginWithQuickPin', { deviceId: 'dev_pin_andi_A_12345', pin: '000000', pinToken: pinRegA.pinToken }), /PIN salah/i);
+  // PIN benar berhasil login
+  const pinLoginOk = handleLocalApi('loginWithQuickPin', { deviceId: 'dev_pin_andi_A_12345', pin: '123456', pinToken: pinRegA.pinToken });
+  assert.equal(pinLoginOk.user.email, 'andi@gmail.com');
+  // Pindah ke perangkat B -> perangkat A otomatis dicabut
+  const pinRegB = handleLocalApi('registerQuickPin', { pin: '654321', deviceId: 'dev_pin_andi_B_67890' }, pinLoginOk.sessionToken);
+  assert.equal(handleLocalApi('checkQuickPinDevice', { deviceId: 'dev_pin_andi_A_12345', pinToken: pinRegA.pinToken }, pinLoginOk.sessionToken).active, false);
+  // 5x salah di perangkat B -> otomatis dicabut
+  for (let i = 0; i < 4; i++) {
+    assert.throws(() => handleLocalApi('loginWithQuickPin', { deviceId: 'dev_pin_andi_B_67890', pin: '111111', pinToken: pinRegB.pinToken }), /PIN salah/i);
+  }
+  assert.throws(() => handleLocalApi('loginWithQuickPin', { deviceId: 'dev_pin_andi_B_67890', pin: '111111', pinToken: pinRegB.pinToken }), /otomatis dinonaktifkan/i);
+  assert.equal(handleLocalApi('checkQuickPinDevice', { deviceId: 'dev_pin_andi_B_67890', pinToken: pinRegB.pinToken }, pinLoginOk.sessionToken).active, false);
+
+  // Uji Reset Per Tabel khusus Super Admin
+  assert.throws(() => handleLocalApi('adminResetTable', { tableName: 'GROUPS' }, pinLoginOk.sessionToken), /Super Admin|Akses ditolak/i);
+  const resetGrpRes = handleLocalApi('adminResetTable', { tableName: 'GROUPS' }, adminLogin.sessionToken);
+  assert.equal(resetGrpRes.success, true);
+  assert.equal(resetGrpRes.tableName, 'GROUPS');
+
+  // Guardrail UI @80
+  const quickPinModal = fs.readFileSync(path.join(__dirname, '../src/modals/modal-quick-pin.html'), 'utf8');
+  const topbarHtml = fs.readFileSync(path.join(__dirname, '../src/components/comp-topbar.html'), 'utf8');
+  const stylesHtml = fs.readFileSync(path.join(__dirname, '../src/styles/styles.html'), 'utf8');
+  assert.ok(quickPinModal.includes('id="modal-quick-pin"') && quickPinModal.includes('pressQuickPinDigit'), 'modal-quick-pin.html harus menyediakan Numpad 6 digit');
+  assert.ok(adminScriptsHtml.includes('handleResetCurrentEntityTable(') && adminScriptsHtml.includes('<svg xmlns="http://www.w3.org/2000/svg"'), 'Database Studio Admin harus memakai inline SVG untuk ikon aksi & mendukung Reset Per Tabel');
+  assert.ok(adminView.includes('id="btn-admin-reset-table"') && adminView.includes('value="GROUPS"'), 'view-admin.html harus menyediakan tombol Reset Tabel & pilihan tabel GROUPS');
+  assert.ok(settingsHtml.includes('max-w-3xl mx-auto') && settingsHtml.includes('PIN Cepat 6 Digit'), 'view-settings.html harus memakai layout single-column simetris & kartu PIN Cepat 6 Digit');
+  assert.ok(homeView.indexOf('id="btn-home-export-pdf"') > homeView.indexOf('<span>Riwayat Bon</span>'), 'Tombol Ekspor PDF & Excel harus berada di header toolbar Riwayat Bon, bukan di samping Catat Bon');
+  assert.ok(topbarHtml.includes('desktop-only-nav') && stylesHtml.includes('.desktop-only-nav') && !mainHtml.includes("topbarMainNav.classList.add('hidden', 'sm:flex')"), 'Navigasi Beranda versi web harus tampil menggunakan .desktop-only-nav tanpa tertimpa .hidden !important');
 });

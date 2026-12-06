@@ -768,6 +768,13 @@
     scrollbar-width: none;
   }
 
+  /* Desktop Web Topbar Navigation (kebal terhadap override .hidden !important) */
+  @media (max-width: 639px) {
+    .desktop-only-nav {
+      display: none !important;
+    }
+  }
+
   /* Reduced Motion Accessibility */
   @media (prefers-reduced-motion: reduce) {
     *, *::before, *::after {

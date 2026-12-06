@@ -298,63 +298,88 @@
       return Boolean(this._pwaBioBridgeSupported);
     },
 
-    _clearLocalBiometricConfig() {
-      try { localStorage.removeItem('satubon_biometric_v1'); } catch (e) {}
-      this.refreshBiometricUI();
+    _quickPinMode: null, // 'setup-1' | 'setup-2' | 'login'
+    _quickPinBuffer: '',
+    _quickPinFirstEntry: '',
+    _quickPinKeyBound: false,
+
+    _getOrCreatePinDeviceId() {
+      try {
+        let devId = localStorage.getItem('satubon_device_id_v1');
+        if (!devId || devId.length < 8) {
+          devId = 'dev_' + Date.now().toString(36) + '_' + Math.random().toString(36).slice(2, 10);
+          localStorage.setItem('satubon_device_id_v1', devId);
+        }
+        return devId;
+      } catch (e) {
+        return 'dev_' + Date.now().toString(36);
+      }
     },
 
-    async syncBiometricDeviceStatus() {
+    _clearLocalQuickPinConfig() {
+      try {
+        localStorage.removeItem('satubon_quick_pin_v1');
+        localStorage.removeItem('satubon_biometric_v1');
+      } catch (e) {}
+      this.refreshQuickPinUI();
+    },
+
+    _clearLocalBiometricConfig() {
+      this._clearLocalQuickPinConfig();
+    },
+
+    async syncQuickPinDeviceStatus() {
       const u = State.get().currentUser;
       if (!u) return;
-      let savedBio = null;
+      let saved = null;
       try {
-        const raw = localStorage.getItem('satubon_biometric_v1');
-        if (raw) savedBio = JSON.parse(raw);
+        const raw = localStorage.getItem('satubon_quick_pin_v1');
+        if (raw) saved = JSON.parse(raw);
       } catch (e) {}
-      if (!savedBio) return;
+      if (!saved) return;
 
-      // Hapus otomatis jika token tidak lengkap atau milik akun berbeda
-      if (!savedBio.enabled || !savedBio.credentialId || !savedBio.biometricToken || (savedBio.user && savedBio.user.user_id && savedBio.user.user_id !== u.user_id)) {
-        this._clearLocalBiometricConfig();
+      if (!saved.enabled || !saved.deviceId || !saved.pinToken || (saved.user && saved.user.user_id && saved.user.user_id !== u.user_id)) {
+        this._clearLocalQuickPinConfig();
         return;
       }
 
       try {
-        const checkRes = await API.call('checkBiometricDevice', {
-          credentialId: savedBio.credentialId,
-          biometricToken: savedBio.biometricToken
+        const checkRes = await API.call('checkQuickPinDevice', {
+          deviceId: saved.deviceId,
+          pinToken: saved.pinToken
         });
         if (!checkRes || !checkRes.active) {
-          this._clearLocalBiometricConfig();
+          this._clearLocalQuickPinConfig();
         }
       } catch (e) {}
     },
 
-    refreshBiometricUI() {
-      this.initPwaBiometricBridge();
+    async syncBiometricDeviceStatus() {
+      return this.syncQuickPinDeviceStatus();
+    },
+
+    refreshQuickPinUI() {
       const loginBtn = document.getElementById('btn-biometric-login');
       const toggleBtn = document.getElementById('btn-settings-biometric');
       const toggleThumb = document.getElementById('settings-biometric-thumb');
       const statusEl = document.getElementById('settings-biometric-status');
       const currentUser = State.get().currentUser;
 
-      let savedBio = null;
+      let saved = null;
       try {
-        const raw = localStorage.getItem('satubon_biometric_v1');
-        if (raw) savedBio = JSON.parse(raw);
+        const raw = localStorage.getItem('satubon_quick_pin_v1');
+        if (raw) saved = JSON.parse(raw);
       } catch (e) {}
 
-      // Auto-bersihkan konfigurasi lama yang tidak memiliki biometricToken atau milik akun berbeda
-      if (savedBio && (!savedBio.biometricToken || !savedBio.credentialId || (currentUser && savedBio.user && savedBio.user.user_id && savedBio.user.user_id !== currentUser.user_id))) {
-        try { localStorage.removeItem('satubon_biometric_v1'); } catch (e) {}
-        savedBio = null;
+      if (saved && (!saved.pinToken || !saved.deviceId || (currentUser && saved.user && saved.user.user_id && saved.user.user_id !== currentUser.user_id))) {
+        try { localStorage.removeItem('satubon_quick_pin_v1'); } catch (e) {}
+        saved = null;
       }
 
-      const isActive = Boolean(savedBio && savedBio.enabled && savedBio.credentialId && savedBio.biometricToken);
+      const isActive = Boolean(saved && saved.enabled && saved.deviceId && saved.pinToken);
 
       if (loginBtn) {
-        const showLoginBio = Boolean(isActive && this.isBiometricAvailable());
-        loginBtn.classList.toggle('hidden', !showLoginBio);
+        loginBtn.classList.toggle('hidden', !isActive);
       }
       if (toggleBtn) {
         toggleBtn.setAttribute('aria-checked', isActive ? 'true' : 'false');
@@ -372,186 +397,234 @@
       }
     },
 
-    async toggleBiometricSetup() {
-      if (this._bioBusy) return;
-      this._bioBusy = true;
-      const btn = document.getElementById('btn-settings-biometric');
-      if (btn) btn.disabled = true;
-      try {
-        this.initPwaBiometricBridge();
-        let existing = null;
-        try {
-          const raw = localStorage.getItem('satubon_biometric_v1');
-          if (raw) existing = JSON.parse(raw);
-        } catch (e) {}
+    refreshBiometricUI() {
+      this.refreshQuickPinUI();
+    },
 
-        if (existing && existing.enabled) {
-          try {
-            if (existing.credentialId) {
-              await API.call('revokeBiometricDevice', { credentialId: existing.credentialId });
-            }
-          } catch (revErr) {}
-          localStorage.removeItem('satubon_biometric_v1');
-          this.refreshBiometricUI();
-          API.showToast('Login sidik jari dinonaktifkan di perangkat ini.', 'info');
+    _bindQuickPinKeyboard() {
+      if (this._quickPinKeyBound) return;
+      this._quickPinKeyBound = true;
+      document.addEventListener('keydown', (ev) => {
+        const modal = document.getElementById('modal-quick-pin');
+        if (!modal || modal.classList.contains('hidden')) return;
+        if (/^\d$/.test(ev.key)) {
+          ev.preventDefault();
+          this.pressQuickPinDigit(ev.key);
+        } else if (ev.key === 'Backspace') {
+          ev.preventDefault();
+          this.backspaceQuickPin();
+        } else if (ev.key === 'Escape') {
+          ev.preventDefault();
+          this.closeQuickPinModal();
+        }
+      });
+    },
+
+    _renderQuickPinDots() {
+      const dots = document.querySelectorAll('#quick-pin-dots .quick-pin-dot');
+      const len = this._quickPinBuffer.length;
+      dots.forEach((dot, idx) => {
+        const filled = idx < len;
+        dot.classList.toggle('bg-papaya', filled);
+        dot.classList.toggle('border-papaya', filled);
+        dot.classList.toggle('scale-110', filled);
+        dot.classList.toggle('bg-surface', !filled);
+        dot.classList.toggle('border-divider', !filled);
+      });
+    },
+
+    _setQuickPinError(msg) {
+      const errEl = document.getElementById('quick-pin-error');
+      if (!errEl) return;
+      if (msg) {
+        errEl.innerText = msg;
+        errEl.classList.remove('hidden');
+      } else {
+        errEl.innerText = '';
+        errEl.classList.add('hidden');
+      }
+    },
+
+    openQuickPinModal(mode) {
+      this._bindQuickPinKeyboard();
+      this._quickPinMode = mode;
+      this._quickPinBuffer = '';
+      this._quickPinFirstEntry = '';
+      this._setQuickPinError('');
+      const titleEl = document.getElementById('quick-pin-title');
+      const subEl = document.getElementById('quick-pin-subtitle');
+      if (mode === 'setup-1') {
+        if (titleEl) titleEl.innerText = 'Buat PIN Cepat 6 Digit';
+        if (subEl) subEl.innerText = 'Masukkan 6 angka baru';
+      } else {
+        if (titleEl) titleEl.innerText = 'Masuk dengan PIN Cepat';
+        if (subEl) subEl.innerText = 'Masukkan 6 digit PIN Anda';
+      }
+      this._renderQuickPinDots();
+      const modal = document.getElementById('modal-quick-pin');
+      if (modal) modal.classList.remove('hidden');
+      this.initLucide();
+    },
+
+    closeQuickPinModal() {
+      const modal = document.getElementById('modal-quick-pin');
+      if (modal) modal.classList.add('hidden');
+      this._quickPinMode = null;
+      this._quickPinBuffer = '';
+      this._quickPinFirstEntry = '';
+      this._setQuickPinError('');
+    },
+
+    clearQuickPinBuffer() {
+      this._quickPinBuffer = '';
+      this._setQuickPinError('');
+      this._renderQuickPinDots();
+    },
+
+    backspaceQuickPin() {
+      if (this._bioBusy || !this._quickPinBuffer.length) return;
+      this._quickPinBuffer = this._quickPinBuffer.slice(0, -1);
+      this._setQuickPinError('');
+      this._renderQuickPinDots();
+    },
+
+    async pressQuickPinDigit(digit) {
+      if (this._bioBusy || !this._quickPinMode) return;
+      if (this._quickPinBuffer.length >= 6) return;
+      this._quickPinBuffer += String(digit);
+      this._setQuickPinError('');
+      this._renderQuickPinDots();
+      if (this._quickPinBuffer.length < 6) return;
+
+      const pin = this._quickPinBuffer;
+      if (this._quickPinMode === 'setup-1') {
+        this._quickPinFirstEntry = pin;
+        this._quickPinMode = 'setup-2';
+        this._quickPinBuffer = '';
+        const titleEl = document.getElementById('quick-pin-title');
+        const subEl = document.getElementById('quick-pin-subtitle');
+        if (titleEl) titleEl.innerText = 'Konfirmasi PIN Cepat';
+        if (subEl) subEl.innerText = 'Masukkan ulang 6 angka yang sama';
+        this._renderQuickPinDots();
+        return;
+      }
+
+      if (this._quickPinMode === 'setup-2') {
+        if (pin !== this._quickPinFirstEntry) {
+          this._quickPinBuffer = '';
+          this._renderQuickPinDots();
+          this._setQuickPinError('PIN tidak cocok. Coba ketik ulang.');
           return;
         }
-
         const u = State.get().currentUser;
         if (!u) return;
-
-        const saveRegisteredDevice = async (credIdB64, transports) => {
-          const regRes = await API.call('registerBiometricDevice', { credentialId: credIdB64 });
-          if (!regRes || !regRes.biometricToken) {
-            throw new Error('Gagal mendaftarkan token biometrik di server.');
-          }
-          localStorage.setItem('satubon_biometric_v1', JSON.stringify({
+        this._bioBusy = true;
+        try {
+          const deviceId = this._getOrCreatePinDeviceId();
+          const res = await API.call('registerQuickPin', { pin, deviceId });
+          if (!res || !res.pinToken) throw new Error('Gagal menyimpan PIN di server.');
+          localStorage.setItem('satubon_quick_pin_v1', JSON.stringify({
             enabled: true,
-            credentialId: credIdB64,
-            transports: Array.isArray(transports) && transports.length > 0 ? transports : ['internal'],
-            biometricToken: regRes.biometricToken,
+            deviceId: deviceId,
+            pinToken: res.pinToken,
             email: u.email,
             identifier: (u.username || u.email).toLowerCase(),
             user: u
           }));
-          this.refreshBiometricUI();
-        };
-
-        const isTopLevel = (() => { try { return window.top === window; } catch (e) { return false; } })();
-
-        if (isTopLevel && window.PublicKeyCredential && navigator.credentials) {
-          try {
-            const challenge = new Uint8Array(32);
-            window.crypto.getRandomValues(challenge);
-            const cred = await navigator.credentials.create({
-              publicKey: {
-                challenge,
-                rp: { name: 'Satu Bon', id: window.location.hostname },
-                user: { id: new TextEncoder().encode(u.user_id), name: u.email, displayName: u.display_name },
-                pubKeyCredParams: [{ type: 'public-key', alg: -7 }, { type: 'public-key', alg: -257 }],
-                authenticatorSelection: { authenticatorAttachment: 'platform', residentKey: 'preferred', userVerification: 'required' },
-                timeout: 60000
-              }
-            });
-            if (cred && cred.rawId) {
-              const credIdB64 = btoa(String.fromCharCode(...new Uint8Array(cred.rawId)));
-              const transports = (cred.response && typeof cred.response.getTransports === 'function')
-                ? cred.response.getTransports()
-                : ['internal'];
-              await saveRegisteredDevice(credIdB64, transports);
-              API.showToast('Login Biometrik berhasil diaktifkan di perangkat ini!', 'success');
-            }
-          } catch (err) {
-            API.showToast('Gagal mengaktifkan biometrik: ' + (err.message || 'dibatalkan'), 'error');
-          }
-          return;
+          this.closeQuickPinModal();
+          this.refreshQuickPinUI();
+          API.showToast('PIN Cepat 6 Digit berhasil diaktifkan!', 'success');
+        } catch (err) {
+          this._quickPinBuffer = '';
+          this._renderQuickPinDots();
+          this._setQuickPinError((err && err.message) || 'Gagal mengaktifkan PIN.');
+        } finally {
+          this._bioBusy = false;
         }
-
-        if (!this._pwaBioBridgeSupported) {
-          await this._pingPwaBiometricBridge(1200);
-        }
-
-        if (this._pwaBioBridgeSupported) {
-          try {
-            const res = await this._callPwaBiometricBridge('SATUBON_BIO_REGISTER', {
-              userId: u.user_id, email: u.email, displayName: u.display_name
-            });
-            if (!res || !res.ok || !res.credentialId) {
-              throw new Error((res && res.error) || 'Registrasi sidik jari dibatalkan.');
-            }
-            await saveRegisteredDevice(res.credentialId, res.transports);
-            API.showToast('Login Biometrik berhasil diaktifkan!', 'success');
-          } catch (err) {
-            API.showToast(err.message || 'Gagal mengaktifkan sidik jari.', 'error');
-          }
-          return;
-        }
-
-        API.showToast('Biometrik hanya tersedia jika dibuka dari aplikasi yang terpasang.', 'info');
-      } finally {
-        this._bioBusy = false;
-        if (btn) btn.disabled = false;
-      }
-    },
-
-    async handleBiometricLogin() {
-      if (this._bioBusy) return;
-      if (!this.isBiometricAvailable()) {
-        API.showToast('Biometrik tidak didukung pada mode iframe ini.', 'info');
         return;
       }
-      this._bioBusy = true;
-      const loginBtn = document.getElementById('btn-biometric-login');
-      if (loginBtn) {
-        loginBtn.disabled = true;
-        loginBtn.innerHTML = '<span class="w-4 h-4 rounded-full border-2 border-papaya border-t-transparent animate-spin inline-block"></span>';
-      }
-      try {
-        const raw = localStorage.getItem('satubon_biometric_v1');
-        if (!raw) throw new Error('Biometrik belum diaktifkan.');
-        const saved = JSON.parse(raw);
 
-        const isTopLevel = (() => { try { return window.top === window; } catch (e) { return false; } })();
-        if (isTopLevel && window.PublicKeyCredential && navigator.credentials) {
-          const challenge = new Uint8Array(32);
-          window.crypto.getRandomValues(challenge);
-          const rawIdBytes = Uint8Array.from(atob(saved.credentialId), c => c.charCodeAt(0));
-          const assertion = await navigator.credentials.get({
-            publicKey: {
-              challenge,
-              rpId: window.location.hostname,
-              allowCredentials: [{ type: 'public-key', id: rawIdBytes.buffer }],
-              userVerification: 'required',
-              timeout: 30000
-            }
-          });
-          if (!assertion) throw new Error('Verifikasi biometrik dibatalkan.');
-        } else if (this._pwaBioBridgeSupported) {
-          const res = await this._callPwaBiometricBridge('SATUBON_BIO_AUTH', {
-            credentialId: saved.credentialId,
-            transports: Array.isArray(saved.transports) ? saved.transports : undefined,
-            userId: (saved.user && saved.user.user_id) || saved.identifier || '',
-            email: saved.email || '',
-            displayName: (saved.user && saved.user.display_name) || ''
-          });
-          if (!res || !res.ok) throw new Error((res && res.error) || 'Verifikasi biometrik gagal.');
-        } else {
-          throw new Error('Sensor biometrik belum siap. Muat ulang halaman lalu coba lagi.');
-        }
-
-        if (saved.biometricToken && saved.credentialId) {
-          const loginRes = await API.call('loginWithBiometric', {
-            credentialId: saved.credentialId,
-            biometricToken: saved.biometricToken
+      if (this._quickPinMode === 'login') {
+        this._bioBusy = true;
+        try {
+          const raw = localStorage.getItem('satubon_quick_pin_v1');
+          if (!raw) throw new Error('PIN belum diaktifkan di perangkat ini.');
+          const saved = JSON.parse(raw);
+          const loginRes = await API.call('loginWithQuickPin', {
+            deviceId: saved.deviceId,
+            pin: pin,
+            pinToken: saved.pinToken
           });
           if (loginRes && loginRes.user && loginRes.sessionToken) {
+            this.closeQuickPinModal();
             State.setSession(loginRes.user, loginRes.sessionToken, true);
             API.showToast(`Selamat datang kembali, ${loginRes.user.display_name}!`, 'success');
             this.navigate('home');
             return;
           }
-        }
-        const loginInput = document.getElementById('login-email');
-        if (loginInput && saved.identifier) loginInput.value = saved.identifier;
-        this._clearLocalBiometricConfig();
-        API.showToast('Konfigurasi biometrik di perangkat ini telah dihapus. Silakan masuk dengan kata sandi.', 'info');
-      } catch (err) {
-        const msg = String((err && err.message) || 'Verifikasi sidik jari gagal.');
-        const isRevokedOrMissing = /tidak valid|belum terdaftar|dicabut|dinonaktifkan|rusak|tidak lengkap|no credential|invalidstate|notfound/i.test(msg);
-        if (isRevokedOrMissing) {
-          this._clearLocalBiometricConfig();
-          API.showToast('Konfigurasi biometrik di perangkat ini sudah tidak aktif dan telah dihapus. Silakan masuk dengan kata sandi.', 'info');
-        } else {
-          API.showToast(msg, 'error');
-        }
-      } finally {
-        this._bioBusy = false;
-        if (loginBtn) {
-          loginBtn.disabled = false;
-          loginBtn.innerHTML = '<i data-lucide="fingerprint" class="w-5 h-5 text-papaya"></i>';
-          this.initLucide();
+          throw new Error('Login PIN gagal.');
+        } catch (err) {
+          const msg = String((err && err.message) || 'PIN salah.');
+          this._quickPinBuffer = '';
+          this._renderQuickPinDots();
+          const isRevoked = /dinonaktifkan|dicabut|belum terdaftar|tidak valid|rusak|tidak lengkap/i.test(msg);
+          if (isRevoked) {
+            this._clearLocalQuickPinConfig();
+            this.closeQuickPinModal();
+            API.showToast(msg, 'info');
+          } else {
+            this._setQuickPinError(msg);
+          }
+        } finally {
+          this._bioBusy = false;
         }
       }
+    },
+
+    async toggleQuickPinSetup() {
+      if (this._bioBusy) return;
+      let existing = null;
+      try {
+        const raw = localStorage.getItem('satubon_quick_pin_v1');
+        if (raw) existing = JSON.parse(raw);
+      } catch (e) {}
+
+      if (existing && existing.enabled) {
+        this._bioBusy = true;
+        try {
+          if (existing.deviceId) {
+            await API.call('revokeQuickPinDevice', { deviceId: existing.deviceId });
+          }
+        } catch (e) {}
+        this._clearLocalQuickPinConfig();
+        this._bioBusy = false;
+        API.showToast('PIN Cepat 6 Digit dinonaktifkan di perangkat ini.', 'info');
+        return;
+      }
+
+      this.openQuickPinModal('setup-1');
+    },
+
+    openQuickPinLoginModal() {
+      let saved = null;
+      try {
+        const raw = localStorage.getItem('satubon_quick_pin_v1');
+        if (raw) saved = JSON.parse(raw);
+      } catch (e) {}
+      if (!saved || !saved.enabled || !saved.pinToken) {
+        this._clearLocalQuickPinConfig();
+        API.showToast('PIN Cepat belum aktif di perangkat ini. Masuk dengan kata sandi lalu aktifkan di Pengaturan.', 'info');
+        return;
+      }
+      this.openQuickPinModal('login');
+    },
+
+    async toggleBiometricSetup() {
+      return this.toggleQuickPinSetup();
+    },
+
+    async handleBiometricLogin() {
+      return this.openQuickPinLoginModal();
     }
   });
 </script>

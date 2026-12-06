@@ -96,6 +96,10 @@ function apiHandler(action, payload, sessionToken) {
       result = AuthService.loginWithBiometric(payload.credentialId, payload.biometricToken);
       return { success: true, data: result };
     }
+    if (action === 'loginWithQuickPin') {
+      result = AuthService.loginWithQuickPin(payload.deviceId, payload.pin, payload.pinToken);
+      return { success: true, data: result };
+    }
     if (action === 'beginPasswordReset') {
       result = AuthService.beginPasswordReset(payload.email);
       return { success: true, data: result };
@@ -149,6 +153,15 @@ function apiHandler(action, payload, sessionToken) {
         break;
       case 'revokeBiometricDevice':
         result = AuthService.revokeBiometricDevice(userId, payload.credentialId);
+        break;
+      case 'registerQuickPin':
+        result = AuthService.registerQuickPin(userId, payload.pin, payload.deviceId);
+        break;
+      case 'checkQuickPinDevice':
+        result = AuthService.checkQuickPinDevice(userId, payload.deviceId, payload.pinToken);
+        break;
+      case 'revokeQuickPinDevice':
+        result = AuthService.revokeQuickPinDevice(userId, payload.deviceId);
         break;
       case 'getAllUsersForPicker': {
         const myGroup = String(currentUser.group_name || '').trim().toLowerCase();
@@ -283,6 +296,9 @@ function apiHandler(action, payload, sessionToken) {
         break;
       case 'deleteAdminTableRow':
         result = AdminService.deleteTableRow(userId, payload.tableName, payload.idColumn, payload.idValue);
+        break;
+      case 'adminResetTable':
+        result = AdminService.resetTableData(userId, payload.tableName);
         break;
       case 'getAuditLogs':
         result = AdminService.getAuditLogs(userId, payload.limit);

@@ -816,6 +816,153 @@ const AuthService = {
   },
 
   /**
+   * Key properti persisten untuk PIN Cepat 6 Digit (100% self-contained di server Satu Bon, 0% Google/Passkey)
+   */
+  _quickPinPropKey(deviceId) {
+    return 'PIN_CRED_' + this.hashPassword(String(deviceId || '').trim()).slice(0, 28);
+  },
+
+  /**
+   * Mendaftarkan PIN Cepat 6 Digit untuk perangkat aktif (kebijakan 1 perangkat aktif per akun)
+   */
+  registerQuickPin(userId, pin, deviceId) {
+    const cleanPin = String(pin || '').trim();
+    const cleanDev = String(deviceId || '').trim();
+    if (!/^\d{6}$/.test(cleanPin)) {
+      throw new Error('PIN harus tepat 6 digit angka.');
+    }
+    if (!cleanDev || cleanDev.length < 8) {
+      throw new Error('ID perangkat tidak valid.');
+    }
+    const props = PropertiesService.getScriptProperties();
+    // Cabut semua perangkat PIN lama milik userId ini
+    try {
+      const allProps = props.getProperties();
+      Object.keys(allProps).forEach(k => {
+        if (!k.startsWith('PIN_CRED_')) return;
+        try {
+          const prev = JSON.parse(allProps[k]);
+          if (prev && prev.userId === userId) {
+            props.deleteProperty(k);
+          }
+        } catch (e) {}
+      });
+    } catch (e) {}
+
+    const pinToken = 'pin_' + Utilities.getUuid().replace(/-/g, '') + Utilities.getUuid().replace(/-/g, '').slice(0, 12);
+    const key = this._quickPinPropKey(cleanDev);
+    const record = {
+      userId: userId,
+      pinHash: this.hashPassword(cleanDev + ':' + cleanPin + ':' + pinToken),
+      tokenHash: this.hashPassword(cleanDev + ':' + pinToken),
+      failedAttempts: 0,
+      createdAt: Database.getCurrentTimestamp()
+    };
+    props.setProperty(key, JSON.stringify(record));
+    return { pinToken: pinToken };
+  },
+
+  /**
+   * Memeriksa apakah perangkat PIN Cepat lokal masih aktif di server
+   */
+  checkQuickPinDevice(userId, deviceId, pinToken) {
+    const cleanDev = String(deviceId || '').trim();
+    const cleanTok = String(pinToken || '').trim();
+    if (!cleanDev || !cleanTok) return { active: false };
+    const key = this._quickPinPropKey(cleanDev);
+    const raw = PropertiesService.getScriptProperties().getProperty(key);
+    if (!raw) return { active: false };
+    try {
+      const rec = JSON.parse(raw);
+      const expectedTokHash = this.hashPassword(cleanDev + ':' + cleanTok);
+      return { active: Boolean(rec && rec.userId === userId && rec.tokenHash === expectedTokHash) };
+    } catch (e) {
+      return { active: false };
+    }
+  },
+
+  /**
+   * Login menggunakan PIN Cepat 6 Digit (proteksi maksimal 5x salah)
+   */
+  loginWithQuickPin(deviceId, pin, pinToken) {
+    const cleanDev = String(deviceId || '').trim();
+    const cleanPin = String(pin || '').trim();
+    const cleanTok = String(pinToken || '').trim();
+    if (!/^\d{6}$/.test(cleanPin)) {
+      throw new Error('PIN harus tepat 6 digit angka.');
+    }
+    if (!cleanDev || !cleanTok) {
+      throw new Error('Konfigurasi PIN tidak lengkap. Silakan masuk dengan kata sandi lalu aktifkan ulang PIN di Pengaturan.');
+    }
+    const key = this._quickPinPropKey(cleanDev);
+    const props = PropertiesService.getScriptProperties();
+    const raw = props.getProperty(key);
+    if (!raw) {
+      throw new Error('PIN di perangkat ini belum terdaftar atau sudah dicabut. Masuk dengan kata sandi lalu aktifkan ulang.');
+    }
+    let record = null;
+    try {
+      record = JSON.parse(raw);
+    } catch (e) {
+      props.deleteProperty(key);
+      throw new Error('Data PIN rusak dan telah dihapus. Silakan masuk dengan kata sandi.');
+    }
+    const expectedTokHash = this.hashPassword(cleanDev + ':' + cleanTok);
+    if (!record || !record.userId || record.tokenHash !== expectedTokHash) {
+      throw new Error('Token perangkat PIN tidak valid.');
+    }
+    const expectedPinHash = this.hashPassword(cleanDev + ':' + cleanPin + ':' + cleanTok);
+    if (record.pinHash !== expectedPinHash) {
+      const nextAttempts = (Number(record.failedAttempts) || 0) + 1;
+      if (nextAttempts >= 5) {
+        props.deleteProperty(key);
+        throw new Error('PIN salah 5 kali. PIN di perangkat ini otomatis dinonaktifkan demi keamanan. Silakan masuk dengan kata sandi.');
+      }
+      record.failedAttempts = nextAttempts;
+      props.setProperty(key, JSON.stringify(record));
+      throw new Error(`PIN salah. Sisa percobaan: ${5 - nextAttempts} kali.`);
+    }
+
+    if (Number(record.failedAttempts) > 0) {
+      record.failedAttempts = 0;
+      props.setProperty(key, JSON.stringify(record));
+    }
+
+    const users = Database.queryRows(CONFIG.TABLES.USERS.name, u => u.user_id === record.userId);
+    if (users.length === 0) throw new Error('Akun pengguna tidak ditemukan.');
+    const user = users[0];
+    if (user.status !== CONFIG.USER_STATUS.ACTIVE) {
+      throw new Error('Akun Anda dinonaktifkan atau ditangguhkan.');
+    }
+
+    const sessionToken = this.createSessionToken(user.user_id);
+    return {
+      user: this.sanitizeUser(user),
+      sessionToken: sessionToken
+    };
+  },
+
+  /**
+   * Mencabut perangkat PIN Cepat
+   */
+  revokeQuickPinDevice(userId, deviceId) {
+    const cleanDev = String(deviceId || '').trim();
+    if (!cleanDev) return { success: true };
+    const key = this._quickPinPropKey(cleanDev);
+    const props = PropertiesService.getScriptProperties();
+    const raw = props.getProperty(key);
+    if (raw) {
+      try {
+        const rec = JSON.parse(raw);
+        if (rec && rec.userId === userId) props.deleteProperty(key);
+      } catch (e) {
+        props.deleteProperty(key);
+      }
+    }
+    return { success: true };
+  },
+
+  /**
    * Key properti persisten untuk perangkat biometrik (aman terhadap logout & batas 6 jam CacheService)
    * @param {string} credentialId
    * @returns {string}

@@ -409,7 +409,6 @@
         if (topbarUserSection) topbarUserSection.classList.remove('hidden');
         if (topbarMainNav) {
           topbarMainNav.classList.remove('hidden');
-          topbarMainNav.classList.add('hidden', 'sm:flex');
         }
         const u = state.currentUser;
         const userDisplayName = (u.display_name || u.displayName || u.name || (u.email ? u.email.split('@')[0] : '') || 'Teman').trim();
@@ -417,19 +416,22 @@
         if (topbarAvatar) topbarAvatar.innerText = userDisplayName.charAt(0).toUpperCase();
         const greeting = document.getElementById('home-greeting-name');
         if (greeting) greeting.innerText = userDisplayName;
+        const isAdmin = state.currentUser.role === 'SUPER_ADMIN';
         const pdfBtn = document.getElementById('btn-home-export-pdf');
         if (pdfBtn) {
-          pdfBtn.classList.toggle('hidden', state.currentUser.role !== 'SUPER_ADMIN');
+          pdfBtn.classList.toggle('hidden', !isAdmin);
+          pdfBtn.classList.toggle('inline-flex', isAdmin);
         }
         const excelBtn = document.getElementById('btn-home-export-excel');
         if (excelBtn) {
-          excelBtn.classList.toggle('hidden', state.currentUser.role !== 'SUPER_ADMIN');
+          excelBtn.classList.toggle('hidden', !isAdmin);
+          excelBtn.classList.toggle('inline-flex', isAdmin);
         }
       } else {
         const pdfBtn = document.getElementById('btn-home-export-pdf');
-        if (pdfBtn) pdfBtn.classList.add('hidden');
+        if (pdfBtn) { pdfBtn.classList.add('hidden'); pdfBtn.classList.remove('inline-flex'); }
         const excelBtn = document.getElementById('btn-home-export-excel');
-        if (excelBtn) excelBtn.classList.add('hidden');
+        if (excelBtn) { excelBtn.classList.add('hidden'); excelBtn.classList.remove('inline-flex'); }
         this.loadPublicGroupsForDatalists();
         this.refreshBiometricUI();
         if (typeof this.restoreRememberedLogin === 'function') {

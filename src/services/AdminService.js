@@ -597,5 +597,50 @@ const AdminService = {
       });
     }
     return success;
+  },
+
+  /**
+   * Reset isi satu tabel entitas tertentu (Khusus Super Admin)
+   * Untuk tabel USERS, akun SUPER_ADMIN tetap dipertahankan agar sistem tidak terkunci.
+   */
+  resetTableData(adminUserId, tableName) {
+    this.validateSuperAdmin(adminUserId);
+    const targetTable = String(tableName || '').trim().toUpperCase();
+    const tableConfig = Object.values(CONFIG.TABLES).find(t => t.name === targetTable);
+    if (!tableConfig) {
+      throw new Error(`Tabel '${targetTable}' tidak terdaftar di sistem.`);
+    }
+
+    const beforeRows = Database.getTableRows(targetTable);
+    let keptRows = [];
+    if (targetTable === CONFIG.TABLES.USERS.name) {
+      keptRows = beforeRows.filter(u => u.role === CONFIG.ROLES.SUPER_ADMIN || u.user_id === adminUserId);
+    }
+
+    Database.setTableRows(targetTable, keptRows);
+    const deletedCount = Math.max(0, beforeRows.length - keptRows.length);
+
+    const now = Database.getCurrentTimestamp();
+    if (targetTable !== CONFIG.TABLES.AUDIT_LOGS.name) {
+      try {
+        Database.insertRow(CONFIG.TABLES.AUDIT_LOGS.name, {
+          audit_id: Database.generateUUID(),
+          actor_user_id: adminUserId,
+          action: 'RESET_SINGLE_TABLE',
+          entity_type: targetTable,
+          entity_id: targetTable,
+          before_json: JSON.stringify({ rowCount: beforeRows.length }),
+          after_json: JSON.stringify({ keptCount: keptRows.length, deletedCount: deletedCount }),
+          created_at: now
+        });
+      } catch (e) {}
+    }
+
+    return {
+      success: true,
+      tableName: targetTable,
+      deletedCount: deletedCount,
+      keptCount: keptRows.length
+    };
   }
 };

@@ -289,6 +289,36 @@ function handleLocalApi(action, payload, token) {
     return { valid: true, available: true, normalized: lower, reason: '', suggestions: [] };
   }
 
+  if (action === 'loginWithQuickPin') {
+    const cleanDev = String(payload.deviceId || '').trim();
+    const cleanPin = String(payload.pin || '').trim();
+    const cleanTok = String(payload.pinToken || '').trim();
+    if (!/^\d{6}$/.test(cleanPin)) throw new Error('PIN harus tepat 6 digit angka.');
+    if (!db.quickPinDevices) db.quickPinDevices = {};
+    const rec = db.quickPinDevices[cleanDev];
+    if (!rec || rec.tokenHash !== hashPassword(cleanDev + ':' + cleanTok)) {
+      throw new Error('PIN di perangkat ini belum terdaftar atau sudah dicabut.');
+    }
+    if (rec.pinHash !== hashPassword(cleanDev + ':' + cleanPin + ':' + cleanTok)) {
+      rec.failedAttempts = (Number(rec.failedAttempts) || 0) + 1;
+      if (rec.failedAttempts >= 5) {
+        delete db.quickPinDevices[cleanDev];
+        saveDb();
+        throw new Error('PIN salah 5 kali. PIN di perangkat ini otomatis dinonaktifkan.');
+      }
+      saveDb();
+      throw new Error(`PIN salah. Sisa percobaan: ${5 - rec.failedAttempts} kali.`);
+    }
+    rec.failedAttempts = 0;
+    const user = db.users.find(u => u.user_id === rec.userId);
+    if (!user || user.status !== 'ACTIVE') throw new Error('Akun pengguna tidak ditemukan atau nonaktif.');
+    const sessionToken = 'sb_sess_' + crypto.randomUUID().replace(/-/g, '');
+    if (!db.sessions) db.sessions = {};
+    db.sessions[sessionToken] = user.user_id;
+    saveDb();
+    return { user: sanitizeUser(user), sessionToken };
+  }
+
   if (action === 'loginWithBiometric') {
     const cleanCred = String(payload.credentialId || '').trim();
     const cleanTok = String(payload.biometricToken || '').trim();
@@ -731,6 +761,61 @@ function handleLocalApi(action, payload, token) {
 
   if (action === 'verifySession') {
     return sanitizeUser(myUser);
+  }
+
+  if (action === 'registerQuickPin') {
+    const cleanPin = String(payload.pin || '').trim();
+    const cleanDev = String(payload.deviceId || '').trim();
+    if (!/^\d{6}$/.test(cleanPin)) throw new Error('PIN harus tepat 6 digit angka.');
+    if (!cleanDev || cleanDev.length < 8) throw new Error('ID perangkat tidak valid.');
+    if (!db.quickPinDevices) db.quickPinDevices = {};
+    Object.keys(db.quickPinDevices).forEach(k => {
+      if (db.quickPinDevices[k] && db.quickPinDevices[k].userId === myId) delete db.quickPinDevices[k];
+    });
+    const pinToken = 'pin_' + crypto.randomUUID().replace(/-/g, '');
+    db.quickPinDevices[cleanDev] = {
+      userId: myId,
+      pinHash: hashPassword(cleanDev + ':' + cleanPin + ':' + pinToken),
+      tokenHash: hashPassword(cleanDev + ':' + pinToken),
+      failedAttempts: 0,
+      createdAt: new Date().toISOString()
+    };
+    saveDb();
+    return { pinToken };
+  }
+
+  if (action === 'checkQuickPinDevice') {
+    const cleanDev = String(payload.deviceId || '').trim();
+    const cleanTok = String(payload.pinToken || '').trim();
+    if (!cleanDev || !cleanTok || !db.quickPinDevices) return { active: false };
+    const rec = db.quickPinDevices[cleanDev];
+    return { active: Boolean(rec && rec.userId === myId && rec.tokenHash === hashPassword(cleanDev + ':' + cleanTok)) };
+  }
+
+  if (action === 'revokeQuickPinDevice') {
+    const cleanDev = String(payload.deviceId || '').trim();
+    if (db.quickPinDevices && db.quickPinDevices[cleanDev] && db.quickPinDevices[cleanDev].userId === myId) {
+      delete db.quickPinDevices[cleanDev];
+      saveDb();
+    }
+    return { success: true };
+  }
+
+  if (action === 'adminResetTable') {
+    if (myUser.role !== 'SUPER_ADMIN') throw new Error('Akses ditolak: Operasi ini memerlukan hak akses Super Admin');
+    const targetTable = String(payload.tableName || '').trim().toUpperCase();
+    const validTables = Object.keys(tableCols);
+    if (!validTables.includes(targetTable)) throw new Error(`Tabel '${targetTable}' tidak terdaftar.`);
+    const ref = getTableRef(targetTable);
+    const beforeCount = ref.length;
+    let kept = [];
+    if (targetTable === 'USERS') {
+      kept = ref.filter(u => u.role === 'SUPER_ADMIN' || u.user_id === myId);
+    }
+    ref.length = 0;
+    kept.forEach(r => ref.push(r));
+    saveDb();
+    return { success: true, tableName: targetTable, deletedCount: Math.max(0, beforeCount - kept.length), keptCount: kept.length };
   }
 
   if (action === 'registerBiometricDevice') {

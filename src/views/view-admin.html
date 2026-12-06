@@ -279,6 +279,7 @@
             <option value="EXPENSES" selected>EXPENSES (Transaksi Catat Bon)</option>
             <option value="EXPENSE_SHARES">EXPENSE_SHARES (Porsi Peserta Bon)</option>
             <option value="REIMBURSEMENTS">REIMBURSEMENTS (Tagihan, Pelunasan & Bukti)</option>
+            <option value="GROUPS">GROUPS (Master Kelompok)</option>
             <option value="AUDIT_LOGS">AUDIT_LOGS (Log Aktivitas Audit)</option>
           </select>
         </div>
@@ -302,7 +303,11 @@
       </div>
 
       <div class="flex items-center gap-2 self-end md:self-auto">
-        <button onclick="UI.openCreateEntityRowModal()" class="px-3.5 py-1.5 text-xs font-bold rounded-lg bg-coffee hover:bg-coffee-hover text-white shadow-xs inline-flex items-center gap-1.5 shrink-0 transition-all cursor-pointer">
+        <button id="btn-admin-reset-table" type="button" onclick="UI.handleResetCurrentEntityTable()" class="px-3 py-1.5 text-xs font-bold rounded-lg border border-rose-300 bg-rose-50 hover:bg-rose-100 text-rose-700 shadow-xs inline-flex items-center gap-1.5 shrink-0 transition-all cursor-pointer" title="Kosongkan seluruh baris pada tabel aktif">
+          <i data-lucide="rotate-ccw" class="w-3.5 h-3.5 text-rose-600"></i>
+          <span>Reset Tabel</span>
+        </button>
+        <button type="button" onclick="UI.openCreateEntityRowModal()" class="px-3.5 py-1.5 text-xs font-bold rounded-lg bg-coffee hover:bg-coffee-hover text-white shadow-xs inline-flex items-center gap-1.5 shrink-0 transition-all cursor-pointer">
           <i data-lucide="plus-circle" class="w-3.5 h-3.5 text-papaya"></i>
           <span>Tambah Baris</span>
         </button>
