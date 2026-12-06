@@ -137,6 +137,27 @@
     display: none !important;
   }
 
+  /* Izinkan utility display responsif Tailwind menimpa .hidden pada breakpoint terkait */
+  @media (min-width: 640px) {
+    .hidden.sm\:block { display: block !important; }
+    .hidden.sm\:inline-block { display: inline-block !important; }
+    .hidden.sm\:inline { display: inline !important; }
+    .hidden.sm\:flex { display: flex !important; }
+    .hidden.sm\:inline-flex { display: inline-flex !important; }
+    .hidden.sm\:table-cell { display: table-cell !important; }
+  }
+  @media (min-width: 768px) {
+    .hidden.md\:block { display: block !important; }
+    .hidden.md\:inline-block { display: inline-block !important; }
+    .hidden.md\:flex { display: flex !important; }
+    .hidden.md\:inline-flex { display: inline-flex !important; }
+  }
+  @media (min-width: 1024px) {
+    .hidden.lg\:block { display: block !important; }
+    .hidden.lg\:inline-block { display: inline-block !important; }
+    .hidden.lg\:flex { display: flex !important; }
+  }
+
   html, body {
     max-width: 100vw;
     overflow-x: hidden !important;
@@ -439,10 +460,6 @@
   }
 
   /* Tactile Digital Receipt Perforated Top Edge */
-  .receipt-edge-top {
-    position: relative;
-  }
-
   .receipt-edge-top::before {
     content: '';
     display: block;

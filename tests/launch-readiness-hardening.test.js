@@ -931,3 +931,25 @@ test('Food & Belanja Additional Cards Use 1-Line Qty Stepper (No Row Subtotal), 
   assert.equal(regex.test('Transportasi'), false);
   assert.equal(regex.test('Hiburan'), false);
 });
+
+test('Riwayat Bon Detail Alignment, Desktop Tandai Lunas Button & Web Mode Footer Visibility', () => {
+  const stylesHtml = fs.readFileSync(path.join(process.cwd(), 'src/styles/styles.html'), 'utf8');
+  const homeHtml = fs.readFileSync(path.join(process.cwd(), 'src/views/view-home.html'), 'utf8');
+  const expensesJs = fs.readFileSync(path.join(process.cwd(), 'src/scripts/scripts-expenses.html'), 'utf8');
+
+  // 1. Responsive .hidden overrides allow sm:block (footer) & sm:inline-block (Tandai Lunas button) on web mode
+  assert.ok(stylesHtml.includes('.hidden.sm\\:block { display: block !important; }'), 'styles.html must allow .hidden.sm:block on >= 640px for web footer visibility');
+  assert.ok(stylesHtml.includes('.hidden.sm\\:inline-block { display: inline-block !important; }'), 'styles.html must allow .hidden.sm:inline-block on >= 640px for desktop Tandai Lunas button');
+  assert.ok(!stylesHtml.includes('.receipt-edge-top {\n    position: relative;\n  }'), '.receipt-edge-top must not override sticky positioning on #split-detail-panel');
+
+  // 2. Detail Bon panel aligns directly beside Riwayat Bon header + list in md:grid-cols-12
+  assert.ok(homeHtml.includes('id="split-master-detail-container" class="grid grid-cols-1 md:grid-cols-12 gap-5 items-start"'), 'Master-detail container must align side-by-side starting from md: breakpoint');
+  const listPanelIdx = homeHtml.indexOf('id="split-list-panel"');
+  const headerIdx = homeHtml.indexOf('<span>Riwayat Bon</span>');
+  const detailPanelIdx = homeHtml.indexOf('id="split-detail-panel"');
+  assert.ok(listPanelIdx > 0 && headerIdx > listPanelIdx && detailPanelIdx > headerIdx, 'Riwayat Bon header card must sit inside #split-list-panel so #split-detail-panel aligns flush with it');
+
+  // 3. selectExpense & closeExpenseDetail toggle md:col-span-12 <-> md:col-span-7 and render Lunas button
+  assert.ok(expensesJs.includes("listPanel.classList.add('md:col-span-7')") && expensesJs.includes("listPanel.classList.add('md:col-span-12')"), 'scripts-expenses.html must toggle md:col-span-7 and md:col-span-12');
+  assert.ok(expensesJs.includes('UI.toggleParticipantPayment(') && expensesJs.includes('<span>Lunas</span>'), 'Detail Bon must render Tandai Lunas button');
+});
