@@ -918,7 +918,9 @@ test('Food & Belanja Additional Cards Use 1-Line Qty Stepper (No Row Subtotal), 
   assert.equal((splitJs.match(/container\.querySelectorAll\('textarea'\)/g) || []).length, 1, 'container.querySelectorAll(textarea) must only appear once inside renderOtherCategoriesForm');
   assert.ok(splitJs.includes('autoGrowTextarea(') && itemsJs.includes('UI.autoGrowTextarea(this)'), 'Item names in Step 1 must auto-wrap via autoGrowTextarea without row subtotal');
   assert.ok(!itemsJs.includes('id="item-subtotal-'), 'renderBillItems must not render per-row subtotal');
+  assert.ok(splitJs.includes('<span class="font-semibold text-muted">Subtotal Item</span>') && splitJs.includes('p-2 rounded-xl border border-divider bg-surface hover:border-papaya/50'), 'Other category cards must match Makan & Minum row bg-surface and bottom Subtotal Item box');
   assert.ok(allocJs.includes('setCustomExpenseAllocationMode(') && allocJs.includes('stepCustomExpenseParticipantUnit('), 'Step 3 must provide Bagi Rata & Per Unit allocation for Food/Belanja cards');
+  assert.ok(allocJs.includes('>Makan &amp; Minum</span>') && !allocJs.includes('>#${idx + 1}</span>'), 'Step 3 allocation cards must replace #1/#2 numbers with category badges');
   assert.ok(ocrJs.includes('unitPrice: row.unitPrice') && ocrJs.includes('qty: row.qty'), 'OCR smart merge must populate qty & unitPrice for new Food/Belanja cards');
 
   const regex = /^(makan\s*&\s*minum|belanja)(\b|\s*·|\s*#)/i;

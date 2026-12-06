@@ -568,7 +568,7 @@
             <div class="flex flex-wrap items-start justify-between gap-2">
               <div class="min-w-0 flex-1">
                 <div class="text-xs sm:text-sm font-bold text-ink flex items-start gap-1.5">
-                  <span class="text-[10px] font-mono-num font-bold text-papaya bg-papaya-light border border-papaya px-1.5 py-0.2 rounded shrink-0">#${idx + 1}</span>
+                  <span class="text-[10px] font-bold text-papaya bg-papaya-light border border-papaya px-1.5 py-0.2 rounded shrink-0">Makan &amp; Minum</span>
                   <span class="min-w-0 flex-1 whitespace-normal break-words leading-snug">${State.escapeHtml(it.name || 'Item')}</span>
                 </div>
                 <div class="text-[11px] font-mono-num text-muted mt-0.5 flex items-center gap-2 flex-wrap">
@@ -655,7 +655,7 @@
                   <button
                     type="button"
                     onclick="UI.toggleCustomExpenseParticipantPill('${exp.id}', '${p.user_id}')"
-                    class="px-2.5 py-1.5 rounded-lg text-xs font-bold inline-flex items-center gap-1.5 cursor-pointer transition-all-fast ${isSelected ? 'btn-primary-ember text-white' : 'bg-canvas hover:bg-papaya-light text-ink border border-divider'}"
+                    class="px-2.5 py-1.5 rounded-lg text-xs font-bold inline-flex items-center gap-1.5 cursor-pointer transition-all-fast ${isSelected ? 'btn-primary-ember text-white' : 'bg-canvas hover:bg-papaya-light border border-divider hover:border-papaya text-ink'}"
                   >
                     <span class="w-4 h-4 rounded-full text-[9px] font-bold flex items-center justify-center shrink-0 ${isSelected ? 'bg-white/20 text-white' : 'bg-surface text-muted'}">${State.escapeHtml((p.display_name || 'P').charAt(0).toUpperCase())}</span>
                     <span class="truncate max-w-[110px]">${State.escapeHtml(p.display_name)}${p.is_me ? ' (Saya)' : ''}</span>
@@ -667,9 +667,14 @@
         }
 
         const modeToggleHtml = isQtyCat ? `
-          <div class="p-0.5 rounded-lg bg-canvas border border-divider inline-flex items-center gap-0.5 text-[10px] shrink-0">
-            <button type="button" onclick="UI.setCustomExpenseAllocationMode('${exp.id}', 'EQUAL')" class="px-2 py-0.5 rounded-md font-bold cursor-pointer transition-all-fast ${!isUnitMode ? 'bg-papaya-light text-papaya' : 'text-muted hover:text-ink'}">Bagi Rata</button>
-            <button type="button" onclick="UI.setCustomExpenseAllocationMode('${exp.id}', 'UNIT')" class="px-2 py-0.5 rounded-md font-bold cursor-pointer transition-all-fast ${isUnitMode ? 'bg-papaya-light text-papaya' : 'text-muted hover:text-ink'}">Per Unit</button>
+          <div class="relative group shrink-0">
+            <div class="p-0.5 rounded-lg bg-canvas border border-divider inline-flex items-center gap-0.5 text-[10px]" title="Input harga per item/unit di Langkah 1 agar pembagian akurat">
+              <button type="button" onclick="UI.setCustomExpenseAllocationMode('${exp.id}', 'EQUAL')" class="px-2 py-0.5 rounded-md font-bold cursor-pointer transition-all-fast ${!isUnitMode ? 'bg-papaya-light text-papaya' : 'text-muted hover:text-ink'}">Bagi Rata</button>
+              <button type="button" onclick="UI.setCustomExpenseAllocationMode('${exp.id}', 'UNIT')" class="px-2 py-0.5 rounded-md font-bold cursor-pointer transition-all-fast ${isUnitMode ? 'bg-papaya-light text-papaya' : 'text-muted hover:text-ink'}">Per Unit</button>
+            </div>
+            <div class="pointer-events-none opacity-0 group-hover:opacity-100 transition-opacity duration-150 absolute right-0 top-full mt-1.5 z-30 w-52 p-2 rounded-lg bg-[#0F141E] text-white text-[10px] leading-snug shadow-lg border border-white/10">
+              Tips: Input <strong>harga per item/unit</strong> di Langkah 1 agar hasil pembagian akurat.
+            </div>
           </div>
         ` : '';
 

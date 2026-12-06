@@ -958,29 +958,29 @@
           <div class="p-3.5 rounded-xl border border-divider bg-surface/50 space-y-3">
             <div class="flex items-center justify-between gap-2">
               <h3 class="text-xs font-bold text-ink uppercase tracking-wider">${safeCatHtml}</h3>
-              <span class="text-[11px] font-mono-num text-muted">Subtotal: <strong id="cat-total-display-${safeCatKey}" class="text-ink">${State.formatCurrency(catTotal)}</strong></span>
+              <span class="px-2 py-0.5 rounded-md text-[11px] font-mono-num font-bold bg-canvas border border-divider text-muted shrink-0">${rows.length} ${isQtyPriceCat ? 'Menu' : 'Item'}</span>
             </div>
 
-            <div class="space-y-2">
+            <div class="space-y-2.5">
               ${rows.map((r, rIdx) => {
                 if (isQtyPriceCat) {
                   const rowQty = Math.max(1, parseInt(r.qty, 10) || 1);
                   const rowUnit = r.unitPrice !== undefined ? Number(r.unitPrice) || 0 : Math.round((Number(r.amount) || 0) / rowQty);
                   const rowUnitVal = r.unitPriceInput !== undefined && r.unitPriceInput !== '' ? r.unitPriceInput : (rowUnit || '');
                   return `
-                    <div class="p-2 rounded-xl border border-divider bg-canvas hover:border-papaya/50 transition-all-fast">
-                      <!-- Single-Line Row: Nama Item (Wrap Text) + Qty Stepper + Harga + Hapus (Tanpa Subtotal Baris) -->
+                    <div class="p-2 rounded-xl border border-divider bg-surface hover:border-papaya/50 transition-all-fast space-y-1.5">
+                      <!-- Single-Line Row: Nama Item (Wrap Text) + Qty Stepper + Harga + Hapus (Identik dengan Makan & Minum) -->
                       <div class="flex items-start gap-1.5 sm:gap-2 w-full min-w-0">
                         <textarea
                           rows="1"
                           placeholder="Nama item #${rIdx + 1}..."
                           oninput="UI.autoGrowTextarea(this); UI.updateCategoryBillRow('${r.id}', 'name', this.value)"
-                          class="flex-1 min-w-0 px-2.5 py-1.5 text-xs font-semibold rounded-lg border border-divider bg-surface focus:bg-canvas focus:border-papaya focus:outline-none text-ink resize-none overflow-hidden whitespace-normal break-words leading-snug"
+                          class="flex-1 min-w-0 px-2.5 py-1.5 text-xs font-semibold rounded-lg border border-divider bg-canvas focus:border-papaya focus:outline-none text-ink resize-none overflow-hidden whitespace-normal break-words leading-snug"
                         >${State.escapeHtml(r.name || '')}</textarea>
 
                         <!-- Stepper Qty Ringkas -->
-                        <div class="flex items-center border border-divider rounded-lg bg-surface overflow-hidden shrink-0">
-                          <button type="button" onclick="UI.stepCategoryBillRowQty('${r.id}', -1)" class="px-1.5 py-1.5 hover:bg-canvas text-muted hover:text-ink transition-all-fast cursor-pointer" aria-label="Kurangi jumlah">
+                        <div class="flex items-center border border-divider rounded-lg bg-canvas overflow-hidden shrink-0">
+                          <button type="button" onclick="UI.stepCategoryBillRowQty('${r.id}', -1)" class="px-1.5 py-1.5 hover:bg-surface text-muted hover:text-ink transition-all-fast cursor-pointer" aria-label="Kurangi jumlah">
                             <i data-lucide="minus" class="w-3 h-3"></i>
                           </button>
                           <input
@@ -991,7 +991,7 @@
                             oninput="UI.updateCategoryBillRow('${r.id}', 'qty', this.value)"
                             class="w-7 text-center text-xs font-bold font-mono-num bg-transparent focus:outline-none border-x border-divider text-ink"
                           />
-                          <button type="button" onclick="UI.stepCategoryBillRowQty('${r.id}', 1)" class="px-1.5 py-1.5 hover:bg-canvas text-muted hover:text-ink transition-all-fast cursor-pointer" aria-label="Tambah jumlah">
+                          <button type="button" onclick="UI.stepCategoryBillRowQty('${r.id}', 1)" class="px-1.5 py-1.5 hover:bg-surface text-muted hover:text-ink transition-all-fast cursor-pointer" aria-label="Tambah jumlah">
                             <i data-lucide="plus" class="w-3 h-3"></i>
                           </button>
                         </div>
@@ -1004,7 +1004,7 @@
                             placeholder="Harga"
                             value="${State.escapeHtml(rowUnitVal)}"
                             oninput="UI.updateCategoryBillRow('${r.id}', 'unitPriceFormula', this.value)"
-                            class="w-full pl-6 pr-2 py-1.5 text-xs font-bold font-mono-num rounded-lg border border-divider bg-surface focus:bg-canvas focus:border-papaya focus:outline-none text-ink text-right"
+                            class="w-full pl-6 pr-2 py-1.5 text-xs font-bold font-mono-num rounded-lg border border-divider bg-canvas focus:border-papaya focus:outline-none text-ink text-right"
                           />
                         </div>
 
@@ -1012,7 +1012,7 @@
                         <button
                           type="button"
                           onclick="UI.removeCategoryBillRow('${r.id}')"
-                          class="text-muted hover:text-rose-500 p-1.5 rounded-lg hover:bg-surface transition-all-fast shrink-0 cursor-pointer"
+                          class="text-muted hover:text-rose-500 p-1.5 rounded-lg hover:bg-canvas transition-all-fast shrink-0 cursor-pointer"
                           title="Hapus item"
                           aria-label="Hapus item"
                         >
@@ -1023,32 +1023,34 @@
                   `;
                 }
                 return `
-                  <div class="flex items-start gap-1.5 sm:gap-2 w-full min-w-0">
-                    <textarea
-                      rows="1"
-                      placeholder="${ph}"
-                      oninput="UI.autoGrowTextarea(this); UI.updateCategoryBillRow('${r.id}', 'name', this.value)"
-                      class="flex-1 min-w-0 px-2.5 py-2 text-xs font-semibold rounded-lg border border-divider bg-canvas focus:border-papaya focus:outline-none text-ink resize-none overflow-hidden whitespace-normal break-words leading-snug"
-                    >${State.escapeHtml(r.name || '')}</textarea>
-                    <div class="relative w-28 sm:w-36 shrink-0">
-                      <span class="text-[10px] font-bold text-muted absolute left-2.5 top-1/2 -translate-y-1/2">Rp</span>
-                      <input
-                        type="text"
-                        placeholder="Total biaya"
-                        value="${State.escapeHtml(r.amountInput !== undefined && r.amountInput !== '' ? r.amountInput : (r.amount || ''))}"
-                        oninput="UI.updateCategoryBillRow('${r.id}', 'amountFormula', this.value)"
-                        class="w-full pl-7 pr-2.5 py-2 text-xs font-bold font-mono-num rounded-lg border border-divider bg-canvas focus:border-papaya focus:outline-none text-ink text-right"
-                      />
+                  <div class="p-2 rounded-xl border border-divider bg-surface hover:border-papaya/50 transition-all-fast">
+                    <div class="flex items-start gap-1.5 sm:gap-2 w-full min-w-0">
+                      <textarea
+                        rows="1"
+                        placeholder="${ph}"
+                        oninput="UI.autoGrowTextarea(this); UI.updateCategoryBillRow('${r.id}', 'name', this.value)"
+                        class="flex-1 min-w-0 px-2.5 py-1.5 text-xs font-semibold rounded-lg border border-divider bg-canvas focus:border-papaya focus:outline-none text-ink resize-none overflow-hidden whitespace-normal break-words leading-snug"
+                      >${State.escapeHtml(r.name || '')}</textarea>
+                      <div class="relative w-28 sm:w-36 shrink-0">
+                        <span class="text-[10px] font-bold text-muted absolute left-2.5 top-1/2 -translate-y-1/2">Rp</span>
+                        <input
+                          type="text"
+                          placeholder="Total biaya"
+                          value="${State.escapeHtml(r.amountInput !== undefined && r.amountInput !== '' ? r.amountInput : (r.amount || ''))}"
+                          oninput="UI.updateCategoryBillRow('${r.id}', 'amountFormula', this.value)"
+                          class="w-full pl-7 pr-2.5 py-1.5 text-xs font-bold font-mono-num rounded-lg border border-divider bg-canvas focus:border-papaya focus:outline-none text-ink text-right"
+                        />
+                      </div>
+                      <button
+                        type="button"
+                        onclick="UI.removeCategoryBillRow('${r.id}')"
+                        class="text-muted hover:text-rose-500 p-1.5 rounded-lg hover:bg-canvas transition-all-fast shrink-0 cursor-pointer"
+                        title="Hapus baris"
+                        aria-label="Hapus baris"
+                      >
+                        <i data-lucide="x" class="w-3.5 h-3.5"></i>
+                      </button>
                     </div>
-                    <button
-                      type="button"
-                      onclick="UI.removeCategoryBillRow('${r.id}')"
-                      class="text-muted hover:text-rose-500 p-1.5 rounded-lg hover:bg-canvas transition-all-fast shrink-0 cursor-pointer"
-                      title="Hapus baris"
-                      aria-label="Hapus baris"
-                    >
-                      <i data-lucide="x" class="w-3.5 h-3.5"></i>
-                    </button>
                   </div>
                 `;
               }).join('')}
@@ -1062,6 +1064,12 @@
               <i data-lucide="plus-circle" class="w-4 h-4 text-papaya"></i>
               <span>${isQtyPriceCat ? 'Tambah Item' : 'Tambah Biaya ' + safeCatHtml}</span>
             </button>
+
+            <!-- Subtotal Item (Letak & Gaya Identik dengan Card Makan & Minum) -->
+            <div class="flex items-center justify-between p-3 rounded-xl bg-canvas border border-divider text-xs">
+              <span class="font-semibold text-muted">Subtotal Item</span>
+              <span id="cat-total-display-${safeCatKey}" class="font-bold font-mono-num text-ink text-sm">${State.formatCurrency(catTotal)}</span>
+            </div>
 
             <!-- Accordion Pajak, Service & Diskon (UI/UX Identik dengan Kategori Makan & Minum) -->
             <div class="border-t border-divider pt-3 space-y-3">
