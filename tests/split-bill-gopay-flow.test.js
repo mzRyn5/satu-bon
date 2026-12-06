@@ -595,6 +595,6 @@ test('Task 2.7: PDF Khusus Admin, Leading Zero Rekening, Login Username/Biometri
   assert.ok(!adminScriptsHtml.includes('data-lucide="edit-2"') && !adminView.includes('data-lucide="edit-3"'), 'Panel Admin tidak boleh memakai ikon Lucide usang edit-2/edit-3');
   assert.ok(!settingsHtml.includes('<span>Tambah Rekening</span>'), 'Tombol Tambah Rekening di Pengaturan harus berbentuk ikon saja');
   assert.ok(homeView.includes('id="btn-home-export-excel"') && adminView.includes('UI.handleExportExcel()'), 'Tombol Ekspor Excel harus tersedia di Beranda & Panel Admin');
-  assert.ok(exportSvcJs.includes('_buildMatrixData(') && exportSvcJs.includes('generateExcelReport(') && exportSvcJs.includes('size: A4 landscape'), 'ExportService.js harus menghasilkan PDF matriks landscape & Excel .xls');
-  assert.ok(configJs.includes("name: 'GROUPS'"), 'Config.js harus mendefinisikan master entity GROUPS');
+  assert.ok(exportSvcJs.includes('_buildMatrixData(') && exportSvcJs.includes('generateExcelReport(') && exportSvcJs.includes('size: A4 landscape') && exportSvcJs.includes('_resolveDisplayName(') && exportSvcJs.includes('<th>Pembayar</th>') && exportSvcJs.includes('table-header-group') && exportSvcJs.includes('page-break-inside: avoid'), 'ExportService.js harus menghasilkan Enterprise PDF matriks landscape & Excel .xls dengan kolom Pembayar dan resolusi nama guest');
+  assert.ok(configJs.includes("name: 'GROUPS'") && configJs.includes("'display_name', 'input_value'"), 'Config.js harus mendefinisikan master entity GROUPS dan menyimpan display_name di EXPENSE_SHARES');
 });

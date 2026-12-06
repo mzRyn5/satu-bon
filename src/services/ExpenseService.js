@@ -183,13 +183,14 @@ const ExpenseService = {
       } catch (e) {}
     }
 
-    // 2. Simpan Data EXPENSE_SHARES
+    // 2. Simpan Data EXPENSE_SHARES (termasuk display_name agar nama guest tersimpan permanen)
     const shareRows = calculatedShares.map(s => {
       const pInfo = normalizedParticipants.find(p => p.user_id === s.user_id);
       return {
         expense_share_id: Database.generateUUID(),
         expense_id: expenseId,
         user_id: s.user_id,
+        display_name: (pInfo && pInfo.display_name) ? String(pInfo.display_name).trim() : '',
         input_value: s.input_value || 1,
         share_amount: s.share_amount,
         created_at: now,
@@ -619,6 +620,7 @@ const ExpenseService = {
       expense_share_id: Database.generateUUID(),
       expense_id: targetId,
       user_id: p.user_id,
+      display_name: String(p.display_name || '').trim(),
       input_value: Number(p.weight) || 1,
       share_amount: Number(p.share_amount) || 0,
       created_at: now,

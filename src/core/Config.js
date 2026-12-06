@@ -138,7 +138,7 @@ const CONFIG = {
     },
     EXPENSE_SHARES: {
       name: 'EXPENSE_SHARES',
-      columns: ['expense_share_id', 'expense_id', 'user_id', 'input_value', 'share_amount', 'created_at', 'updated_at']
+      columns: ['expense_share_id', 'expense_id', 'user_id', 'display_name', 'input_value', 'share_amount', 'created_at', 'updated_at']
     },
     REIMBURSEMENTS: {
       name: 'REIMBURSEMENTS',
