@@ -793,3 +793,90 @@ test('Per-Category Optional Fee Targets (Collapsed Default) & Per-Category Detai
   // 3. Detail Bon popover renders breakdown grouped by category
   assert.ok(expensesJs.includes('pData.category_fee_shares') && expensesJs.includes('const ensureCatGroup = (catName) =>'), 'Detail Bon popover must group items and fees per category');
 });
+
+test('Multi-Receipt OCR Engine (1-5 Images) & Auto-Classification (ITEMIZED vs NON_ITEMIZED)', () => {
+  const splitHtml = fs.readFileSync(path.join(process.cwd(), 'src/views/view-split.html'), 'utf8');
+  const ocrJs = fs.readFileSync(path.join(process.cwd(), 'src/scripts/scripts-split-ocr.html'), 'utf8');
+
+  // 1. Frontend multi-upload queue & append scan controls
+  assert.ok(splitHtml.includes('id="split-receipt-gallery-input" accept="image/*" multiple'), 'Gallery input must support multiple files');
+  assert.ok(splitHtml.includes('id="ocr-queue-container"') && splitHtml.includes('UI.processOcrQueue()'), 'Stage 1B must include multi-receipt queue & process button');
+  assert.ok(splitHtml.includes('UI.openAppendReceiptScan()'), 'Stage 1C must include Scan Struk Tambahan button');
+  assert.ok(ocrJs.includes('_applyOcrResults(res, appendMode = false)') && ocrJs.includes("r.receiptType === 'ITEMIZED'"), 'OCR frontend must smart-merge ITEMIZED vs NON_ITEMIZED receipts');
+
+  // 2. Backend multi-image OCR parsing, SKU stripping, classification & anti-fictitious-PPN guard
+  const { ctx } = loadGasSandbox({});
+  ctx.PropertiesService.getScriptProperties().setProperty('GEMINI_API_KEY', 'AIza-test-key');
+  ctx.UrlFetchApp = {
+    fetch: () => ({
+      getResponseCode: () => 200,
+      getContentText: () => JSON.stringify({
+        candidates: [{
+          content: {
+            parts: [{
+              text: JSON.stringify({
+                title: 'Makan Siang & Bensin',
+                date: '2026-12-06',
+                receipts: [
+                  {
+                    title: 'Warung Sunda',
+                    date: '2026-12-06',
+                    receiptType: 'ITEMIZED',
+                    category: 'Makan & Minum',
+                    items: [{ name: 'PLU102 Nasi Goreng', qty: 2, price: 25000 }],
+                    subtotal: 50000,
+                    discount: 0,
+                    tax: 5000,
+                    taxRate: 10,
+                    hasExplicitTax: true,
+                    service: 0,
+                    grandTotal: 55000
+                  },
+                  {
+                    title: 'SPBU Pertamina',
+                    date: '2026-12-06',
+                    receiptType: 'NON_ITEMIZED',
+                    category: 'Transportasi',
+                    items: [{ name: 'Bensin Pertamax', qty: 1, price: 150000 }],
+                    subtotal: 150000,
+                    discount: 0,
+                    tax: 15000,
+                    taxRate: 11,
+                    hasExplicitTax: false,
+                    service: 0,
+                    grandTotal: 150000
+                  }
+                ]
+              })
+            }]
+          }
+        }]
+      })
+    })
+  };
+
+  const ocrRes = ctx.ExpenseService.scanReceiptOCR('usr_1', {
+    images: [
+      { base64Image: 'data:image/jpeg;base64,/9j/4AAQSkZJRg==', mimeType: 'image/jpeg' },
+      { base64Image: 'data:image/jpeg;base64,/9j/4AAQSkZJRg==', mimeType: 'image/jpeg' }
+    ]
+  });
+
+  assert.equal(ocrRes.receiptCount, 2);
+  assert.equal(ocrRes.receipts[0].receiptType, 'ITEMIZED');
+  assert.equal(ocrRes.receipts[0].category, 'Makan & Minum');
+  assert.equal(ocrRes.receipts[0].items[0].name, 'Nasi Goreng');
+  assert.equal(ocrRes.receipts[0].tax, 5000);
+  assert.equal(ocrRes.receipts[1].receiptType, 'NON_ITEMIZED');
+  assert.equal(ocrRes.receipts[1].category, 'Transportasi');
+  assert.equal(ocrRes.receipts[1].tax, 0, 'Tax-included non-itemized receipt must zero out fictitious PPN');
+  assert.equal(ocrRes.receipts[1].grandTotal, 150000);
+
+  // 3. Rejects more than 5 images per batch
+  assert.throws(
+    () => ctx.ExpenseService.scanReceiptOCR('usr_1', {
+      images: Array.from({ length: 6 }, () => ({ base64Image: 'data:image/jpeg;base64,/9j/4AAQ', mimeType: 'image/jpeg' }))
+    }),
+    /Maksimal 5 foto struk/
+  );
+});

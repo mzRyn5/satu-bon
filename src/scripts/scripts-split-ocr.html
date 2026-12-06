@@ -1,10 +1,14 @@
 <script>
   /**
-   * scripts/scripts-split-ocr.html — Kamera/Galeri, Kompresi Canvas & Scan Struk Gemini OCR
+   * scripts/scripts-split-ocr.html — Multi-Struk Kamera/Galeri, Antrean Kompresi Canvas, Gemini OCR & Smart Merge
    */
   window.UI = window.UI || {};
   Object.assign(window.UI, {
-    // --- Kamera & Kompresi Struk OCR ---
+    _ocrQueue: [],
+    _ocrAppendMode: false,
+    _MAX_OCR_RECEIPTS: 5,
+
+    // --- Kamera & Galeri Multi-Struk ---
     triggerReceiptCamera() {
       const input = document.getElementById('split-receipt-camera-input');
       if (input) input.click();
@@ -13,6 +17,68 @@
     triggerReceiptGallery() {
       const input = document.getElementById('split-receipt-gallery-input');
       if (input) input.click();
+    },
+
+    openAppendReceiptScan() {
+      this._ocrAppendMode = true;
+      this.clearOcrQueue();
+      this._applyEntryStage('OCR_UPLOAD');
+      API.showToast('Pilih 1–5 foto struk tambahan untuk digabung ke bon ini.', 'info');
+    },
+
+    clearOcrQueue() {
+      this._ocrQueue = [];
+      this.renderOcrQueue();
+    },
+
+    removeOcrQueueItem(idx) {
+      if (!Array.isArray(this._ocrQueue)) return;
+      this._ocrQueue.splice(idx, 1);
+      this.renderOcrQueue();
+    },
+
+    renderOcrQueue() {
+      const container = document.getElementById('ocr-queue-container');
+      const thumbs = document.getElementById('ocr-queue-thumbs');
+      const badge = document.getElementById('ocr-queue-count-badge');
+      const btnLabel = document.getElementById('btn-ocr-process-label');
+      const idleIcon = document.getElementById('ocr-idle-icon');
+      const queue = this._ocrQueue || [];
+
+      if (!container) return;
+      if (queue.length === 0) {
+        container.classList.add('hidden');
+        if (thumbs) thumbs.innerHTML = '';
+        if (idleIcon) idleIcon.classList.remove('hidden');
+        return;
+      }
+
+      container.classList.remove('hidden');
+      if (idleIcon) idleIcon.classList.add('hidden');
+      if (badge) badge.innerText = `${queue.length} / ${this._MAX_OCR_RECEIPTS} Struk Siap Dipindai`;
+      if (btnLabel) {
+        const modeTxt = this._ocrAppendMode ? 'Pindai & Gabungkan' : 'Pindai';
+        btnLabel.innerText = `${modeTxt} ${queue.length} Struk Sekarang`;
+      }
+
+      if (thumbs) {
+        thumbs.innerHTML = queue.map((q, idx) => `
+          <div class="relative rounded-lg overflow-hidden border border-divider bg-[#0B0D11] aspect-[3/4]">
+            <img src="${q.dataUrl}" alt="Struk ${idx + 1}" class="w-full h-full object-cover opacity-95" />
+            <span class="absolute bottom-1 left-1 px-1.5 py-0.5 rounded bg-black/75 text-[10px] font-bold text-white">#${idx + 1}</span>
+            <button
+              type="button"
+              onclick="UI.removeOcrQueueItem(${idx})"
+              class="absolute top-1 right-1 w-5 h-5 rounded-full bg-rose-600 hover:bg-rose-700 text-white flex items-center justify-center shadow cursor-pointer"
+              title="Hapus struk #${idx + 1}"
+              aria-label="Hapus struk #${idx + 1}"
+            >
+              <i data-lucide="x" class="w-3 h-3"></i>
+            </button>
+          </div>
+        `).join('');
+      }
+      this.initLucide();
     },
 
     async compressReceiptImage(file, maxDimension = 720, quality = 0.65) {
@@ -54,109 +120,301 @@
     },
 
     async handleReceiptFileSelected(event) {
-      const file = event.target && event.target.files && event.target.files[0];
-      if (!file) return;
+      const files = event.target && event.target.files ? Array.from(event.target.files) : [];
+      if (files.length === 0) return;
+
+      if (!Array.isArray(this._ocrQueue)) this._ocrQueue = [];
+      const remainingSlots = this._MAX_OCR_RECEIPTS - this._ocrQueue.length;
+      if (remainingSlots <= 0) {
+        API.showToast(`Maksimal ${this._MAX_OCR_RECEIPTS} foto struk per pemindaian.`, 'warning');
+        event.target.value = '';
+        return;
+      }
+
+      const toProcess = files.slice(0, remainingSlots);
+      if (files.length > remainingSlots) {
+        API.showToast(`Hanya ${remainingSlots} foto pertama ditambahkan (maks ${this._MAX_OCR_RECEIPTS} struk).`, 'info');
+      }
+
+      try {
+        for (let i = 0; i < toProcess.length; i++) {
+          const dataUrl = await this.compressReceiptImage(toProcess[i], 720, 0.65);
+          this._ocrQueue.push({
+            name: toProcess[i].name || `struk_${this._ocrQueue.length + 1}.jpg`,
+            dataUrl: dataUrl
+          });
+        }
+        this.renderOcrQueue();
+      } catch (err) {
+        console.error('OCR Compress Error:', err);
+        API.showToast('Gagal memuat foto struk: ' + (err.message || 'File tidak valid'), 'error');
+      } finally {
+        event.target.value = '';
+      }
+    },
+
+    async processOcrQueue() {
+      const queue = this._ocrQueue || [];
+      if (queue.length === 0) {
+        API.showToast('Pilih minimal 1 foto struk terlebih dahulu.', 'warning');
+        return;
+      }
 
       const loader = document.getElementById('ocr-scanning-loader');
       const previewWrap = document.getElementById('ocr-preview-wrapper');
       const previewImg = document.getElementById('ocr-preview-img');
       const scanLaser = document.getElementById('ocr-scan-laser');
       const scanBadge = document.getElementById('ocr-scan-badge');
-      const idleIcon = document.getElementById('ocr-idle-icon');
+      const processBtn = document.getElementById('btn-ocr-process-queue');
 
       if (loader) loader.classList.remove('hidden');
+      if (processBtn) processBtn.disabled = true;
 
       try {
-        const compressedBase64 = await this.compressReceiptImage(file, 720, 0.65);
-
-        // Tampilkan Pratinjau Struk + Animasi Laser Scan Solar Ember
-        if (previewImg) previewImg.src = compressedBase64;
+        if (previewImg) previewImg.src = queue[0].dataUrl;
         if (previewWrap) previewWrap.classList.remove('hidden');
         if (scanLaser) scanLaser.classList.remove('hidden');
-        if (scanBadge) scanBadge.classList.remove('hidden');
-        if (idleIcon) idleIcon.classList.add('hidden');
+        if (scanBadge) {
+          scanBadge.classList.remove('hidden');
+          const span = scanBadge.querySelector('span');
+          if (span) span.innerText = queue.length > 1 ? `Memindai ${queue.length} Struk...` : 'Memindai Struk...';
+        }
         this.initLucide();
 
-        const res = await API.call('scanReceiptOCR', {
-          base64Image: compressedBase64,
-          mimeType: 'image/jpeg'
-        });
+        const payload = queue.length === 1
+          ? { base64Image: queue[0].dataUrl, mimeType: 'image/jpeg' }
+          : {
+              images: queue.map(q => ({
+                base64Image: q.dataUrl,
+                mimeType: 'image/jpeg'
+              }))
+            };
 
+        const res = await API.call('scanReceiptOCR', payload);
         if (!res) throw new Error('Respon OCR kosong');
 
-        // Isi form otomatis
-        const titleEl = document.getElementById('split-item-title');
-        const dateEl = document.getElementById('split-item-date');
-        const taxRateEl = document.getElementById('split-tax-rate-percent');
-        const serviceEl = document.getElementById('split-service-amount');
-        const discountEl = document.getElementById('split-discount-amount');
-
-        const hasExplicitTax = (res.hasExplicitTax !== false) && Number(res.tax) > 0 && Number(res.taxRate) > 0;
-        const resolvedTaxRate = hasExplicitTax ? (Number(res.taxRate) || 0) : 0;
-        const resolvedService = Math.max(0, Number(res.service) || 0);
-        const resolvedDiscount = Math.max(0, Number(res.discount) || 0);
-
-        if (titleEl && res.title) titleEl.value = res.title;
-        if (dateEl && res.date) dateEl.value = res.date;
-        if (taxRateEl) taxRateEl.value = resolvedTaxRate;
-        if (serviceEl) serviceEl.value = resolvedService;
-        if (discountEl) discountEl.value = resolvedDiscount;
-
-        this._itemizedState.taxRatePercent = resolvedTaxRate;
-        this._itemizedState.serviceAmount = resolvedService;
-        this._itemizedState.discountAmount = resolvedDiscount;
-
-        // Aktifkan saklar biaya opsional HANYA untuk komponen yang benar-benar ada baris terpisahnya di struk
-        const feeCfg = this._ensureFeeConfig();
-        feeCfg.tax.enabled = hasExplicitTax;
-        feeCfg.service.enabled = (resolvedService > 0);
-        feeCfg.discount.enabled = (resolvedDiscount > 0);
-        this._syncOptionalFeeUI();
-
-        // Buka accordion biaya opsional hanya jika ada pajak eksplisit, service, atau diskon; tutup jika semua 0
-        const optBody = document.getElementById('optional-fees-body');
-        const optChevron = document.getElementById('optional-fees-chevron');
-        if (hasExplicitTax || resolvedService > 0 || resolvedDiscount > 0) {
-          if (optBody) optBody.classList.remove('hidden');
-          if (optChevron) optChevron.style.transform = 'rotate(180deg)';
-        } else {
-          if (optBody) optBody.classList.add('hidden');
-          if (optChevron) optChevron.style.transform = '';
-        }
-
-        // Masukkan daftar item
-        if (Array.isArray(res.items) && res.items.length > 0) {
-          this._itemizedState.items = res.items.map((it, idx) => ({
-            id: 'item_ocr_' + Date.now() + '_' + idx,
-            name: it.name,
-            price: it.price,
-            priceInput: String(it.price),
-            qty: it.qty || 1,
-            isSharing: false,
-            sharingTotalInput: '',
-            sharingCount: it.qty || 1
-          }));
-        }
-
-        this.setExpenseType('FOOD');
-        this.updateDateChipLabel();
-        this._applyEntryStage('FORM');
-        this.renderBillItems();
-        this.calculateItemizedLivePreview();
-        API.showToast('Struk berhasil dipindai! Silakan periksa rincian di bawah.', 'success');
+        const isAppend = Boolean(this._ocrAppendMode);
+        this._applyOcrResults(res, isAppend);
+        this.clearOcrQueue();
+        this._ocrAppendMode = false;
       } catch (err) {
         console.error('OCR Error:', err);
         API.showToast('Gagal memindai struk: ' + err.message, 'error');
       } finally {
         if (loader) loader.classList.add('hidden');
-        const scanLaser = document.getElementById('ocr-scan-laser');
-        const scanBadge = document.getElementById('ocr-scan-badge');
+        if (previewWrap) previewWrap.classList.add('hidden');
         if (scanLaser) scanLaser.classList.add('hidden');
         if (scanBadge) scanBadge.classList.add('hidden');
+        if (processBtn) processBtn.disabled = false;
         this.hideLoadingOverlay();
-        event.target.value = '';
         this.initLucide();
       }
+    },
+
+    _applyOcrResults(res, appendMode = false) {
+      const receipts = (Array.isArray(res.receipts) && res.receipts.length > 0)
+        ? res.receipts
+        : [{
+            title: res.title,
+            date: res.date,
+            receiptType: res.receiptType || 'ITEMIZED',
+            category: res.category || 'Makan & Minum',
+            items: res.items || [],
+            subtotal: res.subtotal || 0,
+            discount: res.discount || 0,
+            tax: res.tax || 0,
+            taxRate: res.taxRate || 0,
+            hasExplicitTax: res.hasExplicitTax,
+            service: res.service || 0,
+            grandTotal: res.grandTotal || 0
+          }];
+
+      const titleEl = document.getElementById('split-item-title');
+      const dateEl = document.getElementById('split-item-date');
+      const taxRateEl = document.getElementById('split-tax-rate-percent');
+      const serviceEl = document.getElementById('split-service-amount');
+      const discountEl = document.getElementById('split-discount-amount');
+
+      if (!appendMode) {
+        this._itemizedState.activeCategories = [];
+        this._itemizedState.items = [];
+        this._itemizedState.customExpenses = [];
+        this._itemizedState.categoryFees = {};
+        this._itemizedState.taxRatePercent = 0;
+        this._itemizedState.serviceAmount = 0;
+        this._itemizedState.discountAmount = 0;
+        const feeCfg = this._ensureFeeConfig();
+        feeCfg.tax.enabled = false;
+        feeCfg.service.enabled = false;
+        feeCfg.discount.enabled = false;
+      } else {
+        // Buang baris item kosong placeholder jika ada
+        this._itemizedState.items = (this._itemizedState.items || []).filter(it => (it.name || '').trim() || Number(it.price) > 0);
+      }
+
+      if (titleEl && res.title) {
+        if (!appendMode || !titleEl.value.trim()) {
+          titleEl.value = res.title;
+        }
+      }
+      if (dateEl && res.date && (!appendMode || !dateEl.value)) {
+        dateEl.value = res.date;
+      }
+
+      const activeCats = Array.isArray(this._itemizedState.activeCategories) ? this._itemizedState.activeCategories : [];
+      const ensureActiveCat = (cName) => {
+        if (cName && !activeCats.includes(cName)) activeCats.push(cName);
+      };
+
+      const activeParticipantIds = this._itemizedState.participantIds || [];
+      if (!this._itemizedState.participantCustomAssignments) {
+        this._itemizedState.participantCustomAssignments = {};
+      }
+
+      let addedItemizedCount = 0;
+      let addedNonItemizedCount = 0;
+      let foodTaxAmountAcc = appendMode
+        ? Math.round(Math.max(0, (this._itemizedState.items || []).reduce((s, it) => s + ((it.price || 0) * (it.qty || 1)), 0) - (this._itemizedState.discountAmount || 0)) * ((this._itemizedState.taxRatePercent || 0) / 100))
+        : 0;
+      let foodServiceAcc = appendMode ? (Number(this._itemizedState.serviceAmount) || 0) : 0;
+      let foodDiscountAcc = appendMode ? (Number(this._itemizedState.discountAmount) || 0) : 0;
+      let anyExplicitFoodTax = appendMode ? Boolean(this._ensureFeeConfig().tax.enabled) : false;
+
+      receipts.forEach((r, rIdx) => {
+        const cat = String(r.category || '').trim() || (r.receiptType === 'NON_ITEMIZED' ? 'Lainnya' : 'Makan & Minum');
+        const isItemized = (r.receiptType === 'ITEMIZED') || this._isItemizedCategory(cat);
+        ensureActiveCat(cat);
+
+        const hasExplicitTax = (r.hasExplicitTax !== false) && Number(r.tax) > 0 && Number(r.taxRate) > 0;
+        const rTax = hasExplicitTax ? Math.max(0, Math.round(Number(r.tax) || 0)) : 0;
+        const rTaxRate = hasExplicitTax ? (Number(r.taxRate) || 0) : 0;
+        const rService = Math.max(0, Math.round(Number(r.service) || 0));
+        const rDiscount = Math.max(0, Math.round(Number(r.discount) || 0));
+
+        if (isItemized) {
+          const rItems = Array.isArray(r.items) ? r.items : [];
+          rItems.forEach((it, idx) => {
+            const name = String(it.name || '').trim();
+            const price = Math.max(0, Math.round(Number(it.price) || 0));
+            const qty = Math.max(1, parseInt(it.qty, 10) || 1);
+            if (!name || price <= 0) return;
+            this._itemizedState.items.push({
+              id: 'item_ocr_' + Date.now() + '_' + rIdx + '_' + idx,
+              name: name,
+              price: price,
+              priceInput: String(price),
+              qty: qty,
+              isSharing: false,
+              sharingTotalInput: '',
+              sharingCount: qty
+            });
+            addedItemizedCount++;
+          });
+
+          if (hasExplicitTax) {
+            anyExplicitFoodTax = true;
+            foodTaxAmountAcc += rTax;
+          }
+          foodServiceAcc += rService;
+          foodDiscountAcc += rDiscount;
+        } else {
+          const rItems = Array.isArray(r.items) ? r.items : [];
+          const rowsToAdd = rItems.length > 0
+            ? rItems.map(it => ({
+                name: String(it.name || r.title || cat).trim(),
+                amount: Math.max(0, Math.round((Number(it.price) || 0) * (parseInt(it.qty, 10) || 1)))
+              })).filter(x => x.amount > 0)
+            : [{ name: String(r.title || cat).trim(), amount: Math.max(0, Math.round(Number(r.subtotal) || Number(r.grandTotal) || 0)) }].filter(x => x.amount > 0);
+
+          rowsToAdd.forEach((row, idx) => {
+            const newId = 'cexp_ocr_' + Date.now() + '_' + rIdx + '_' + idx + '_' + Math.random().toString(36).substring(2, 5);
+            this._itemizedState.customExpenses.push({
+              id: newId,
+              category: cat,
+              name: row.name,
+              amount: row.amount,
+              amountInput: String(row.amount),
+              splitMethod: 'CUSTOM'
+            });
+            activeParticipantIds.forEach(uid => {
+              if (!this._itemizedState.participantCustomAssignments[uid]) {
+                this._itemizedState.participantCustomAssignments[uid] = [];
+              }
+              if (!this._itemizedState.participantCustomAssignments[uid].includes(newId)) {
+                this._itemizedState.participantCustomAssignments[uid].push(newId);
+              }
+            });
+            addedNonItemizedCount++;
+          });
+
+          // Isi biaya opsional kategori non-itemized jika ada pada struk ini
+          const cf = this._ensureCategoryFee(cat);
+          if (hasExplicitTax) {
+            cf.taxEnabled = true;
+            cf.taxRate = rTaxRate;
+          }
+          if (rService > 0) {
+            cf.serviceEnabled = true;
+            cf.serviceAmount = (Number(cf.serviceAmount) || 0) + rService;
+          }
+          if (rDiscount > 0) {
+            cf.discountEnabled = true;
+            cf.discountAmount = (Number(cf.discountAmount) || 0) + rDiscount;
+          }
+        }
+      });
+
+      if (activeCats.length === 0) activeCats.push('Makan & Minum');
+      this._itemizedState.activeCategories = activeCats;
+      this._itemizedState.selectedCategory = activeCats.join(', ');
+      const catHidden = document.getElementById('split-item-category');
+      if (catHidden) catHidden.value = this._itemizedState.selectedCategory;
+
+      // Sinkronkan pajak/service/diskon kategori itemized
+      const totalFoodSubtotal = (this._itemizedState.items || []).reduce((s, it) => s + ((it.price || 0) * (it.qty || 1)), 0);
+      const netFoodBase = Math.max(0, totalFoodSubtotal - foodDiscountAcc);
+      const effectiveFoodTaxRate = (anyExplicitFoodTax && netFoodBase > 0 && foodTaxAmountAcc > 0)
+        ? Math.round((foodTaxAmountAcc / netFoodBase) * 1000) / 10
+        : 0;
+
+      if (taxRateEl) taxRateEl.value = effectiveFoodTaxRate;
+      if (serviceEl) serviceEl.value = foodServiceAcc;
+      if (discountEl) discountEl.value = foodDiscountAcc;
+
+      this._itemizedState.taxRatePercent = effectiveFoodTaxRate;
+      this._itemizedState.serviceAmount = foodServiceAcc;
+      this._itemizedState.discountAmount = foodDiscountAcc;
+
+      const feeCfg = this._ensureFeeConfig();
+      feeCfg.tax.enabled = anyExplicitFoodTax && effectiveFoodTaxRate > 0;
+      feeCfg.service.enabled = foodServiceAcc > 0;
+      feeCfg.discount.enabled = foodDiscountAcc > 0;
+      this._syncOptionalFeeUI();
+
+      const optBody = document.getElementById('optional-fees-body');
+      const optChevron = document.getElementById('optional-fees-chevron');
+      if (feeCfg.tax.enabled || feeCfg.service.enabled || feeCfg.discount.enabled) {
+        if (optBody) optBody.classList.remove('hidden');
+        if (optChevron) optChevron.style.transform = 'rotate(180deg)';
+      } else {
+        if (optBody) optBody.classList.add('hidden');
+        if (optChevron) optChevron.style.transform = '';
+      }
+
+      this._itemizedState.splitMode = 'ITEMIZED';
+      this.updateDateChipLabel();
+      this._applyEntryStage('FORM');
+      this.renderActiveCategoryChips();
+      this.renderBillItems();
+      this.renderOtherCategoriesForm();
+      this.renderOptionalFeeTargets();
+      this.calculateItemizedLivePreview();
+
+      const summaryParts = [];
+      if (addedItemizedCount > 0) summaryParts.push(`${addedItemizedCount} item per-menu`);
+      if (addedNonItemizedCount > 0) summaryParts.push(`${addedNonItemizedCount} biaya non-item`);
+      const detailSummary = summaryParts.length > 0 ? `: ${summaryParts.join(' + ')}` : '';
+      API.showToast(`${receipts.length} struk berhasil dipindai${detailSummary}!`, 'success');
     }
   });
 </script>

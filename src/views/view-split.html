@@ -157,12 +157,32 @@
         </div>
 
         <h3 class="text-sm sm:text-base font-extrabold text-ink">Foto atau Unggah Struk</h3>
-        <p class="text-xs text-muted max-w-sm mx-auto mt-1 mb-5">
-          Setelah foto terbaca, form rincian item otomatis muncul siap diperiksa.
+        <p class="text-xs text-muted max-w-sm mx-auto mt-1 mb-4">
+          Bisa unggah hingga <strong>5 foto struk</strong> sekaligus. AI otomatis membedakan struk per item (makan/belanja) &amp; biaya non-item (bensin/tol/parkir/tiket).
         </p>
 
+        <!-- Antrean Multi-Struk (Thumbnail Preview + Tombol Pindai Semua) -->
+        <div id="ocr-queue-container" class="hidden mb-4 p-3 rounded-xl bg-canvas border border-divider text-left space-y-3">
+          <div class="flex items-center justify-between gap-2">
+            <span id="ocr-queue-count-badge" class="text-xs font-extrabold text-ink">0 / 5 Struk Siap Dipindai</span>
+            <button type="button" onclick="UI.clearOcrQueue()" class="text-[11px] font-semibold text-rose-600 hover:underline cursor-pointer">
+              Hapus Semua
+            </button>
+          </div>
+          <div id="ocr-queue-thumbs" class="grid grid-cols-3 sm:grid-cols-5 gap-2"></div>
+          <button
+            type="button"
+            id="btn-ocr-process-queue"
+            onclick="UI.processOcrQueue()"
+            class="w-full py-2.5 px-4 rounded-xl btn-primary-ember text-white font-bold text-xs sm:text-sm inline-flex items-center justify-center gap-2 cursor-pointer touch-target shadow-xs"
+          >
+            <i data-lucide="sparkles" class="w-4 h-4 text-white"></i>
+            <span id="btn-ocr-process-label">Pindai Struk Sekarang</span>
+          </button>
+        </div>
+
         <input type="file" id="split-receipt-camera-input" accept="image/*" capture="environment" class="hidden" onchange="UI.handleReceiptFileSelected(event)" />
-        <input type="file" id="split-receipt-gallery-input" accept="image/*" class="hidden" onchange="UI.handleReceiptFileSelected(event)" />
+        <input type="file" id="split-receipt-gallery-input" accept="image/*" multiple class="hidden" onchange="UI.handleReceiptFileSelected(event)" />
 
         <div class="flex flex-col sm:flex-row items-center justify-center gap-2.5">
           <button
@@ -207,8 +227,8 @@
     <!-- STAGE 1C: FORM RINCIAN BON (Muncul setelah Catat Manual atau OCR selesai) -->
     <div id="split-step1-form-container" class="space-y-3 hidden">
 
-      <!-- Mini Action Bar: Hanya Ganti Metode (Kategori & Tanggal dipindah ke dalam card) -->
-      <div class="flex items-center justify-between">
+      <!-- Mini Action Bar: Ganti Metode + Scan Struk Tambahan -->
+      <div class="flex items-center justify-between gap-2">
         <button
           type="button"
           onclick="UI.resetSplitEntryStage()"
@@ -216,6 +236,16 @@
         >
           <i data-lucide="arrow-left" class="w-3.5 h-3.5"></i>
           <span>Ganti Metode</span>
+        </button>
+
+        <button
+          type="button"
+          onclick="UI.openAppendReceiptScan()"
+          class="px-3 py-1.5 rounded-lg border border-papaya/60 bg-papaya-light hover:bg-papaya hover:text-white text-papaya text-xs font-bold inline-flex items-center gap-1.5 cursor-pointer transition-all-fast"
+          title="Tambahkan hasil scan struk lain ke bon ini tanpa menghapus data yang ada"
+        >
+          <i data-lucide="scan-line" class="w-3.5 h-3.5"></i>
+          <span>Scan Struk Tambahan</span>
         </button>
       </div>
 
