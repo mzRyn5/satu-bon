@@ -226,6 +226,72 @@
       }
     },
 
+    openChangeTempPasswordModal() {
+      const modal = document.getElementById('modal-change-temp-password');
+      const newEl = document.getElementById('temp-pwd-new');
+      const confirmEl = document.getElementById('temp-pwd-confirm');
+      if (newEl) {
+        newEl.value = '';
+        newEl.type = 'password';
+      }
+      if (confirmEl) {
+        confirmEl.value = '';
+        confirmEl.type = 'password';
+      }
+      if (modal) modal.classList.remove('hidden');
+      this.initLucide();
+      if (newEl) setTimeout(() => newEl.focus(), 60);
+    },
+
+    closeChangeTempPasswordModal() {
+      const modal = document.getElementById('modal-change-temp-password');
+      if (modal) modal.classList.add('hidden');
+    },
+
+    toggleTempPasswordField(inputId, iconId) {
+      const input = document.getElementById(inputId);
+      const icon = document.getElementById(iconId);
+      if (!input) return;
+      const show = input.type === 'password';
+      input.type = show ? 'text' : 'password';
+      if (icon) {
+        icon.setAttribute('data-lucide', show ? 'eye-off' : 'eye');
+        this.initLucide();
+      }
+    },
+
+    async handleSubmitTempPasswordChange(e) {
+      e.preventDefault();
+      const newPwd = (document.getElementById('temp-pwd-new')?.value || '');
+      const confirmPwd = (document.getElementById('temp-pwd-confirm')?.value || '');
+      if (newPwd.length < 6) {
+        API.showToast('Kata sandi baru minimal 6 karakter.', 'warning');
+        return;
+      }
+      if (newPwd !== confirmPwd) {
+        API.showToast('Konfirmasi kata sandi tidak cocok.', 'warning');
+        return;
+      }
+
+      const btn = document.getElementById('btn-save-temp-pwd');
+      this.setButtonLoading(btn, true, 'Menyimpan...');
+      try {
+        const res = await API.call('changeTemporaryPassword', { newPassword: newPwd });
+        if (res && res.user && res.sessionToken) {
+          State.setSession(res.user, res.sessionToken);
+        } else if (State.get().currentUser) {
+          const updated = Object.assign({}, State.get().currentUser, { must_change_password: false });
+          State.setSession(updated, State.get().sessionToken);
+        }
+        this.closeChangeTempPasswordModal();
+        API.showToast('Kata sandi baru berhasil disimpan!', 'success');
+      } catch (err) {
+        API.showToast(err.message || 'Gagal mengubah kata sandi.', 'error');
+      } finally {
+        this.setButtonLoading(btn, false);
+      }
+    },
+
     isTrustedBridgeOrigin(origin) {
       if (!origin) return false;
       if (origin === window.location.origin) return true;

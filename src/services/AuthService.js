@@ -440,6 +440,7 @@ const AuthService = {
 
     // Cabut seluruh sesi lama sebelum menerbitkan sesi baru
     this.revokeUserSessions(user.user_id);
+    this.setPasswordChangeRequired(user.user_id, false);
 
     cache.remove(key);
     user.password_hash = newPasswordHash;
@@ -1049,6 +1050,91 @@ const AuthService = {
   },
 
   /**
+   * Menandai / menghapus kewajiban ubah kata sandi pasca-reset oleh Admin (persisten via ScriptProperties)
+   * @param {string} userId
+   * @param {boolean} required
+   */
+  setPasswordChangeRequired(userId, required) {
+    if (!userId || typeof PropertiesService === 'undefined') return;
+    try {
+      const props = PropertiesService.getScriptProperties();
+      const key = 'MUST_CHANGE_PWD_' + userId;
+      if (required) {
+        props.setProperty(key, '1');
+      } else {
+        props.deleteProperty(key);
+      }
+    } catch (e) {}
+  },
+
+  /**
+   * Memeriksa apakah pengguna sedang memiliki flag ubah kata sandi pasca-reset Admin
+   * @param {string} userId
+   * @returns {boolean}
+   */
+  isPasswordChangeRequired(userId) {
+    if (!userId || typeof PropertiesService === 'undefined') return false;
+    try {
+      return PropertiesService.getScriptProperties().getProperty('MUST_CHANGE_PWD_' + userId) === '1';
+    } catch (e) {
+      return false;
+    }
+  },
+
+  /**
+   * Mengubah kata sandi sementara hasil reset Admin langsung dari aplikasi tanpa konfirmasi OTP email
+   * @param {string} userId
+   * @param {string} newPassword
+   * @returns {Object} User terautentikasi & sesi baru
+   */
+  changeTemporaryPassword(userId, newPassword) {
+    const cleanNew = String(newPassword || '');
+    if (cleanNew.length < 6) {
+      throw new Error('Kata sandi baru minimal 6 karakter.');
+    }
+    if (!this.isPasswordChangeRequired(userId)) {
+      throw new Error('Tidak ada permintaan ubah kata sandi sementara yang aktif pada akun ini.');
+    }
+
+    const users = Database.queryRows(CONFIG.TABLES.USERS.name, u => u.user_id === userId);
+    if (users.length === 0) throw new Error('Pengguna tidak ditemukan.');
+    const user = users[0];
+    if (user.status !== CONFIG.USER_STATUS.ACTIVE) {
+      throw new Error('Akun Anda sedang ditangguhkan.');
+    }
+    if (user.auth_provider === 'google') {
+      throw new Error('Akun Google Sign-In tidak menggunakan kata sandi lokal.');
+    }
+
+    const now = Database.getCurrentTimestamp();
+    const newPasswordHash = this.hashPasswordV2(cleanNew);
+    Database.updateRowById(CONFIG.TABLES.USERS.name, 'user_id', userId, {
+      password_hash: newPasswordHash,
+      updated_at: now
+    });
+
+    this.setPasswordChangeRequired(userId, false);
+    this.revokeUserSessions(userId);
+
+    try {
+      Database.insertRow(CONFIG.TABLES.AUDIT_LOGS.name, {
+        audit_id: Database.generateUUID(),
+        actor_user_id: userId,
+        action: 'CHANGE_TEMP_PASSWORD',
+        entity_type: 'USER',
+        entity_id: userId,
+        before_json: '',
+        after_json: JSON.stringify({ email: user.email, via: 'in_app_banner' }),
+        created_at: now
+      });
+    } catch (e) {}
+
+    user.password_hash = newPasswordHash;
+    user.updated_at = now;
+    return this.createAuthenticatedResult(user);
+  },
+
+  /**
    * Menghilangkan informasi sensitif dari objek pengguna
    * @param {Object} user
    * @returns {Object}
@@ -1057,6 +1143,7 @@ const AuthService = {
     if (!user) return null;
     const sanitized = Object.assign({}, user);
     delete sanitized.password_hash;
+    sanitized.must_change_password = this.isPasswordChangeRequired(user.user_id);
     return sanitized;
   },
   // Delegasi Kredensial Perangkat & Rekening Bank ke DeviceAuthService

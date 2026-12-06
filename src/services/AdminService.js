@@ -315,6 +315,7 @@ const AdminService = {
       password_hash: newHash,
       updated_at: now
     });
+    AuthService.setPasswordChangeRequired(targetUserId, true);
     AuthService.revokeUserSessions(targetUserId);
 
     Database.insertRow(CONFIG.TABLES.AUDIT_LOGS.name, {

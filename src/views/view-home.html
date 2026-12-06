@@ -25,6 +25,31 @@
     </div>
   </div>
 
+  <!-- Banner Ubah Password Pasca-Reset oleh Admin (Otomatis hilang setelah sandi diubah) -->
+  <div id="home-temp-password-banner" class="hidden rounded-2xl border border-amber-300 bg-amber-50/90 px-4 py-3 shadow-xs flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+    <div class="flex items-start sm:items-center gap-3 min-w-0">
+      <div class="w-9 h-9 rounded-xl bg-amber-500/15 border border-amber-300 text-amber-700 flex items-center justify-center shrink-0">
+        <i data-lucide="key-round" class="w-4 h-4 text-amber-700"></i>
+      </div>
+      <div class="min-w-0">
+        <div class="text-xs sm:text-sm font-extrabold text-amber-950 leading-snug">
+          Kata sandi Anda baru saja direset oleh Admin
+        </div>
+        <p class="text-[11px] sm:text-xs text-amber-900/80 leading-relaxed mt-0.5">
+          Segera buat kata sandi baru Anda langsung di aplikasi tanpa perlu konfirmasi email.
+        </p>
+      </div>
+    </div>
+    <button
+      type="button"
+      onclick="UI.openChangeTempPasswordModal()"
+      class="shrink-0 px-4 py-2 rounded-xl btn-primary-ember text-white text-xs font-bold inline-flex items-center justify-center gap-1.5 cursor-pointer touch-target shadow-xs"
+    >
+      <i data-lucide="shield-check" class="w-3.5 h-3.5 text-white"></i>
+      <span>Ubah Password</span>
+    </button>
+  </div>
+
   <!-- Panduan Cepat Satu Bon — Inline Horizontal Slider (Solar Ember Light & Dark Mode) -->
   <div id="home-guide-slider-collapsed-banner" class="sb-card overflow-hidden">
     <div class="px-3.5 py-2.5 flex items-center justify-between gap-3">
@@ -438,5 +463,96 @@
     </div>
     <i data-lucide="chevron-up" class="w-4 h-4 text-slate-400"></i>
   </button>
+
+  <!-- Modal Ubah Kata Sandi Sementara (Pasca-Reset Admin, Tanpa Konfirmasi Email) -->
+  <div id="modal-change-temp-password" class="fixed inset-0 z-50 bg-black/60 backdrop-blur-xs flex items-center justify-center p-4 hidden">
+    <div class="bg-canvas border border-divider rounded-2xl w-full max-w-sm p-5 sm:p-6 shadow-2xl space-y-4">
+      <div class="flex items-center justify-between border-b border-divider pb-3">
+        <div class="flex items-center gap-2.5">
+          <div class="w-9 h-9 rounded-xl bg-amber-100 text-amber-800 flex items-center justify-center shrink-0">
+            <i data-lucide="key-round" class="w-4 h-4 text-amber-700"></i>
+          </div>
+          <div>
+            <h3 class="text-sm font-bold text-ink">Buat Kata Sandi Baru</h3>
+            <p class="text-[11px] text-muted">Langsung aktif tanpa verifikasi email</p>
+          </div>
+        </div>
+        <button
+          type="button"
+          onclick="UI.closeChangeTempPasswordModal()"
+          class="p-1.5 rounded-lg text-muted hover:text-ink hover:bg-surface transition-all cursor-pointer"
+          aria-label="Tutup"
+        >
+          <i data-lucide="x" class="w-4 h-4"></i>
+        </button>
+      </div>
+
+      <form onsubmit="UI.handleSubmitTempPasswordChange(event)" class="space-y-3.5 text-xs">
+        <div>
+          <label for="temp-pwd-new" class="block font-bold text-ink mb-1">Kata Sandi Baru</label>
+          <div class="relative">
+            <input
+              type="password"
+              id="temp-pwd-new"
+              required
+              minlength="6"
+              autocomplete="new-password"
+              placeholder="Minimal 6 karakter"
+              class="w-full pl-3 pr-9 py-2.5 rounded-xl border border-divider bg-surface focus:bg-canvas focus:border-papaya focus:outline-none text-ink font-medium"
+            />
+            <button
+              type="button"
+              onclick="UI.toggleTempPasswordField('temp-pwd-new', 'temp-pwd-new-eye')"
+              class="absolute right-2.5 top-1/2 -translate-y-1/2 text-muted hover:text-ink cursor-pointer"
+              aria-label="Lihat kata sandi baru"
+            >
+              <i id="temp-pwd-new-eye" data-lucide="eye" class="w-4 h-4"></i>
+            </button>
+          </div>
+        </div>
+
+        <div>
+          <label for="temp-pwd-confirm" class="block font-bold text-ink mb-1">Konfirmasi Kata Sandi Baru</label>
+          <div class="relative">
+            <input
+              type="password"
+              id="temp-pwd-confirm"
+              required
+              minlength="6"
+              autocomplete="new-password"
+              placeholder="Ketik ulang kata sandi baru"
+              class="w-full pl-3 pr-9 py-2.5 rounded-xl border border-divider bg-surface focus:bg-canvas focus:border-papaya focus:outline-none text-ink font-medium"
+            />
+            <button
+              type="button"
+              onclick="UI.toggleTempPasswordField('temp-pwd-confirm', 'temp-pwd-confirm-eye')"
+              class="absolute right-2.5 top-1/2 -translate-y-1/2 text-muted hover:text-ink cursor-pointer"
+              aria-label="Lihat konfirmasi kata sandi"
+            >
+              <i id="temp-pwd-confirm-eye" data-lucide="eye" class="w-4 h-4"></i>
+            </button>
+          </div>
+        </div>
+
+        <div class="flex items-center justify-end gap-2 pt-2 border-t border-divider">
+          <button
+            type="button"
+            onclick="UI.closeChangeTempPasswordModal()"
+            class="px-4 py-2 text-xs font-semibold rounded-xl border border-divider text-muted hover:text-ink hover:bg-surface cursor-pointer"
+          >
+            Nanti Saja
+          </button>
+          <button
+            type="submit"
+            id="btn-save-temp-pwd"
+            class="px-4 py-2 text-xs font-bold rounded-xl btn-primary-ember text-white shadow-xs inline-flex items-center gap-1.5 cursor-pointer"
+          >
+            <i data-lucide="check" class="w-3.5 h-3.5 text-white"></i>
+            <span>Simpan Sandi</span>
+          </button>
+        </div>
+      </form>
+    </div>
+  </div>
 
 </section>

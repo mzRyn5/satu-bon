@@ -699,3 +699,59 @@ test('Database Studio USERS Reset Password & Memory Guest Group Isolation', () =
   assert.ok(splitJs.includes('const isAllowedForGroup = (guestGroup === myGroup)'), '_getKnownParticipantsPool must isolate memory guests by group_name');
   assert.ok(authExtraJs.includes('if (prevGroup !== nextGroup)') && authExtraJs.includes('State.clearCustomGuests()'), 'handleSaveProfile must clear memory guests on group change');
 });
+
+test('Uniform Category Card Layout (Tax/Service inside food card) & Post-Admin-Reset Password Banner Flow', () => {
+  const splitHtml = fs.readFileSync(path.join(process.cwd(), 'src/views/view-split.html'), 'utf8');
+  const homeHtml = fs.readFileSync(path.join(process.cwd(), 'src/views/view-home.html'), 'utf8');
+  const mainJs = fs.readFileSync(path.join(process.cwd(), 'src/scripts/scripts-main.html'), 'utf8');
+  const authExtraJs = fs.readFileSync(path.join(process.cwd(), 'src/scripts/scripts-auth-extra.html'), 'utf8');
+
+  // 1. Food Tax/Service/Discount accordion must be INSIDE #section-food-items-wrapper and BEFORE #section-other-categories-container
+  const foodWrapIdx = splitHtml.indexOf('id="section-food-items-wrapper"');
+  const feesBodyIdx = splitHtml.indexOf('id="optional-fees-body"');
+  const otherCatsIdx = splitHtml.indexOf('id="section-other-categories-container"');
+  assert.ok(foodWrapIdx !== -1 && feesBodyIdx !== -1 && otherCatsIdx !== -1, 'All category card markers must exist in view-split.html');
+  assert.ok(foodWrapIdx < feesBodyIdx && feesBodyIdx < otherCatsIdx, 'Food Tax/Service/Discount must be inside food card before other categories');
+
+  // 2. Home banner & modal markup + JS handlers
+  assert.ok(homeHtml.includes('id="home-temp-password-banner"'), 'view-home.html must render post-reset password banner');
+  assert.ok(homeHtml.includes('id="modal-change-temp-password"'), 'view-home.html must render in-app password change modal');
+  assert.ok(mainJs.includes('u.must_change_password'), 'scripts-main.html must toggle banner via must_change_password');
+  assert.ok(authExtraJs.includes("API.call('changeTemporaryPassword'"), 'scripts-auth-extra.html must submit to changeTemporaryPassword');
+
+  // 3. Backend E2E: resetUserTemporaryPassword -> login (must_change_password=true) -> changeTemporaryPassword (no OTP) -> flag cleared
+  const { ctx } = loadGasSandbox({
+    tables: {
+      USERS: [
+        { user_id: 'adm_1', email: 'admin@satubon.id', display_name: 'Admin', role: 'SUPER_ADMIN', status: 'ACTIVE', auth_provider: 'local', password_hash: 'v2$old$hash' },
+        { user_id: 'usr_1', email: 'citra@satubon.id', username: 'citra', display_name: 'Citra', role: 'USER', status: 'ACTIVE', auth_provider: 'local', password_hash: 'v2$old$hash' }
+      ],
+      BANK_ACCOUNTS: [],
+      EXPENSES: [],
+      EXPENSE_SHARES: [],
+      REIMBURSEMENTS: [],
+      AUDIT_LOGS: [],
+      GROUPS: [],
+      DEVICE_CREDENTIALS: []
+    }
+  });
+
+  const resetRes = ctx.AdminService.resetUserTemporaryPassword('adm_1', 'usr_1');
+  const loginTemp = ctx.AuthService.login('citra@satubon.id', resetRes.temporaryPassword);
+  assert.equal(loginTemp.user.must_change_password, true, 'User must have must_change_password=true after admin reset');
+
+  const changed = ctx.AuthService.changeTemporaryPassword('usr_1', 'SandiBaru2026');
+  assert.equal(changed.user.must_change_password, false, 'Flag must_change_password must be cleared after password change');
+  assert.ok(changed.sessionToken, 'Must issue a fresh session token after password change');
+  assert.ok(Array.from(ctx.Database.getTableRows('AUDIT_LOGS')).some(l => l.action === 'CHANGE_TEMP_PASSWORD' && l.entity_id === 'usr_1'), 'Must log CHANGE_TEMP_PASSWORD');
+
+  // Calling changeTemporaryPassword again without active reset flag must be rejected
+  assert.throws(
+    () => ctx.AuthService.changeTemporaryPassword('usr_1', 'SandiLain2026'),
+    /Tidak ada permintaan ubah kata sandi sementara/
+  );
+
+  // Logging in with the new password works and keeps must_change_password=false
+  const loginNew = ctx.AuthService.login('citra@satubon.id', 'SandiBaru2026');
+  assert.equal(loginNew.user.must_change_password, false);
+});

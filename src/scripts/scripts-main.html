@@ -444,7 +444,13 @@
         if (topbarAvatar) topbarAvatar.innerText = userDisplayName.charAt(0).toUpperCase();
         const greeting = document.getElementById('home-greeting-name');
         if (greeting) greeting.innerText = userDisplayName;
+        const tempPwdBanner = document.getElementById('home-temp-password-banner');
+        if (tempPwdBanner) {
+          tempPwdBanner.classList.toggle('hidden', !Boolean(u && u.must_change_password));
+        }
       } else {
+        const tempPwdBanner = document.getElementById('home-temp-password-banner');
+        if (tempPwdBanner) tempPwdBanner.classList.add('hidden');
         this.loadPublicGroupsForDatalists();
         this.refreshBiometricUI();
         if (typeof this.restoreRememberedLogin === 'function') {

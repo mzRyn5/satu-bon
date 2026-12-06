@@ -165,6 +165,9 @@ function apiHandler(action, payload, sessionToken) {
       case 'updateProfile':
         result = AuthService.updateProfile(userId, payload);
         break;
+      case 'changeTemporaryPassword':
+        result = AuthService.changeTemporaryPassword(userId, payload.newPassword);
+        break;
       case 'registerBiometricDevice':
         result = AuthService.registerBiometricDevice(userId, payload.credentialId);
         break;
