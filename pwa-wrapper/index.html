@@ -482,8 +482,27 @@
         };
       };
 
+      const runDirectFirstWithSheetFallback = async (titleText, descText, runWebAuthn) => {
+        const startedAt = Date.now();
+        try {
+          const out = await runWebAuthn();
+          reply(Object.assign({ type: 'SATUBON_BIO_RESULT', ok: true }, out || {}));
+          return;
+        } catch (directErr) {
+          const elapsed = Date.now() - startedAt;
+          const errName = String((directErr && directErr.name) || '');
+          const isStrictGestureBlock = elapsed < 450 && (errName === 'NotAllowedError' || errName === 'SecurityError');
+          if (!isStrictGestureBlock) {
+            reply({ type: 'SATUBON_BIO_RESULT', ok: false, error: (directErr && directErr.message) || 'Verifikasi sidik jari dibatalkan.' });
+            return;
+          }
+        }
+        // Fallback sheet hanya muncul bila browser mewajibkan tap langsung di top-level (mis. iOS Safari)
+        openBioGestureSheet(titleText, descText, runWebAuthn);
+      };
+
       if (msg.type === 'SATUBON_BIO_REGISTER') {
-        openBioGestureSheet(
+        runDirectFirstWithSheetFallback(
           'Aktifkan Sidik Jari / Face ID',
           'Ketuk tombol di bawah untuk mendaftarkan biometrik perangkat ini pada Satu Bon.',
           async () => {
@@ -515,7 +534,7 @@
       }
 
       if (msg.type === 'SATUBON_BIO_AUTH') {
-        openBioGestureSheet(
+        runDirectFirstWithSheetFallback(
           'Masuk dengan Sidik Jari / Face ID',
           'Ketuk tombol di bawah untuk memverifikasi identitas Anda.',
           async () => {

@@ -293,6 +293,11 @@
       } catch (e) {}
 
       if (existing && existing.enabled) {
+        try {
+          if (existing.credentialId) {
+            await API.call('revokeBiometricDevice', { credentialId: existing.credentialId });
+          }
+        } catch (revErr) {}
         localStorage.removeItem('satubon_biometric_v1');
         this.refreshBiometricUI();
         API.showToast('Login sidik jari dinonaktifkan di perangkat ini.', 'info');
@@ -301,6 +306,22 @@
 
       const u = State.get().currentUser;
       if (!u) return;
+
+      const saveRegisteredDevice = async (credIdB64) => {
+        const regRes = await API.call('registerBiometricDevice', { credentialId: credIdB64 });
+        if (!regRes || !regRes.biometricToken) {
+          throw new Error('Gagal mendaftarkan token biometrik di server.');
+        }
+        localStorage.setItem('satubon_biometric_v1', JSON.stringify({
+          enabled: true,
+          credentialId: credIdB64,
+          biometricToken: regRes.biometricToken,
+          email: u.email,
+          identifier: (u.username || u.email).toLowerCase(),
+          user: u
+        }));
+        this.refreshBiometricUI();
+      };
 
       const isTopLevel = (() => { try { return window.top === window; } catch (e) { return false; } })();
 
@@ -320,12 +341,7 @@
           });
           if (cred && cred.rawId) {
             const credIdB64 = btoa(String.fromCharCode(...new Uint8Array(cred.rawId)));
-            localStorage.setItem('satubon_biometric_v1', JSON.stringify({
-              enabled: true, credentialId: credIdB64, email: u.email,
-              identifier: (u.username || u.email).toLowerCase(),
-              sessionToken: State.get().sessionToken, user: u
-            }));
-            this.refreshBiometricUI();
+            await saveRegisteredDevice(credIdB64);
             API.showToast('Login Sidik Jari / Face ID berhasil diaktifkan di perangkat ini!', 'success');
           }
         } catch (err) {
@@ -346,12 +362,7 @@
           if (!res || !res.ok || !res.credentialId) {
             throw new Error((res && res.error) || 'Registrasi sidik jari dibatalkan.');
           }
-          localStorage.setItem('satubon_biometric_v1', JSON.stringify({
-            enabled: true, credentialId: res.credentialId, email: u.email,
-            identifier: (u.username || u.email).toLowerCase(),
-            sessionToken: State.get().sessionToken, user: u
-          }));
-          this.refreshBiometricUI();
+          await saveRegisteredDevice(res.credentialId);
           API.showToast('Login Sidik Jari / Face ID berhasil diaktifkan di PWA!', 'success');
         } catch (err) {
           API.showToast(err.message || 'Gagal mengaktifkan sidik jari.', 'error');
@@ -388,23 +399,21 @@
           throw new Error('Bridge biometrik PWA belum siap.');
         }
 
-        if (saved.sessionToken && saved.user) {
-          State.setSession(saved.user, saved.sessionToken, true);
-          try {
-            const verifiedUser = await API.call('verifySession');
-            if (verifiedUser) {
-              State.setSession(verifiedUser, saved.sessionToken, true);
-              API.showToast(`Selamat datang kembali, ${verifiedUser.display_name}!`, 'success');
-              this.navigate('home');
-              return;
-            }
-          } catch (sessErr) {
-            State.clearSession();
+        if (saved.biometricToken && saved.credentialId) {
+          const loginRes = await API.call('loginWithBiometric', {
+            credentialId: saved.credentialId,
+            biometricToken: saved.biometricToken
+          });
+          if (loginRes && loginRes.user && loginRes.sessionToken) {
+            State.setSession(loginRes.user, loginRes.sessionToken, true);
+            API.showToast(`Selamat datang kembali, ${loginRes.user.display_name}!`, 'success');
+            this.navigate('home');
+            return;
           }
         }
         const loginInput = document.getElementById('login-email');
         if (loginInput && saved.identifier) loginInput.value = saved.identifier;
-        API.showToast('Sesi biometrik kedaluwarsa. Masukkan kata sandi sekali lagi untuk memperbarui sesi.', 'info');
+        API.showToast('Token biometrik perlu didaftarkan ulang. Masuk dengan kata sandi lalu aktifkan kembali Sidik Jari di Pengaturan.', 'info');
       } catch (err) {
         API.showToast(err.message || 'Verifikasi sidik jari gagal.', 'error');
       }

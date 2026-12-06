@@ -92,6 +92,10 @@ function apiHandler(action, payload, sessionToken) {
       result = AuthService.login(payload.identifier || payload.email, payload.password);
       return { success: true, data: result };
     }
+    if (action === 'loginWithBiometric') {
+      result = AuthService.loginWithBiometric(payload.credentialId, payload.biometricToken);
+      return { success: true, data: result };
+    }
     if (action === 'beginPasswordReset') {
       result = AuthService.beginPasswordReset(payload.email);
       return { success: true, data: result };
@@ -136,6 +140,12 @@ function apiHandler(action, payload, sessionToken) {
         break;
       case 'updateProfile':
         result = AuthService.updateProfile(userId, payload);
+        break;
+      case 'registerBiometricDevice':
+        result = AuthService.registerBiometricDevice(userId, payload.credentialId);
+        break;
+      case 'revokeBiometricDevice':
+        result = AuthService.revokeBiometricDevice(userId, payload.credentialId);
         break;
       case 'getAllUsersForPicker': {
         const myGroup = String(currentUser.group_name || '').trim().toLowerCase();

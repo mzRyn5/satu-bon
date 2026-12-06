@@ -252,6 +252,25 @@ function handleLocalApi(action, payload, token) {
     return { valid: true, available: true, normalized: lower, reason: '', suggestions: [] };
   }
 
+  if (action === 'loginWithBiometric') {
+    const cleanCred = String(payload.credentialId || '').trim();
+    const cleanTok = String(payload.biometricToken || '').trim();
+    if (!db.biometricDevices) db.biometricDevices = {};
+    const rec = db.biometricDevices[cleanCred];
+    if (!rec || rec.tokenHash !== hashPassword(cleanCred + ':' + cleanTok)) {
+      throw new Error('Perangkat biometrik belum terdaftar atau token tidak valid.');
+    }
+    const user = db.users.find(u => u.user_id === rec.userId);
+    if (!user || user.status === 'SUSPENDED') {
+      throw new Error('Akun pengguna tidak aktif.');
+    }
+    const sessionToken = 'sb_sess_' + crypto.randomUUID().replace(/-/g, '');
+    if (!db.sessions) db.sessions = {};
+    db.sessions[sessionToken] = user.user_id;
+    saveDb();
+    return { user: sanitizeUser(user), sessionToken };
+  }
+
   if (action === 'login') {
     const cleanId = String(payload.identifier || payload.email || '').trim().toLowerCase().replace(/^@+/, '');
     let user = db.users.find(u =>
@@ -674,6 +693,29 @@ function handleLocalApi(action, payload, token) {
 
   if (action === 'verifySession') {
     return sanitizeUser(myUser);
+  }
+
+  if (action === 'registerBiometricDevice') {
+    const cleanCred = String(payload.credentialId || '').trim();
+    if (!cleanCred || cleanCred.length < 8) throw new Error('Credential biometrik tidak valid.');
+    if (!db.biometricDevices) db.biometricDevices = {};
+    const biometricToken = 'bio_' + crypto.randomUUID().replace(/-/g, '');
+    db.biometricDevices[cleanCred] = {
+      userId: myId,
+      tokenHash: hashPassword(cleanCred + ':' + biometricToken),
+      createdAt: new Date().toISOString()
+    };
+    saveDb();
+    return { biometricToken };
+  }
+
+  if (action === 'revokeBiometricDevice') {
+    const cleanCred = String(payload.credentialId || '').trim();
+    if (db.biometricDevices && db.biometricDevices[cleanCred] && db.biometricDevices[cleanCred].userId === myId) {
+      delete db.biometricDevices[cleanCred];
+      saveDb();
+    }
+    return { success: true };
   }
 
   if (action === 'updateProfile') {

@@ -758,6 +758,106 @@ const AuthService = {
   },
 
   /**
+   * Key properti persisten untuk perangkat biometrik (aman terhadap logout & batas 6 jam CacheService)
+   * @param {string} credentialId
+   * @returns {string}
+   */
+  _biometricPropKey(credentialId) {
+    return 'BIO_CRED_' + this.hashPassword(String(credentialId || '').trim()).slice(0, 28);
+  },
+
+  /**
+   * Mendaftarkan perangkat biometrik (Sidik Jari / Face ID) milik user yang sedang login
+   * @param {string} userId
+   * @param {string} credentialId
+   * @returns {Object} { biometricToken }
+   */
+  registerBiometricDevice(userId, credentialId) {
+    const cleanCred = String(credentialId || '').trim();
+    if (!cleanCred || cleanCred.length < 8) {
+      throw new Error('Credential biometrik tidak valid.');
+    }
+    const biometricToken = 'bio_' + Utilities.getUuid().replace(/-/g, '') + Utilities.getUuid().replace(/-/g, '').slice(0, 12);
+    const key = this._biometricPropKey(cleanCred);
+    const record = {
+      userId: userId,
+      tokenHash: this.hashPassword(cleanCred + ':' + biometricToken),
+      createdAt: Database.getCurrentTimestamp()
+    };
+    PropertiesService.getScriptProperties().setProperty(key, JSON.stringify(record));
+    return { biometricToken: biometricToken };
+  },
+
+  /**
+   * Login menggunakan perangkat biometrik terverifikasi (menerbitkan sessionToken baru yang segar)
+   * @param {string} credentialId
+   * @param {string} biometricToken
+   * @returns {Object} { user, sessionToken }
+   */
+  loginWithBiometric(credentialId, biometricToken) {
+    const cleanCred = String(credentialId || '').trim();
+    const cleanToken = String(biometricToken || '').trim();
+    if (!cleanCred || !cleanToken) {
+      throw new Error('Data biometrik tidak lengkap. Silakan aktifkan ulang sidik jari di Pengaturan.');
+    }
+    const key = this._biometricPropKey(cleanCred);
+    const raw = PropertiesService.getScriptProperties().getProperty(key);
+    if (!raw) {
+      throw new Error('Perangkat biometrik belum terdaftar atau sudah dicabut. Masuk dengan kata sandi lalu aktifkan ulang.');
+    }
+    let record = null;
+    try {
+      record = JSON.parse(raw);
+    } catch (e) {
+      throw new Error('Data perangkat biometrik rusak. Silakan aktifkan ulang.');
+    }
+    const expectedHash = this.hashPassword(cleanCred + ':' + cleanToken);
+    if (!record || !record.userId || record.tokenHash !== expectedHash) {
+      throw new Error('Verifikasi token biometrik tidak valid.');
+    }
+
+    const users = Database.queryRows(CONFIG.TABLES.USERS.name, u => u.user_id === record.userId);
+    if (users.length === 0) {
+      throw new Error('Akun pengguna tidak ditemukan.');
+    }
+    const user = users[0];
+    if (user.status !== CONFIG.USER_STATUS.ACTIVE) {
+      throw new Error('Akun Anda dinonaktifkan atau ditangguhkan.');
+    }
+
+    const sessionToken = this.createSessionToken(user.user_id);
+    return {
+      user: this.sanitizeUser(user),
+      sessionToken: sessionToken
+    };
+  },
+
+  /**
+   * Mencabut akses perangkat biometrik
+   * @param {string} userId
+   * @param {string} credentialId
+   * @returns {Object}
+   */
+  revokeBiometricDevice(userId, credentialId) {
+    const cleanCred = String(credentialId || '').trim();
+    if (!cleanCred) return { success: true };
+    const key = this._biometricPropKey(cleanCred);
+    const props = PropertiesService.getScriptProperties();
+    const raw = props.getProperty(key);
+    if (raw) {
+      try {
+        const rec = JSON.parse(raw);
+        if (rec && rec.userId === userId) {
+          props.deleteProperty(key);
+        }
+      } catch (e) {
+        props.deleteProperty(key);
+      }
+    }
+    return { success: true };
+  },
+
+  /**
    * Menghilangkan informasi sensitif dari objek pengguna
    * @param {Object} user
    * @returns {Object}
