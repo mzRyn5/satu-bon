@@ -316,7 +316,7 @@ test('Task 2.3: scanReceiptOCR, model Gemini 3.8 Flash (Free Tier) + fallback/au
   const addParticipantModal = fs.readFileSync(path.join(__dirname, '../src/modals/modal-add-participant.html'), 'utf8');
   assert.ok(!splitView.includes('Gemini 2.5 Flash Vision') && !splitView.includes('Gemini AI'), 'view-split.html tidak boleh menampilkan label Gemini AI / Flash Vision');
   assert.ok(splitView.includes('Menganalisis struk...'), 'view-split.html harus memakai teks loader Menganalisis struk...');
-  assert.ok(splitView.includes('id="split-custom-category-box"') && splitView.includes('id="split-custom-category-input"'), 'view-split.html harus memiliki input free-text kategori kustom');
+  assert.ok(splitView.includes('id="split-add-category-panel"') && splitView.includes('id="split-category-label-input"'), 'view-split.html harus memiliki panel tambah kategori & input label/kustom');
   assert.ok(!addParticipantModal.includes('Pengguna berakun sudah tampil otomatis'), 'modal-add-participant.html tidak boleh menampilkan subtitle');
   assert.ok(!splitScripts.includes("it.isSharing ? 'Patungan'"), 'scripts-split.html tidak boleh menampilkan prefix Patungan di popover ringkasan');
   assert.ok(!splitScripts.includes('${detailLine}'), 'scripts-split.html tidak boleh menampilkan teks detil di bawah nama pada ringkasan per teman');
@@ -373,7 +373,7 @@ test('Task 2.5: Progressive Disclosure Catat Bon, Panduan Accordion Inline, dan 
   assert.ok(splitView.includes('id="split-entry-chooser"'), 'view-split.html harus memiliki layar awal #split-entry-chooser');
   assert.ok(splitView.includes('id="split-step1-form-container"'), 'view-split.html harus membungkus form Langkah 1 dalam #split-step1-form-container');
   assert.ok(splitView.includes('id="step-rail-1-2"'), 'view-split.html harus memakai Horizontal Progress Rail');
-  assert.ok(splitView.includes('id="split-category-select"') && splitView.includes('id="split-item-date"'), 'view-split.html harus memiliki kategori dropdown dan tanggal di dalam card');
+  assert.ok(splitView.includes('id="btn-toggle-add-category"') && splitView.includes('id="split-item-date"'), 'view-split.html harus memiliki tombol tambah kategori dan tanggal di dalam card');
   assert.ok(splitScripts.includes('chooseSplitEntryMethod('), 'scripts-split.html harus memiliki chooseSplitEntryMethod');
 
   // Panduan inline slider (bukan accordion vertikal & bukan popup modal)
@@ -439,7 +439,7 @@ test('Task 2.6: PWA SW v2, Motion Slider, Login Rapat, Sharing Per Unit (Cilok 1
   assert.ok(!waModal.includes('Preview Pesan WhatsApp'), 'modal-split-success-wa.html tidak boleh menampilkan Preview Pesan WhatsApp');
   assert.ok(!waModal.includes('Ke Beranda'), 'modal-split-success-wa.html tidak boleh menampilkan tombol Ke Beranda');
   assert.ok(splitView.includes('>Judul</label>'), 'view-split.html harus memakai label Judul saja');
-  assert.ok(splitView.includes('id="split-category-select"'), 'view-split.html harus memakai dropdown tambah kategori #split-category-select');
+  assert.ok(splitView.includes('id="split-add-category-panel"'), 'view-split.html harus memakai panel tambah kategori #split-add-category-panel dengan tombol Done');
   assert.ok(splitView.includes('id="split-active-categories-chips"'), 'view-split.html harus menampilkan chip kategori aktif');
   assert.ok(splitView.includes('id="section-other-categories-container"'), 'view-split.html harus memiliki container biaya kategori non-itemized');
   assert.ok(!splitView.includes('Jenis Input'), 'view-split.html tidak boleh lagi memakai radio Jenis Input');

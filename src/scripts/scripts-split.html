@@ -508,47 +508,110 @@
       return catName === 'Makan & Minum';
     },
 
+    _pendingCategoryChoice: '',
+
     selectSplitCategory(catName) {
       this.addSplitCategory(catName || 'Makan & Minum');
     },
 
-    handleCategorySelectChange(selectEl) {
-      const val = selectEl ? selectEl.value : '';
-      if (!val) return;
-      if (selectEl) selectEl.value = '';
-      if (val === 'Lainnya') {
-        const box = document.getElementById('split-custom-category-box');
-        const input = document.getElementById('split-custom-category-input');
-        if (box) box.classList.remove('hidden');
+    toggleAddCategoryPanel() {
+      const panel = document.getElementById('split-add-category-panel');
+      if (!panel) return;
+      const willOpen = panel.classList.contains('hidden');
+      if (willOpen) {
+        this._pendingCategoryChoice = '';
+        const input = document.getElementById('split-category-label-input');
         if (input) {
           input.value = '';
-          setTimeout(() => input.focus(), 40);
+          input.placeholder = 'Label struk opsional (mis. Kopi Kenangan, Tol)...';
         }
+        panel.querySelectorAll('.split-cat-opt-btn').forEach(btn => {
+          btn.className = 'split-cat-opt-btn px-2.5 py-1.5 rounded-lg text-[11px] font-bold border border-divider bg-canvas text-ink hover:border-papaya cursor-pointer transition-all-fast';
+        });
+        panel.classList.remove('hidden');
         this.initLucide();
-        return;
+      } else {
+        this.closeAddCategoryPanel();
       }
-      this.addSplitCategory(val);
     },
 
-    submitCustomCategory() {
-      const input = document.getElementById('split-custom-category-input');
-      const box = document.getElementById('split-custom-category-box');
-      const customName = String(input ? input.value : '').trim().replace(/\s+/g, ' ');
-      if (!customName) {
+    closeAddCategoryPanel() {
+      const panel = document.getElementById('split-add-category-panel');
+      const input = document.getElementById('split-category-label-input');
+      this._pendingCategoryChoice = '';
+      if (input) input.value = '';
+      if (panel) panel.classList.add('hidden');
+    },
+
+    selectPendingCategory(catName) {
+      this._pendingCategoryChoice = String(catName || '').trim();
+      const panel = document.getElementById('split-add-category-panel');
+      const input = document.getElementById('split-category-label-input');
+      if (panel) {
+        panel.querySelectorAll('.split-cat-opt-btn').forEach(btn => {
+          const isMatch = btn.getAttribute('data-cat-opt') === this._pendingCategoryChoice;
+          btn.className = isMatch
+            ? 'split-cat-opt-btn px-2.5 py-1.5 rounded-lg text-[11px] font-bold border border-papaya bg-papaya-light text-papaya cursor-pointer transition-all-fast'
+            : 'split-cat-opt-btn px-2.5 py-1.5 rounded-lg text-[11px] font-bold border border-divider bg-canvas text-ink hover:border-papaya cursor-pointer transition-all-fast';
+        });
+      }
+      if (input) {
+        if (this._pendingCategoryChoice === 'Lainnya') {
+          input.placeholder = 'Ketik nama kategori baru (mis. Penginapan, Kado)...';
+          setTimeout(() => input.focus(), 30);
+        } else {
+          input.placeholder = `Label opsional untuk ${this._pendingCategoryChoice} (kosongkan untuk otomatis #2)...`;
+        }
+      }
+    },
+
+    _resolveUniqueManualCategoryName(baseCat, customLabel) {
+      const activeCats = Array.isArray(this._itemizedState.activeCategories) ? this._itemizedState.activeCategories : [];
+      const cleanBase = String(baseCat || '').trim().replace(/\s+/g, ' ');
+      const cleanLabel = String(customLabel || '').trim().replace(/\s+/g, ' ').slice(0, 32);
+
+      if (cleanBase === 'Lainnya') {
+        if (!cleanLabel) return '';
+        if (!activeCats.includes(cleanLabel)) return cleanLabel;
+        let seq = 2;
+        while (activeCats.includes(`${cleanLabel} #${seq}`)) seq++;
+        return `${cleanLabel} #${seq}`;
+      }
+
+      if (cleanLabel && cleanLabel.toLowerCase() !== cleanBase.toLowerCase()) {
+        const named = `${cleanBase} · ${cleanLabel}`;
+        if (!activeCats.includes(named)) return named;
+        let seq = 2;
+        while (activeCats.includes(`${named} #${seq}`)) seq++;
+        return `${named} #${seq}`;
+      }
+
+      if (!activeCats.includes(cleanBase)) return cleanBase;
+      let seq = 2;
+      while (activeCats.includes(`${cleanBase} #${seq}`)) seq++;
+      return `${cleanBase} #${seq}`;
+    },
+
+    confirmAddSplitCategory() {
+      const choice = this._pendingCategoryChoice;
+      const input = document.getElementById('split-category-label-input');
+      const labelVal = String(input ? input.value : '').trim();
+
+      if (!choice) {
+        API.showToast('Pilih kategori terlebih dahulu lalu klik Done', 'warning');
+        return;
+      }
+      if (choice === 'Lainnya' && !labelVal) {
         API.showToast('Ketik nama kategori terlebih dahulu', 'warning');
         if (input) input.focus();
         return;
       }
-      if (input) input.value = '';
-      if (box) box.classList.add('hidden');
-      this.addSplitCategory(customName);
-    },
 
-    cancelCustomCategory() {
-      const input = document.getElementById('split-custom-category-input');
-      const box = document.getElementById('split-custom-category-box');
-      if (input) input.value = '';
-      if (box) box.classList.add('hidden');
+      const finalCatName = this._resolveUniqueManualCategoryName(choice, labelVal);
+      if (!finalCatName) return;
+
+      this.closeAddCategoryPanel();
+      this.addSplitCategory(finalCatName);
     },
 
     addSplitCategory(catName) {
@@ -556,17 +619,19 @@
       if (!Array.isArray(this._itemizedState.activeCategories)) {
         this._itemizedState.activeCategories = ['Makan & Minum'];
       }
-      if (!this._itemizedState.activeCategories.includes(catName)) {
-        this._itemizedState.activeCategories.push(catName);
-      }
+      const targetName = this._itemizedState.activeCategories.includes(catName)
+        ? this._resolveUniqueManualCategoryName(catName, '')
+        : catName;
+
+      this._itemizedState.activeCategories.push(targetName);
       this._itemizedState.selectedCategory = this._itemizedState.activeCategories.join(', ');
       const catHidden = document.getElementById('split-item-category');
       if (catHidden) catHidden.value = this._itemizedState.selectedCategory;
 
-      if (!this._isItemizedCategory(catName)) {
-        const hasRow = (this._itemizedState.customExpenses || []).some(e => e.category === catName);
+      if (!this._isItemizedCategory(targetName)) {
+        const hasRow = (this._itemizedState.customExpenses || []).some(e => e.category === targetName);
         if (!hasRow) {
-          this.addCategoryBillRow(catName, true);
+          this.addCategoryBillRow(targetName, true);
         }
       } else if (!this._itemizedState.items || this._itemizedState.items.length === 0) {
         this._itemizedState.items = [
@@ -577,6 +642,7 @@
 
       this.renderActiveCategoryChips();
       this.renderOtherCategoriesForm();
+      this.renderOptionalFeeTargets();
       this.calculateItemizedLivePreview();
       this.initLucide();
     },

@@ -892,3 +892,18 @@ test('Separate Category Cards (Makan & Minum vs Belanja), New Card per Additiona
   assert.ok(itemsJs.includes('breakdown.categoryFeeShares') && itemsJs.includes('whitespace-normal break-words'), 'Step 3 summary popover must group items & fees per category with wrap text');
   assert.ok(!splitHtml.includes('AI otomatis membedakan'), 'Stage 1B OCR subtitle must not include verbose AI label');
 });
+
+test('Duplicate Category Cards (Confirm via Done Button) & Step 3 Ringkasan Per Teman Per-Category Popover', () => {
+  const splitHtml = fs.readFileSync(path.join(process.cwd(), 'src/views/view-split.html'), 'utf8');
+  const splitJs = fs.readFileSync(path.join(process.cwd(), 'src/scripts/scripts-split.html'), 'utf8');
+  const allocJs = fs.readFileSync(path.join(process.cwd(), 'src/scripts/scripts-split-allocation.html'), 'utf8');
+
+  // 1. Confirm-on-Done category panel (no auto-add on select onchange)
+  assert.ok(!splitHtml.includes('onchange="UI.handleCategorySelectChange'), 'Must not auto-add category on select/radio click');
+  assert.ok(splitHtml.includes('id="split-add-category-panel"') && splitHtml.includes('UI.confirmAddSplitCategory()'), 'Must render add-category panel with Done confirm button');
+  assert.ok(splitJs.includes('selectPendingCategory(') && splitJs.includes('_resolveUniqueManualCategoryName('), 'Must support pending selection & duplicate category numbering/labeling');
+
+  // 2. Step 3 Ringkasan Per Teman popover (toggleItemizedSummaryPopover) grouped per category + wrap text
+  assert.ok(allocJs.includes('bd.categoryFeeShares') && allocJs.includes('const ensureCatGroup = (catName) =>'), 'toggleItemizedSummaryPopover must group items & fees per category');
+  assert.ok(allocJs.includes('whitespace-normal break-words leading-snug'), 'toggleItemizedSummaryPopover must wrap long item names');
+});

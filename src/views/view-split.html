@@ -274,53 +274,58 @@
           </div>
         </div>
 
-        <!-- Multi-Kategori Biaya Adaptif (Boleh >1 kategori sekaligus dalam 1 bon) -->
+        <!-- Multi-Kategori Biaya Adaptif (Boleh >1 kategori atau kategori sama untuk struk berbeda) -->
         <div class="space-y-2">
           <div class="flex flex-wrap items-center justify-between gap-2">
-            <label for="split-category-select" class="text-xs font-bold text-ink">Kategori Biaya</label>
-            <div class="relative inline-flex items-center">
-              <i data-lucide="plus" class="w-3 h-3 text-papaya absolute left-2.5 pointer-events-none"></i>
-              <select
-                id="split-category-select"
-                onchange="UI.handleCategorySelectChange(this)"
-                aria-label="Tambah Kategori Biaya"
-                class="pl-7 pr-6 py-1 rounded-lg bg-surface border border-divider hover:border-papaya focus:outline-none focus:border-papaya text-[11px] font-bold text-ink cursor-pointer transition-all-fast"
-              >
-                <option value="">Tambah Kategori...</option>
-                <option value="Makan & Minum">Makan &amp; Minum</option>
-                <option value="Belanja">Belanja</option>
-                <option value="Transportasi">Transportasi</option>
-                <option value="Hiburan">Hiburan</option>
-                <option value="Lainnya">Lainnya...</option>
-              </select>
-            </div>
+            <label class="text-xs font-bold text-ink">Kategori Biaya</label>
+            <button
+              type="button"
+              id="btn-toggle-add-category"
+              onclick="UI.toggleAddCategoryPanel()"
+              class="px-2.5 py-1.5 rounded-lg bg-surface border border-divider hover:border-papaya text-[11px] font-bold text-ink inline-flex items-center gap-1 cursor-pointer transition-all-fast"
+            >
+              <i data-lucide="plus" class="w-3.5 h-3.5 text-papaya"></i>
+              <span>Tambah Kategori</span>
+            </button>
           </div>
 
-          <!-- Input Free-Text Kategori Kustom (Muncul saat user pilih "Lainnya") -->
-          <div id="split-custom-category-box" class="hidden flex items-center gap-1.5 p-2 rounded-xl bg-surface border border-papaya/60">
-            <input
-              type="text"
-              id="split-custom-category-input"
-              placeholder="Ketik nama kategori (mis. Penginapan, Kado)..."
-              onkeydown="if (event.key === 'Enter') { event.preventDefault(); UI.submitCustomCategory(); }"
-              class="flex-1 min-w-0 px-2.5 py-1.5 text-xs font-semibold rounded-lg border border-divider bg-canvas focus:border-papaya focus:outline-none text-ink"
-            />
-            <button
-              type="button"
-              onclick="UI.submitCustomCategory()"
-              class="px-3 py-1.5 rounded-lg btn-primary-ember text-[11px] font-bold text-white cursor-pointer shrink-0"
-            >
-              Tambah
-            </button>
-            <button
-              type="button"
-              onclick="UI.cancelCustomCategory()"
-              class="p-1.5 rounded-lg text-muted hover:text-ink hover:bg-canvas cursor-pointer shrink-0"
-              title="Batal"
-              aria-label="Batal"
-            >
-              <i data-lucide="x" class="w-3.5 h-3.5"></i>
-            </button>
+          <!-- Panel Tambah Kategori (Pilih opsi lalu wajib klik Done untuk menambahkan) -->
+          <div id="split-add-category-panel" class="hidden p-3 rounded-xl bg-surface border border-papaya/60 space-y-2.5">
+            <div class="flex flex-wrap gap-1.5" id="split-add-category-options">
+              <button type="button" data-cat-opt="Makan & Minum" onclick="UI.selectPendingCategory('Makan & Minum')" class="split-cat-opt-btn px-2.5 py-1.5 rounded-lg text-[11px] font-bold border border-divider bg-canvas text-ink hover:border-papaya cursor-pointer transition-all-fast">Makan &amp; Minum</button>
+              <button type="button" data-cat-opt="Belanja" onclick="UI.selectPendingCategory('Belanja')" class="split-cat-opt-btn px-2.5 py-1.5 rounded-lg text-[11px] font-bold border border-divider bg-canvas text-ink hover:border-papaya cursor-pointer transition-all-fast">Belanja</button>
+              <button type="button" data-cat-opt="Transportasi" onclick="UI.selectPendingCategory('Transportasi')" class="split-cat-opt-btn px-2.5 py-1.5 rounded-lg text-[11px] font-bold border border-divider bg-canvas text-ink hover:border-papaya cursor-pointer transition-all-fast">Transportasi</button>
+              <button type="button" data-cat-opt="Hiburan" onclick="UI.selectPendingCategory('Hiburan')" class="split-cat-opt-btn px-2.5 py-1.5 rounded-lg text-[11px] font-bold border border-divider bg-canvas text-ink hover:border-papaya cursor-pointer transition-all-fast">Hiburan</button>
+              <button type="button" data-cat-opt="Lainnya" onclick="UI.selectPendingCategory('Lainnya')" class="split-cat-opt-btn px-2.5 py-1.5 rounded-lg text-[11px] font-bold border border-divider bg-canvas text-ink hover:border-papaya cursor-pointer transition-all-fast">Lainnya...</button>
+            </div>
+
+            <div class="flex flex-col sm:flex-row items-stretch sm:items-center gap-2">
+              <input
+                type="text"
+                id="split-category-label-input"
+                placeholder="Label struk opsional (mis. Kopi Kenangan, Tol)..."
+                onkeydown="if (event.key === 'Enter') { event.preventDefault(); UI.confirmAddSplitCategory(); }"
+                class="flex-1 min-w-0 px-2.5 py-1.5 text-xs font-semibold rounded-lg border border-divider bg-canvas focus:border-papaya focus:outline-none text-ink"
+              />
+              <div class="flex items-center justify-end gap-1.5 shrink-0">
+                <button
+                  type="button"
+                  onclick="UI.closeAddCategoryPanel()"
+                  class="px-3 py-1.5 rounded-lg border border-divider bg-canvas text-muted hover:text-ink text-[11px] font-semibold cursor-pointer"
+                >
+                  Batal
+                </button>
+                <button
+                  type="button"
+                  id="btn-confirm-add-category"
+                  onclick="UI.confirmAddSplitCategory()"
+                  class="px-3.5 py-1.5 rounded-lg btn-primary-ember text-[11px] font-bold text-white cursor-pointer inline-flex items-center gap-1"
+                >
+                  <i data-lucide="check" class="w-3.5 h-3.5 text-white"></i>
+                  <span>Done</span>
+                </button>
+              </div>
+            </div>
           </div>
 
           <!-- Chip Kategori Aktif -->
