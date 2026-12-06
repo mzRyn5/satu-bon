@@ -425,10 +425,10 @@
             const cred = await navigator.credentials.create({
               publicKey: {
                 challenge,
-                rp: { name: 'Satu Bon' },
+                rp: { name: 'Satu Bon', id: window.location.hostname },
                 user: { id: new TextEncoder().encode(u.user_id), name: u.email, displayName: u.display_name },
                 pubKeyCredParams: [{ type: 'public-key', alg: -7 }, { type: 'public-key', alg: -257 }],
-                authenticatorSelection: { authenticatorAttachment: 'platform', userVerification: 'required' },
+                authenticatorSelection: { authenticatorAttachment: 'platform', residentKey: 'preferred', userVerification: 'preferred' },
                 timeout: 60000
               }
             });
@@ -490,7 +490,13 @@
           window.crypto.getRandomValues(challenge);
           const rawIdBytes = Uint8Array.from(atob(saved.credentialId), c => c.charCodeAt(0));
           const assertion = await navigator.credentials.get({
-            publicKey: { challenge, allowCredentials: [{ type: 'public-key', id: rawIdBytes }], userVerification: 'required', timeout: 60000 }
+            publicKey: {
+              challenge,
+              rpId: window.location.hostname,
+              allowCredentials: [{ type: 'public-key', id: rawIdBytes, transports: ['internal'] }],
+              userVerification: 'preferred',
+              timeout: 60000
+            }
           });
           if (!assertion) throw new Error('Verifikasi sidik jari dibatalkan.');
         } else if (this._pwaBioBridgeSupported) {

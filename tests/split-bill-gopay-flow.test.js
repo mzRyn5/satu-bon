@@ -398,7 +398,7 @@ test('Task 2.6: PWA SW v2, Motion Slider, Login Rapat, Sharing Per Unit (Cilok 1
   const splitView = fs.readFileSync(path.join(__dirname, '../src/views/view-split.html'), 'utf8');
   const splitScripts = fs.readFileSync(path.join(__dirname, '../src/scripts/scripts-split.html'), 'utf8');
 
-  assert.ok(swJs.includes('satubon-pwa-v9'), 'pwa-wrapper/sw.js harus naik ke cache v9');
+  assert.ok(swJs.includes('satubon-pwa-v10'), 'pwa-wrapper/sw.js harus naik ke cache v10');
   const pwaHeaders = fs.readFileSync(path.join(__dirname, '../pwa-wrapper/_headers'), 'utf8');
   assert.ok(pwaHeaders.includes('Cache-Control: public, max-age=31536000, immutable'), 'pwa-wrapper/_headers harus mengatur cache immutable untuk ikon');
   assert.ok(stylesCss.includes('@keyframes sbGuideSlideIn'), 'styles.html harus memiliki animasi motion slider panduan');
@@ -519,7 +519,7 @@ test('Task 2.7: PDF Khusus Admin, Leading Zero Rekening, Login Username/Biometri
   const pwaIndexHtml = fs.readFileSync(path.join(__dirname, '../pwa-wrapper/index.html'), 'utf8');
   const authExtraJs = fs.readFileSync(path.join(__dirname, '../src/scripts/scripts-auth-extra.html'), 'utf8');
   assert.ok(!pwaGuideModal.includes('>PWA</span>'), 'modal-pwa-guide.html tidak boleh menampilkan badge PWA');
-  assert.ok(pwaIndexHtml.includes('SATUBON_BIO_REGISTER') && pwaIndexHtml.includes('SATUBON_BIO_AUTH') && pwaIndexHtml.includes('AbortController') && pwaIndexHtml.includes('SATUBON_PWA_INSTALL') && !pwaIndexHtml.includes('id="biometric-sheet"') && pwaIndexHtml.includes('id="pwa-splash-premium"') && pwaIndexHtml.includes("onerror=\"this.style.display='none'\"") && pwaIndexHtml.includes('z-index: 40') && pwaIndexHtml.includes('openManualInstallGuide') && pwaIndexHtml.includes('showInstallBannerIfEligible'), 'pwa-wrapper/index.html harus memiliki AbortController biometrik, PWA install bridge, splash 0ms fallback SVG + onerror, dan floating banner install z-index 40');
+  assert.ok(pwaIndexHtml.includes('SATUBON_BIO_REGISTER') && pwaIndexHtml.includes('SATUBON_BIO_AUTH') && pwaIndexHtml.includes('AbortController') && pwaIndexHtml.includes('SATUBON_PWA_INSTALL') && !pwaIndexHtml.includes('id="biometric-sheet"') && pwaIndexHtml.includes('id="pwa-splash-premium"') && pwaIndexHtml.includes("onerror=\"this.style.display='none'\"") && pwaIndexHtml.includes('z-index: 40') && pwaIndexHtml.includes('openManualInstallGuide') && pwaIndexHtml.includes('showInstallBannerIfEligible') && pwaIndexHtml.includes("transports: ['internal']") && pwaIndexHtml.includes('rpId: window.location.hostname') && pwaIndexHtml.includes("userVerification: 'preferred'") && pwaIndexHtml.includes('runWebAuthnWithGestureFallback'), 'pwa-wrapper/index.html harus memiliki AbortController biometrik, transports internal, rpId, userVerification preferred, gesture fallback iOS/Firefox, PWA install bridge, dan splash 0ms');
   assert.ok(!authView.includes('<span>Masuk dengan Sidik Jari / Face ID</span>'), 'view-auth.html harus menampilkan tombol ikon biometrik saja sejajar tombol Masuk');
   assert.ok(authExtraJs.includes('_pingPwaBiometricBridge(') && authExtraJs.includes('_bioBusy') && authExtraJs.includes("API.call('loginWithBiometric'") && authExtraJs.includes('restoreRememberedLogin('), 'scripts-auth-extra.html harus memakai _bioBusy, loginWithBiometric persisten & restoreRememberedLogin');
 
