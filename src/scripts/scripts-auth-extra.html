@@ -197,6 +197,11 @@
         if (!msg || !msg.type) return;
         if (msg.type === 'SATUBON_BIO_PONG') {
           this._pwaBioBridgeSupported = Boolean(msg.supported);
+          if (msg.requestId && this._pwaBioPending[msg.requestId]) {
+            const { resolve } = this._pwaBioPending[msg.requestId];
+            delete this._pwaBioPending[msg.requestId];
+            resolve(Boolean(msg.supported));
+          }
           this.refreshBiometricUI();
           return;
         }
@@ -207,11 +212,32 @@
         }
       });
 
-      try {
-        if (window.top && window.top !== window) {
-          window.top.postMessage({ type: 'SATUBON_BIO_PING', requestId: 'ping_' + Date.now() }, '*');
+      this._pingPwaBiometricBridge(1500);
+    },
+
+    _pingPwaBiometricBridge(timeoutMs = 1200) {
+      return new Promise((resolve) => {
+        try {
+          if (!window.top || window.top === window) {
+            resolve(false);
+            return;
+          }
+          const reqId = 'ping_' + Date.now() + '_' + Math.random().toString(36).slice(2, 5);
+          const timer = setTimeout(() => {
+            delete this._pwaBioPending[reqId];
+            resolve(Boolean(this._pwaBioBridgeSupported));
+          }, timeoutMs);
+          this._pwaBioPending[reqId] = {
+            resolve: (supported) => {
+              clearTimeout(timer);
+              resolve(Boolean(supported));
+            }
+          };
+          window.top.postMessage({ type: 'SATUBON_BIO_PING', requestId: reqId }, '*');
+        } catch (e) {
+          resolve(false);
         }
-      } catch (e) {}
+      });
     },
 
     _callPwaBiometricBridge(type, payload) {
@@ -308,6 +334,10 @@
         return;
       }
 
+      if (!this._pwaBioBridgeSupported) {
+        await this._pingPwaBiometricBridge(1200);
+      }
+
       if (this._pwaBioBridgeSupported) {
         try {
           const res = await this._callPwaBiometricBridge('SATUBON_BIO_REGISTER', {
@@ -329,7 +359,7 @@
         return;
       }
 
-      API.showToast('Sidik jari membutuhkan PWA terbaru (tutup & buka ulang PWA agar bridge biometrik termuat).', 'info');
+      API.showToast('Bridge biometrik belum terdeteksi. Pastikan folder pwa-wrapper/ terbaru sudah di-upload ulang ke Netlify lalu buka ulang PWA.', 'info');
     },
 
     async handleBiometricLogin() {
