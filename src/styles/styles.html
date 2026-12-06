@@ -425,6 +425,12 @@
     min-width: 44px;
   }
 
+  /* Offscreen Layout/Paint Skipping untuk Daftar Transaksi & Baris Tabel */
+  .sb-cv-row {
+    content-visibility: auto;
+    contain-intrinsic-size: 0 76px;
+  }
+
   /* Smooth Transitions */
   .transition-all-fast {
     transition: all var(--duration-fast) var(--ease-out-expo);

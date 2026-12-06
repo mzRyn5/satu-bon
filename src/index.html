@@ -30,8 +30,11 @@
   <!-- Pre-Built Static Tailwind CSS (Zero Runtime Compiler Lag) -->
   <?!= include('styles/styles-tailwind') ?>
 
-  <!-- Swiper.js CSS & JS CDN (Pinned & Deferred untuk Modal Panduan Interaktif) -->
-  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/swiper@11.1.14/swiper-bundle.min.css" />
+  <!-- Preconnect CDN & Non-Blocking Swiper CSS (hanya dipakai di modal Panduan) -->
+  <link rel="preconnect" href="https://cdn.jsdelivr.net" crossorigin>
+  <link rel="preconnect" href="https://unpkg.com" crossorigin>
+  <link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/swiper@11.1.14/swiper-bundle.min.css" media="print" onload="this.media='all'" />
+  <noscript><link rel="stylesheet" href="https://cdn.jsdelivr.net/npm/swiper@11.1.14/swiper-bundle.min.css" /></noscript>
   <script src="https://cdn.jsdelivr.net/npm/swiper@11.1.14/swiper-bundle.min.js" defer></script>
 
   <!-- Lucide Icons CDN (Pinned & Deferred untuk Render Non-Blocking) -->
@@ -115,7 +118,6 @@
   <?!= include('modals/modal-unpaid-recommendations') ?>
   <?!= include('modals/modal-reimburse') ?>
   <?!= include('modals/modal-bank') ?>
-  <?!= include('modals/modal-quick-pin') ?>
   <?!= include('modals/modal-add-participant') ?>
   <?!= include('modals/modal-proof-preview') ?>
   <?!= include('modals/modal-pwa-guide') ?>

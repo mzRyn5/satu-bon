@@ -19,15 +19,15 @@ const Database = {
   },
 
   /**
-   * Chunked CacheService: Memecah JSON besar (> 80 KB) menjadi beberapa key (maks 6 chunk ≈ 480 KB)
+   * Chunked CacheService: Memecah JSON besar (> 80 KB) menjadi beberapa key (maks 10 chunk ≈ 800 KB)
    * agar tabel besar tetap menikmati cache hit tinggi tanpa gagal di batas keras 100 KB GAS.
    */
-  _putChunkedCache(baseKey, serialized, ttlSeconds = 20) {
+  _putChunkedCache(baseKey, serialized, ttlSeconds = 45) {
     try {
       if (typeof CacheService === 'undefined') return;
       const cache = CacheService.getScriptCache();
       const CHUNK_SIZE = 80000;
-      const MAX_CHUNKS = 6;
+      const MAX_CHUNKS = 10;
       if (serialized.length <= CHUNK_SIZE) {
         cache.put(baseKey, serialized, ttlSeconds);
         cache.remove(baseKey + ':chunks');
@@ -1083,10 +1083,10 @@ const Database = {
 
     this._memCache[cacheKey] = rows;
 
-    // Chunked CacheService (mendukung hingga ~480 KB per tabel tanpa gagal di limit 100 KB GAS)
+    // Chunked CacheService (mendukung hingga ~800 KB per tabel, TTL 45 detik dengan invalidasi instan tiap tulis)
     try {
       const serialized = JSON.stringify(rows);
-      this._putChunkedCache(cacheKey, serialized, 20);
+      this._putChunkedCache(cacheKey, serialized, 45);
     } catch (e) {}
     return rows.map(r => Object.assign({}, r));
   },

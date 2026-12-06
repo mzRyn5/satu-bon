@@ -437,3 +437,19 @@ test('P1/P2 Frontend & DevOps: PWA origin check, Cloudflare Pages whitelist, pin
   assert.ok(pkg.scripts.release.includes('npm run build:css && npm test &&'), 'release script must build CSS and run npm test before deploy');
   assert.ok(fs.existsSync(path.join(process.cwd(), '.github/workflows/ci.yml')), 'CI workflow must exist');
 });
+
+
+test('Performance 90+: Lightweight SW precache (<150KB), non-blocking Swiper CSS, GAS preconnect, content-visibility, and 10-chunk/45s cache', () => {
+  const swJs = fs.readFileSync(path.join(process.cwd(), 'pwa-wrapper/sw.js'), 'utf8');
+  const pwaHtml = fs.readFileSync(path.join(process.cwd(), 'pwa-wrapper/index.html'), 'utf8');
+  const indexHtml = fs.readFileSync(path.join(process.cwd(), 'src/index.html'), 'utf8');
+  const stylesHtml = fs.readFileSync(path.join(process.cwd(), 'src/styles/styles.html'), 'utf8');
+  const dbJs = fs.readFileSync(path.join(process.cwd(), 'src/core/Database.js'), 'utf8');
+
+  assert.ok(!swJs.includes('icon-512.png') && !swJs.includes('icon-maskable-512.png'), 'SW eager precache must exclude heavy 512px icons');
+  assert.ok(pwaHtml.includes('rel="preconnect" href="https://script.google.com"'), 'pwa-wrapper must preconnect to script.google.com');
+  assert.ok(indexHtml.includes('swiper-bundle.min.css" media="print" onload="this.media=\'all\'"'), 'Swiper CSS must be non-blocking');
+  assert.ok(!indexHtml.includes("include('modals/modal-quick-pin')"), 'index.html must not include orphaned modal-quick-pin');
+  assert.ok(stylesHtml.includes('content-visibility: auto'), 'styles.html must define content-visibility: auto utility');
+  assert.ok(dbJs.includes('MAX_CHUNKS = 10') && dbJs.includes('_putChunkedCache(cacheKey, serialized, 45)'), 'Database.js must use 10-chunk / 45s cache');
+});

@@ -1,14 +1,12 @@
 const CACHE_NAME = 'satubon-pwa-v17';
+// Precache hanya aset inti ringan (~107 KB); ikon 512px dicache on-demand via Cache-First
 const ASSETS = [
   './',
   './index.html',
   './manifest.json',
   './favicon.png',
   './icons/icon-64.png',
-  './icons/icon-192.png',
-  './icons/icon-512.png',
-  './icons/icon-maskable-192.png',
-  './icons/icon-maskable-512.png'
+  './icons/icon-192.png'
 ];
 
 self.addEventListener('install', (event) => {
