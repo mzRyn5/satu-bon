@@ -1,4 +1,4 @@
-const CACHE_NAME = 'satubon-pwa-v15';
+const CACHE_NAME = 'satubon-pwa-v16';
 const ASSETS = [
   './',
   './index.html',
@@ -34,7 +34,29 @@ self.addEventListener('fetch', (event) => {
   const url = new URL(event.request.url);
   if (url.origin !== self.location.origin) return;
 
-  // Cache-First penuh untuk menghemat bandwidth & web requests hosting (Netlify/Cloudflare)
+  const isDocOrManifest =
+    event.request.mode === 'navigate' ||
+    url.pathname.endsWith('/') ||
+    url.pathname.endsWith('index.html') ||
+    url.pathname.endsWith('manifest.json');
+
+  if (isDocOrManifest) {
+    // Network-First untuk HTML & manifest agar update wrapper di Cloudflare Pages langsung aktif di semua HP
+    event.respondWith(
+      fetch(event.request)
+        .then((res) => {
+          if (res && res.status === 200) {
+            const clone = res.clone();
+            caches.open(CACHE_NAME).then((cache) => cache.put(event.request, clone));
+          }
+          return res;
+        })
+        .catch(() => caches.match(event.request))
+    );
+    return;
+  }
+
+  // Cache-First untuk aset ikon statis
   event.respondWith(
     caches.match(event.request).then((cachedResponse) => {
       if (cachedResponse) return cachedResponse;

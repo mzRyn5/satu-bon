@@ -709,15 +709,14 @@
                 pubKeyCredParams: [{ type: 'public-key', alg: -7 }, { type: 'public-key', alg: -257 }],
                 authenticatorSelection: {
                   authenticatorAttachment: 'platform',
-                  residentKey: 'discouraged',
-                  requireResidentKey: false,
-                  userVerification: 'preferred'
+                  residentKey: 'preferred',
+                  userVerification: 'required'
                 },
                 timeout: 30000
               }
             });
           };
-          const cred = await runWebAuthnWithGestureFallback(doCreate, 'Aktifkan Biometrik');
+          const cred = await promptTopLevelGesture('Aktifkan Biometrik', doCreate);
           if (!cred || !cred.rawId) throw new Error('Registrasi biometrik dibatalkan.');
           const credIdB64 = btoa(String.fromCharCode(...new Uint8Array(cred.rawId)));
           const transports = (cred.response && typeof cred.response.getTransports === 'function')
@@ -742,11 +741,22 @@
           if (!window.PublicKeyCredential || !navigator.credentials) {
             throw new Error('Perangkat tidak mendukung autentikasi biometrik.');
           }
-          // Langsung gunakan platform biometric prompt (identik dengan Pengaturan) agar sensor internal HP 100% langsung muncul tanpa diam 30 detik
-          const assertion = await runWebAuthnWithGestureFallback(
-            () => verifyDeviceBiometricFallback(msg),
-            'Masuk dengan Biometrik'
-          );
+          const rawIdBytes = Uint8Array.from(atob(String(msg.credentialId || '')), c => c.charCodeAt(0));
+          const doGet = async () => {
+            const challenge = new Uint8Array(32);
+            window.crypto.getRandomValues(challenge);
+            return await navigator.credentials.get({
+              publicKey: {
+                challenge: challenge,
+                rpId: window.location.hostname,
+                allowCredentials: [{ type: 'public-key', id: rawIdBytes.buffer }],
+                userVerification: 'required',
+                timeout: 30000
+              }
+            });
+          };
+          // Best Practice WebAuthn lintas-iframe: panggil get() langsung dari klik top-level agar sensor 100% langsung muncul tanpa dialog "Create passkey"
+          const assertion = await promptTopLevelGesture('Masuk dengan Biometrik', doGet);
           if (!assertion) throw new Error('Verifikasi biometrik dibatalkan.');
           reply({ type: 'SATUBON_BIO_RESULT', ok: true });
         } catch (err) {

@@ -429,7 +429,7 @@
                 rp: { name: 'Satu Bon', id: window.location.hostname },
                 user: { id: new TextEncoder().encode(u.user_id), name: u.email, displayName: u.display_name },
                 pubKeyCredParams: [{ type: 'public-key', alg: -7 }, { type: 'public-key', alg: -257 }],
-                authenticatorSelection: { authenticatorAttachment: 'platform', residentKey: 'discouraged', requireResidentKey: false, userVerification: 'preferred' },
+                authenticatorSelection: { authenticatorAttachment: 'platform', residentKey: 'preferred', userVerification: 'required' },
                 timeout: 60000
               }
             });
@@ -495,23 +495,13 @@
         if (isTopLevel && window.PublicKeyCredential && navigator.credentials) {
           const challenge = new Uint8Array(32);
           window.crypto.getRandomValues(challenge);
-          const uid = String((saved.user && saved.user.user_id) || saved.identifier || 'satubon_verify') + '_' + Date.now();
-          const assertion = await navigator.credentials.create({
+          const rawIdBytes = Uint8Array.from(atob(saved.credentialId), c => c.charCodeAt(0));
+          const assertion = await navigator.credentials.get({
             publicKey: {
               challenge,
-              rp: { name: 'Satu Bon', id: window.location.hostname },
-              user: {
-                id: new TextEncoder().encode(uid),
-                name: String(saved.email || 'user@satubon'),
-                displayName: String((saved.user && saved.user.display_name) || 'Pengguna Satu Bon')
-              },
-              pubKeyCredParams: [{ type: 'public-key', alg: -7 }, { type: 'public-key', alg: -257 }],
-              authenticatorSelection: {
-                authenticatorAttachment: 'platform',
-                residentKey: 'discouraged',
-                requireResidentKey: false,
-                userVerification: 'required'
-              },
+              rpId: window.location.hostname,
+              allowCredentials: [{ type: 'public-key', id: rawIdBytes.buffer }],
+              userVerification: 'required',
               timeout: 30000
             }
           });
