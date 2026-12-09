@@ -12,7 +12,7 @@ function doGet(e) {
   return HtmlService.createTemplateFromFile('index')
     .evaluate()
     .setTitle('Satu Bon v1.0 — Split Bon Cepat & Transparan')
-    .addMetaTag('viewport', 'width=device-width, initial-scale=1.0, viewport-fit=cover')
+    .addMetaTag('viewport', 'width=device-width, initial-scale=1.0, viewport-fit=cover, interactive-widget=resizes-content')
     .setXFrameOptionsMode(HtmlService.XFrameOptionsMode.ALLOWALL);
 }
 
@@ -187,13 +187,15 @@ function apiHandler(action, payload, sessionToken) {
         result = AuthService.revokeQuickPinDevice(userId, payload.deviceId);
         break;
       case 'getAllUsersForPicker': {
+        const isSuperAdmin = currentUser && currentUser.role === CONFIG.ROLES.SUPER_ADMIN;
         const myGroup = String(currentUser.group_name || '').trim().toLowerCase();
         result = Database.getTableRows(CONFIG.TABLES.USERS.name)
           .filter(u => {
             if (u.status === CONFIG.USER_STATUS.SUSPENDED) return false;
             if (u.user_id === userId) return true;
             if (u.role === CONFIG.ROLES.SUPER_ADMIN) return false;
-            // Isolasi kelompok: user hanya melihat teman di kelompok yang sama
+            // Super Admin tanpa kelompok dapat melihat seluruh pengguna aktif; user biasa terisolasi per kelompok
+            if (isSuperAdmin && !myGroup) return true;
             if (!myGroup) return false;
             return String(u.group_name || '').trim().toLowerCase() === myGroup;
           })

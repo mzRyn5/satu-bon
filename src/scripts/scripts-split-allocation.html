@@ -1481,13 +1481,16 @@
         return;
       }
 
-      // 3. Diskon, Pajak Proporsional & Service Charge PER KATEGORI
-      // 3a. Kategori Itemized (Makan & Minum / Belanja): dihitung hanya dari subtotalFood
-      const netFoodAfterDiscount = Math.max(0, subtotalFood - discountAmount);
-      const totalTaxAmount = Math.round(netFoodAfterDiscount * (taxRatePercent / 100));
+      // 3. Diskon, Service Charge & Pajak Proporsional PER KATEGORI (Dasar Pajak = Item - Diskon + Service Charge)
+      // 3a. Kategori Itemized (Makan & Minum): dihitung dari subtotalFood - discountAmount + serviceAmount
       const effectiveServiceAmount = serviceAmount;
+      const netFoodBeforeTax = Math.max(0, subtotalFood - discountAmount + effectiveServiceAmount);
+      const totalTaxAmount = Math.round(netFoodBeforeTax * (taxRatePercent / 100));
+      const foodTaxBaseEl = document.getElementById('split-tax-base-display');
+      if (foodTaxBaseEl) foodTaxBaseEl.innerText = State.formatCurrency(netFoodBeforeTax);
+      if (subFoodEl) subFoodEl.innerText = State.formatCurrency(netFoodBeforeTax + totalTaxAmount);
 
-      // 3b. Kategori Non-Itemized (Transportasi / Hiburan / Kustom): dihitung per kategori dari categoryFees
+      // 3b. Kategori Tambahan (Belanja / Makan & Minum #2 / Transportasi / Hiburan / Kustom): dihitung per kategori dari categoryFees
       const categoryFeesMap = this._itemizedState.categoryFees || {};
       const perCatCalc = {};
       let otherCatsDiscountTotal = 0;
@@ -1497,18 +1500,18 @@
         const catSub = customExpenses.filter(e => e.category === cat).reduce((s, e) => s + (Number(e.amount) || 0), 0);
         const cf = categoryFeesMap[cat] || {};
         const cDisc = cf.discountEnabled ? Math.min(catSub, Math.max(0, Math.round(Number(cf.discountAmount) || 0))) : 0;
-        const cNet = Math.max(0, catSub - cDisc);
-        const cTax = cf.taxEnabled ? Math.round(cNet * ((Number(cf.taxRate) || 0) / 100)) : 0;
         const cSrv = cf.serviceEnabled ? Math.max(0, Math.round(Number(cf.serviceAmount) || 0)) : 0;
-        perCatCalc[cat] = { subtotal: catSub, discount: cDisc, net: cNet, tax: cTax, service: cSrv };
+        const cNetBeforeTax = Math.max(0, catSub - cDisc + cSrv);
+        const cTax = cf.taxEnabled ? Math.round(cNetBeforeTax * ((Number(cf.taxRate) || 0) / 100)) : 0;
+        perCatCalc[cat] = { subtotal: catSub, discount: cDisc, net: cNetBeforeTax, tax: cTax, service: cSrv };
         otherCatsDiscountTotal += cDisc;
         otherCatsTaxTotal += cTax;
         otherCatsServiceTotal += cSrv;
       });
 
-      // 4. Grand Total Struk (Gabungan semua kategori beserta pajak/service/diskon masing-masing kategori)
-      const grandTotal = (netFoodAfterDiscount + totalTaxAmount + effectiveServiceAmount) +
-        Math.max(0, subtotalOtherCats - otherCatsDiscountTotal) + otherCatsTaxTotal + otherCatsServiceTotal;
+      // 4. Grand Total Struk (Gabungan semua kategori beserta diskon/service/pajak masing-masing kategori)
+      const grandTotal = (netFoodBeforeTax + totalTaxAmount) +
+        Math.max(0, subtotalOtherCats - otherCatsDiscountTotal + otherCatsServiceTotal) + otherCatsTaxTotal;
       this._itemizedState.lastComputedGrandTotal = grandTotal;
       this._itemizedState.lastComputedTaxTotal = totalTaxAmount + otherCatsTaxTotal;
       this._itemizedState.lastComputedServiceTotal = effectiveServiceAmount + otherCatsServiceTotal;

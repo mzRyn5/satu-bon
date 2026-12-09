@@ -1110,11 +1110,11 @@
                 if (!cf) return;
                 const g = billCatGroupsMap[catKey];
                 const dc = Math.max(0, Number(cf.discountAmount) || 0);
-                const netBase = Math.max(0, g.itemsTotal - dc);
+                const sv = Math.max(0, Number(cf.serviceAmount) || 0);
+                const netBase = Math.max(0, g.itemsTotal - dc + sv);
                 const t = cf.taxAmount !== undefined
                   ? Math.max(0, Number(cf.taxAmount) || 0)
-                  : Math.round(netBase * ((Number(cf.taxRatePercent) || 0) / 100));
-                const sv = Math.max(0, Number(cf.serviceAmount) || 0);
+                  : Math.round(netBase * ((Number(cf.taxRatePercent || cf.taxRate) || 0) / 100));
                 g.discount += dc;
                 g.tax += t;
                 g.service += sv;
@@ -1147,16 +1147,16 @@
                       <span class="font-mono-num shrink-0 whitespace-nowrap">-${State.formatCurrency(g.discount)}</span>
                     </div>
                   ` : '',
+                  g.service > 0 ? `
+                    <div class="flex items-start justify-between gap-2.5 text-[11px] pt-1 font-semibold text-muted">
+                      <span class="min-w-0 flex-1 whitespace-normal break-words">Service Charge</span>
+                      <span class="font-mono-num text-coffee shrink-0 whitespace-nowrap">+${State.formatCurrency(g.service)}</span>
+                    </div>
+                  ` : '',
                   g.tax > 0 ? `
                     <div class="flex items-start justify-between gap-2.5 text-[11px] pt-1 font-semibold text-muted">
                       <span class="min-w-0 flex-1 whitespace-normal break-words">Pajak / PPN</span>
                       <span class="font-mono-num text-coffee shrink-0 whitespace-nowrap">+${State.formatCurrency(g.tax)}</span>
-                    </div>
-                  ` : '',
-                  g.service > 0 ? `
-                    <div class="flex items-start justify-between gap-2.5 text-[11px] pt-1 font-semibold text-muted">
-                      <span class="min-w-0 flex-1 whitespace-normal break-words">Service / Adm</span>
-                      <span class="font-mono-num text-coffee shrink-0 whitespace-nowrap">+${State.formatCurrency(g.service)}</span>
                     </div>
                   ` : ''
                 ].filter(Boolean).join('');

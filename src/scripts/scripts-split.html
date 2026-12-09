@@ -77,6 +77,7 @@
         });
       });
 
+      const isSuperAdmin = Boolean(currentUser && String(currentUser.role || '').toUpperCase() === 'SUPER_ADMIN');
       const myGroup = String((currentUser && currentUser.group_name) || '').trim().toLowerCase();
       const activeIds = (this._itemizedState && Array.isArray(this._itemizedState.participantIds))
         ? this._itemizedState.participantIds
@@ -86,7 +87,7 @@
       guests.forEach(g => {
         if (!g || !g.user_id || seen.has(g.user_id)) return;
         const guestGroup = String(g.group_name || '').trim().toLowerCase();
-        const isAllowedForGroup = (guestGroup === myGroup) || (isEditingExpense && activeIds.includes(g.user_id));
+        const isAllowedForGroup = isSuperAdmin || (guestGroup === myGroup) || (isEditingExpense && activeIds.includes(g.user_id));
         if (!isAllowedForGroup) return;
         seen.add(g.user_id);
         pool.push({
@@ -341,7 +342,11 @@
         this.calculateItemizedLivePreview();
       }
 
-      window.scrollTo({ top: 0, behavior: 'smooth' });
+      if (typeof this._resetMobileViewport === 'function') {
+        this._resetMobileViewport();
+      } else {
+        window.scrollTo({ top: 0, behavior: 'smooth' });
+      }
       this.initLucide();
     },
 
@@ -886,13 +891,20 @@
     _refreshCategoryFeeBadges(catName) {
       const cf = this._ensureCategoryFee(catName);
       const slug = this._catKeySlug(catName);
+      const safeCatKey = catName.replace(/\s+/g, '-');
       const catTotal = (this._itemizedState.customExpenses || [])
         .filter(e => e.category === catName)
         .reduce((s, e) => s + (Number(e.amount) || 0), 0);
       const discAmt = cf.discountEnabled ? Math.min(catTotal, Number(cf.discountAmount) || 0) : 0;
-      const baseAfterDisc = Math.max(0, catTotal - discAmt);
-      const taxAmt = cf.taxEnabled ? Math.round(baseAfterDisc * ((Number(cf.taxRate) || 0) / 100)) : 0;
       const svcAmt = cf.serviceEnabled ? Math.round(Number(cf.serviceAmount) || 0) : 0;
+      const taxBase = Math.max(0, catTotal - discAmt + svcAmt);
+      const taxAmt = cf.taxEnabled ? Math.round(taxBase * ((Number(cf.taxRate) || 0) / 100)) : 0;
+      const catFinalTotal = taxBase + taxAmt;
+
+      const taxBaseEl = document.getElementById('cat-fee-tax-base-' + slug);
+      if (taxBaseEl) taxBaseEl.innerText = State.formatCurrency(taxBase);
+      const totalEl = document.getElementById('cat-total-display-' + safeCatKey);
+      if (totalEl) totalEl.innerText = State.formatCurrency(catFinalTotal);
 
       const taxBadge = document.getElementById('cat-fee-tax-badge-' + slug);
       if (taxBadge) {
@@ -943,8 +955,10 @@
         const activeFeeCount = (cf.taxEnabled ? 1 : 0) + (cf.serviceEnabled ? 1 : 0) + (cf.discountEnabled ? 1 : 0);
         const isAccordionOpen = Boolean((this._categoryFeeAccordionOpen && this._categoryFeeAccordionOpen[cat]) || activeFeeCount > 0);
         const discAmt = cf.discountEnabled ? Math.min(catTotal, Number(cf.discountAmount) || 0) : 0;
-        const taxAmt = cf.taxEnabled ? Math.round(Math.max(0, catTotal - discAmt) * ((Number(cf.taxRate) || 0) / 100)) : 0;
         const svcAmt = cf.serviceEnabled ? Math.round(Number(cf.serviceAmount) || 0) : 0;
+        const taxBase = Math.max(0, catTotal - discAmt + svcAmt);
+        const taxAmt = cf.taxEnabled ? Math.round(taxBase * ((Number(cf.taxRate) || 0) / 100)) : 0;
+        const catFinalTotal = taxBase + taxAmt;
         const isQtyPriceCat = this._isQtyPriceCategory(cat);
         const placeholderMap = {
           'Belanja': 'Nama item belanja (mis. Sabun, Snack, Air Mineral)...',
@@ -1065,23 +1079,17 @@
               <span>${isQtyPriceCat ? 'Tambah Item' : 'Tambah Biaya ' + safeCatHtml}</span>
             </button>
 
-            <!-- Subtotal Item (Letak & Gaya Identik dengan Card Makan & Minum) -->
-            <div class="flex items-center justify-between p-3 rounded-xl bg-canvas border border-divider text-xs">
-              <span class="font-semibold text-muted">Subtotal Item</span>
-              <span id="cat-total-display-${safeCatKey}" class="font-bold font-mono-num text-ink text-sm">${State.formatCurrency(catTotal)}</span>
-            </div>
-
-            <!-- Accordion Pajak, Service & Diskon (UI/UX Identik dengan Kategori Makan & Minum) -->
+            <!-- Accordion Diskon, Service & Pajak (Di atas Subtotal agar Dasar Pajak jelas) -->
             <div class="border-t border-divider pt-3 space-y-3">
               <div
                 role="button"
                 onclick="UI.toggleCategoryFeeAccordion('${safeCatJs}')"
                 class="flex items-center justify-between cursor-pointer select-none group"
-                title="Buka / tutup pengaturan pajak, service & diskon kategori ${safeCatHtml}"
+                title="Buka / tutup pengaturan diskon, service & pajak kategori ${safeCatHtml}"
               >
                 <div class="flex items-center gap-2">
                   <i data-lucide="percent" class="w-3.5 h-3.5 text-papaya"></i>
-                  <h4 class="text-xs font-bold text-ink leading-tight">Pajak, Service &amp; Diskon</h4>
+                  <h4 class="text-xs font-bold text-ink leading-tight">Diskon, Service &amp; Pajak</h4>
                   <span class="px-1.5 py-0.5 rounded text-[10px] font-bold ${activeFeeCount > 0 ? 'bg-papaya-light text-papaya border border-papaya' : 'bg-canvas text-muted border border-divider font-semibold'}">${activeFeeCount > 0 ? activeFeeCount + ' Aktif' : 'Nonaktif'}</span>
                 </div>
 
@@ -1091,40 +1099,32 @@
               </div>
 
               <div id="cat-fee-body-${slug}" class="space-y-2.5 ${isAccordionOpen ? '' : 'hidden'} border-t border-divider pt-3">
-                <!-- Pajak / PPN -->
+                <!-- 1. Diskon / Promo -->
                 <div class="p-3 rounded-xl bg-canvas border border-divider space-y-2.5">
                   <div class="flex items-center justify-between gap-2">
                     <label class="flex items-center gap-2 cursor-pointer select-none">
-                      <input type="checkbox" ${cf.taxEnabled ? 'checked' : ''} onchange="UI.toggleCategoryFee('${safeCatJs}', 'tax', this.checked)" class="w-4 h-4 rounded accent-[#F25C19] cursor-pointer" />
-                      <span class="text-xs font-bold text-ink">Pajak / PPN</span>
+                      <input type="checkbox" ${cf.discountEnabled ? 'checked' : ''} onchange="UI.toggleCategoryFee('${safeCatJs}', 'discount', this.checked)" class="w-4 h-4 rounded accent-[#F25C19] cursor-pointer" />
+                      <span class="text-xs font-bold text-ink">Diskon / Promo</span>
                     </label>
-                    <span id="cat-fee-tax-badge-${slug}" class="text-xs font-bold font-mono-num ${cf.taxEnabled ? 'text-ink' : 'text-muted'}">${cf.taxEnabled ? State.formatCurrency(taxAmt) : 'Nonaktif'}</span>
+                    <span id="cat-fee-discount-badge-${slug}" class="text-[11px] font-mono-num ${cf.discountEnabled ? 'text-emerald-600 font-bold' : 'text-muted font-semibold'}">${cf.discountEnabled ? ('-' + State.formatCurrency(discAmt)) : 'Nonaktif'}</span>
                   </div>
-                  ${cf.taxEnabled ? `
-                    <div class="flex items-center gap-2">
-                      <div class="relative flex-1">
-                        <input
-                          type="number"
-                          id="cat-fee-tax-input-${slug}"
-                          min="0"
-                          max="100"
-                          step="0.5"
-                          placeholder="10"
-                          value="${cf.taxRate || ''}"
-                          oninput="UI.updateCategoryFeeValue('${safeCatJs}', 'taxRate', this.value)"
-                          class="w-full pl-3 pr-8 py-2 text-xs sm:text-sm font-bold font-mono-num rounded-xl border border-divider focus:outline-none focus:border-papaya bg-surface transition-all-fast"
-                        />
-                        <span class="text-xs font-bold text-muted absolute right-3 top-1/2 -translate-y-1/2">%</span>
-                      </div>
-                      <div class="flex items-center gap-1">
-                        <button type="button" onclick="UI.applyCategoryTaxRate('${safeCatJs}', 10)" class="px-2.5 py-1.5 text-xs font-mono-num font-semibold rounded-lg btn-secondary-carbon cursor-pointer">10%</button>
-                        <button type="button" onclick="UI.applyCategoryTaxRate('${safeCatJs}', 11)" class="px-2.5 py-1.5 text-xs font-mono-num font-semibold rounded-lg btn-secondary-carbon cursor-pointer">11%</button>
-                      </div>
+                  ${cf.discountEnabled ? `
+                    <div class="relative">
+                      <span class="text-xs font-bold text-muted absolute left-3 top-1/2 -translate-y-1/2">Rp</span>
+                      <input
+                        type="number"
+                        min="0"
+                        step="500"
+                        placeholder="0"
+                        value="${cf.discountAmount || ''}"
+                        oninput="UI.updateCategoryFeeValue('${safeCatJs}', 'discountAmount', this.value)"
+                        class="w-full pl-9 pr-3 py-2 text-xs sm:text-sm font-bold font-mono-num rounded-xl border border-divider focus:outline-none focus:border-papaya bg-surface transition-all-fast"
+                      />
                     </div>
                   ` : ''}
                 </div>
 
-                <!-- Service Charge -->
+                <!-- 2. Service Charge (Masuk Dasar Pajak) -->
                 <div class="p-3 rounded-xl bg-canvas border border-divider space-y-2.5">
                   <div class="flex items-center justify-between gap-2">
                     <label class="flex items-center gap-2 cursor-pointer select-none">
@@ -1149,31 +1149,51 @@
                   ` : ''}
                 </div>
 
-                <!-- Diskon / Promo -->
+                <!-- 3. Pajak / PPN (Dihitung dari Item - Diskon + Service Charge) -->
                 <div class="p-3 rounded-xl bg-canvas border border-divider space-y-2.5">
                   <div class="flex items-center justify-between gap-2">
                     <label class="flex items-center gap-2 cursor-pointer select-none">
-                      <input type="checkbox" ${cf.discountEnabled ? 'checked' : ''} onchange="UI.toggleCategoryFee('${safeCatJs}', 'discount', this.checked)" class="w-4 h-4 rounded accent-[#F25C19] cursor-pointer" />
-                      <span class="text-xs font-bold text-ink">Diskon / Promo</span>
+                      <input type="checkbox" ${cf.taxEnabled ? 'checked' : ''} onchange="UI.toggleCategoryFee('${safeCatJs}', 'tax', this.checked)" class="w-4 h-4 rounded accent-[#F25C19] cursor-pointer" />
+                      <span class="text-xs font-bold text-ink">Pajak / PPN</span>
                     </label>
-                    <span id="cat-fee-discount-badge-${slug}" class="text-[11px] font-mono-num ${cf.discountEnabled ? 'text-emerald-600 font-bold' : 'text-muted font-semibold'}">${cf.discountEnabled ? ('-' + State.formatCurrency(discAmt)) : 'Nonaktif'}</span>
+                    <span id="cat-fee-tax-badge-${slug}" class="text-xs font-bold font-mono-num ${cf.taxEnabled ? 'text-ink' : 'text-muted'}">${cf.taxEnabled ? State.formatCurrency(taxAmt) : 'Nonaktif'}</span>
                   </div>
-                  ${cf.discountEnabled ? `
-                    <div class="relative">
-                      <span class="text-xs font-bold text-muted absolute left-3 top-1/2 -translate-y-1/2">Rp</span>
-                      <input
-                        type="number"
-                        min="0"
-                        step="500"
-                        placeholder="0"
-                        value="${cf.discountAmount || ''}"
-                        oninput="UI.updateCategoryFeeValue('${safeCatJs}', 'discountAmount', this.value)"
-                        class="w-full pl-9 pr-3 py-2 text-xs sm:text-sm font-bold font-mono-num rounded-xl border border-divider focus:outline-none focus:border-papaya bg-surface transition-all-fast"
-                      />
+                  ${cf.taxEnabled ? `
+                    <div class="space-y-1.5">
+                      <div class="flex items-center justify-between text-[10px] text-muted">
+                        <span>Dasar pajak (Item &minus; Diskon + Service)</span>
+                        <span id="cat-fee-tax-base-${slug}" class="font-mono-num font-bold text-ink">${State.formatCurrency(taxBase)}</span>
+                      </div>
+                      <div class="flex items-center gap-2">
+                        <div class="relative flex-1">
+                          <input
+                            type="number"
+                            id="cat-fee-tax-input-${slug}"
+                            min="0"
+                            max="100"
+                            step="0.5"
+                            placeholder="10"
+                            value="${cf.taxRate || ''}"
+                            oninput="UI.updateCategoryFeeValue('${safeCatJs}', 'taxRate', this.value)"
+                            class="w-full pl-3 pr-8 py-2 text-xs sm:text-sm font-bold font-mono-num rounded-xl border border-divider focus:outline-none focus:border-papaya bg-surface transition-all-fast"
+                          />
+                          <span class="text-xs font-bold text-muted absolute right-3 top-1/2 -translate-y-1/2">%</span>
+                        </div>
+                        <div class="flex items-center gap-1">
+                          <button type="button" onclick="UI.applyCategoryTaxRate('${safeCatJs}', 10)" class="px-2.5 py-1.5 text-xs font-mono-num font-semibold rounded-lg btn-secondary-carbon cursor-pointer">10%</button>
+                          <button type="button" onclick="UI.applyCategoryTaxRate('${safeCatJs}', 11)" class="px-2.5 py-1.5 text-xs font-mono-num font-semibold rounded-lg btn-secondary-carbon cursor-pointer">11%</button>
+                        </div>
+                      </div>
                     </div>
                   ` : ''}
                 </div>
               </div>
+            </div>
+
+            <!-- Subtotal Kategori (Di bawah Diskon, Service & Pajak — identik dengan Card Makan & Minum) -->
+            <div class="flex items-center justify-between p-3 rounded-xl bg-canvas border border-divider text-xs">
+              <span class="font-semibold text-muted">Subtotal</span>
+              <span id="cat-total-display-${safeCatKey}" class="font-bold font-mono-num text-ink text-sm">${State.formatCurrency(catFinalTotal)}</span>
             </div>
           </div>
         `;
@@ -1476,10 +1496,18 @@
       const newGuest = State.addCustomGuest(cleanName);
       if (newGuest && newGuest.user_id) {
         if (!this._itemizedState.participantIds) this._itemizedState.participantIds = [];
+        if (!this._itemizedState.participantChecked) this._itemizedState.participantChecked = {};
         if (!this._itemizedState.participantIds.includes(newGuest.user_id)) {
           this._itemizedState.participantIds.push(newGuest.user_id);
         }
         this._itemizedState.participantChecked[newGuest.user_id] = true;
+        if (!this._itemizedState.participantCustomAssignments) {
+          this._itemizedState.participantCustomAssignments = {};
+        }
+        const allCustomIds = (this._itemizedState.customExpenses || []).map(e => e.id);
+        if (allCustomIds.length > 0) {
+          this._itemizedState.participantCustomAssignments[newGuest.user_id] = [...allCustomIds];
+        }
       }
       this._friendFilterRaw = '';
       this._friendFilterQuery = '';
@@ -1856,7 +1884,11 @@
       this.renderCategoryExpenses('Lainnya');
       this._refreshAllParticipantViews();
       this._ensureSplitReferenceData();
-      window.scrollTo({ top: 0, behavior: 'smooth' });
+      if (typeof this._resetMobileViewport === 'function') {
+        this._resetMobileViewport();
+      } else {
+        window.scrollTo({ top: 0, behavior: 'smooth' });
+      }
       this.initLucide();
     },
 
@@ -2197,17 +2229,17 @@
 
         const feeCfg = this._ensureFeeConfig();
         discountAmount = feeCfg.discount.enabled ? Math.min(subtotalAll, Math.max(0, Math.round(Number(this._itemizedState.discountAmount) || 0))) : 0;
-        const netTotalAfterDiscount = Math.max(0, subtotalAll - discountAmount);
+        serviceAmount = feeCfg.service.enabled ? Math.max(0, Math.round(Number(this._itemizedState.serviceAmount) || 0)) : 0;
+        const netTotalBeforeTax = Math.max(0, subtotalAll - discountAmount + serviceAmount);
         const taxRatePercent = feeCfg.tax.enabled ? (this._itemizedState.taxRatePercent || 0) : 0;
-        totalTaxAmount = Math.round(netTotalAfterDiscount * (taxRatePercent / 100));
-        serviceAmount = feeCfg.service.enabled ? (this._itemizedState.serviceAmount || 0) : 0;
+        totalTaxAmount = Math.round(netTotalBeforeTax * (taxRatePercent / 100));
         if (this._itemizedState.lastComputedGrandTotal !== undefined) {
           grandTotal = this._itemizedState.lastComputedGrandTotal;
           totalTaxAmount = this._itemizedState.lastComputedTaxTotal || totalTaxAmount;
           serviceAmount = this._itemizedState.lastComputedServiceTotal || serviceAmount;
           discountAmount = this._itemizedState.lastComputedDiscountTotal || discountAmount;
         } else {
-          grandTotal = netTotalAfterDiscount + totalTaxAmount + serviceAmount;
+          grandTotal = netTotalBeforeTax + totalTaxAmount;
         }
       } else {
         const lumpSum = Number(this._itemizedState.lumpSumAmount) || 0;

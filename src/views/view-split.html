@@ -365,23 +365,17 @@
               <span>Tambah Item</span>
             </button>
 
-            <!-- Subtotal Item -->
-            <div class="flex items-center justify-between p-3 rounded-xl bg-canvas border border-divider text-xs">
-              <span class="font-semibold text-muted">Subtotal Item</span>
-              <span id="split-subtotal-items" class="font-bold font-mono-num text-ink text-sm">Rp0</span>
-            </div>
-
-            <!-- Accordion Pajak, Service & Diskon (Milik Kategori Itemized — di dalam Card yang sama) -->
+            <!-- Accordion Diskon, Service & Pajak (Di atas Subtotal agar Dasar Pajak jelas) -->
             <div class="border-t border-divider pt-3 space-y-3">
               <div
                 role="button"
                 onclick="UI.toggleOptionalFeesAccordion()"
                 class="flex items-center justify-between cursor-pointer select-none group"
-                title="Buka / tutup pengaturan pajak, service & diskon kategori ini"
+                title="Buka / tutup pengaturan diskon, service & pajak kategori ini"
               >
                 <div class="flex items-center gap-2">
                   <i data-lucide="percent" class="w-3.5 h-3.5 text-papaya"></i>
-                  <h4 class="text-xs font-bold text-ink leading-tight">Pajak, Service &amp; Diskon</h4>
+                  <h4 class="text-xs font-bold text-ink leading-tight">Diskon, Service &amp; Pajak</h4>
                   <span id="optional-fees-active-badge" class="px-1.5 py-0.5 rounded text-[10px] font-semibold bg-canvas text-muted border border-divider">Nonaktif</span>
                 </div>
 
@@ -390,42 +384,34 @@
                 </div>
               </div>
 
-              <!-- Accordion Body -->
+              <!-- Accordion Body: 1. Diskon -> 2. Service Charge -> 3. Pajak / PPN -->
               <div id="optional-fees-body" class="space-y-2.5 hidden border-t border-divider pt-3">
-                <!-- Pajak % Opsional -->
+                <!-- 1. Diskon / Promo Opsional -->
                 <div class="p-3 rounded-xl bg-canvas border border-divider space-y-2.5">
                   <div class="flex items-center justify-between gap-2">
                     <label class="flex items-center gap-2 cursor-pointer select-none">
-                      <input type="checkbox" id="toggle-fee-tax" onchange="UI.toggleOptionalFee('tax', this.checked)" class="w-4 h-4 rounded accent-[#F25C19] cursor-pointer" />
-                      <span class="text-xs font-bold text-ink">Pajak / PPN</span>
+                      <input type="checkbox" id="toggle-fee-discount" onchange="UI.toggleOptionalFee('discount', this.checked)" class="w-4 h-4 rounded accent-[#F25C19] cursor-pointer" />
+                      <span class="text-xs font-bold text-ink">Diskon / Promo</span>
                     </label>
-                    <span id="split-tax-calculated-badge" class="text-xs font-bold font-mono-num text-muted">Nonaktif</span>
+                    <span id="split-discount-display" class="text-[11px] font-mono-num text-muted font-semibold">Nonaktif</span>
                   </div>
 
-                  <div id="fee-input-wrap-tax" class="hidden flex items-center gap-2">
-                    <div class="relative flex-1">
-                      <input
-                        type="number"
-                        id="split-tax-rate-percent"
-                        min="0"
-                        max="100"
-                        step="0.5"
-                        placeholder="10"
-                        value="0"
-                        oninput="UI.calculateItemizedLivePreview()"
-                        class="w-full pl-3 pr-8 py-2 text-xs sm:text-sm font-bold font-mono-num rounded-xl border border-divider focus:outline-none focus:border-papaya bg-surface transition-all-fast"
-                      />
-                      <span class="text-xs font-bold text-muted absolute right-3 top-1/2 -translate-y-1/2">%</span>
-                    </div>
-
-                    <div class="flex items-center gap-1">
-                      <button type="button" onclick="UI.applyTaxRate(10)" class="px-2.5 py-1.5 text-xs font-mono-num font-semibold rounded-lg btn-secondary-carbon cursor-pointer">10%</button>
-                      <button type="button" onclick="UI.applyTaxRate(11)" class="px-2.5 py-1.5 text-xs font-mono-num font-semibold rounded-lg btn-secondary-carbon cursor-pointer">11%</button>
-                    </div>
+                  <div id="fee-input-wrap-discount" class="hidden relative">
+                    <span class="text-xs font-bold text-muted absolute left-3 top-1/2 -translate-y-1/2">Rp</span>
+                    <input
+                      type="number"
+                      id="split-discount-amount"
+                      min="0"
+                      step="500"
+                      placeholder="0"
+                      value="0"
+                      oninput="UI.calculateItemizedLivePreview()"
+                      class="w-full pl-9 pr-3 py-2 text-xs sm:text-sm font-bold font-mono-num rounded-xl border border-divider focus:outline-none focus:border-papaya bg-surface transition-all-fast"
+                    />
                   </div>
                 </div>
 
-                <!-- Service Charge Opsional -->
+                <!-- 2. Service Charge Opsional (Masuk Dasar Pajak) -->
                 <div class="p-3 rounded-xl bg-canvas border border-divider space-y-2.5">
                   <div class="flex items-center justify-between gap-2">
                     <label class="flex items-center gap-2 cursor-pointer select-none">
@@ -450,31 +436,51 @@
                   </div>
                 </div>
 
-                <!-- Diskon / Promo Opsional -->
+                <!-- 3. Pajak / PPN % Opsional (Dihitung dari Item - Diskon + Service Charge) -->
                 <div class="p-3 rounded-xl bg-canvas border border-divider space-y-2.5">
                   <div class="flex items-center justify-between gap-2">
                     <label class="flex items-center gap-2 cursor-pointer select-none">
-                      <input type="checkbox" id="toggle-fee-discount" onchange="UI.toggleOptionalFee('discount', this.checked)" class="w-4 h-4 rounded accent-[#F25C19] cursor-pointer" />
-                      <span class="text-xs font-bold text-ink">Diskon / Promo</span>
+                      <input type="checkbox" id="toggle-fee-tax" onchange="UI.toggleOptionalFee('tax', this.checked)" class="w-4 h-4 rounded accent-[#F25C19] cursor-pointer" />
+                      <span class="text-xs font-bold text-ink">Pajak / PPN</span>
                     </label>
-                    <span id="split-discount-display" class="text-[11px] font-mono-num text-muted font-semibold">Nonaktif</span>
+                    <span id="split-tax-calculated-badge" class="text-xs font-bold font-mono-num text-muted">Nonaktif</span>
                   </div>
 
-                  <div id="fee-input-wrap-discount" class="hidden relative">
-                    <span class="text-xs font-bold text-muted absolute left-3 top-1/2 -translate-y-1/2">Rp</span>
-                    <input
-                      type="number"
-                      id="split-discount-amount"
-                      min="0"
-                      step="500"
-                      placeholder="0"
-                      value="0"
-                      oninput="UI.calculateItemizedLivePreview()"
-                      class="w-full pl-9 pr-3 py-2 text-xs sm:text-sm font-bold font-mono-num rounded-xl border border-divider focus:outline-none focus:border-papaya bg-surface transition-all-fast"
-                    />
+                  <div id="fee-input-wrap-tax" class="hidden space-y-1.5">
+                    <div class="flex items-center justify-between text-[10px] text-muted">
+                      <span>Dasar pajak (Item &minus; Diskon + Service)</span>
+                      <span id="split-tax-base-display" class="font-mono-num font-bold text-ink">Rp0</span>
+                    </div>
+                    <div class="flex items-center gap-2">
+                      <div class="relative flex-1">
+                        <input
+                          type="number"
+                          id="split-tax-rate-percent"
+                          min="0"
+                          max="100"
+                          step="0.5"
+                          placeholder="10"
+                          value="0"
+                          oninput="UI.calculateItemizedLivePreview()"
+                          class="w-full pl-3 pr-8 py-2 text-xs sm:text-sm font-bold font-mono-num rounded-xl border border-divider focus:outline-none focus:border-papaya bg-surface transition-all-fast"
+                        />
+                        <span class="text-xs font-bold text-muted absolute right-3 top-1/2 -translate-y-1/2">%</span>
+                      </div>
+
+                      <div class="flex items-center gap-1">
+                        <button type="button" onclick="UI.applyTaxRate(10)" class="px-2.5 py-1.5 text-xs font-mono-num font-semibold rounded-lg btn-secondary-carbon cursor-pointer">10%</button>
+                        <button type="button" onclick="UI.applyTaxRate(11)" class="px-2.5 py-1.5 text-xs font-mono-num font-semibold rounded-lg btn-secondary-carbon cursor-pointer">11%</button>
+                      </div>
+                    </div>
                   </div>
                 </div>
               </div>
+            </div>
+
+            <!-- Subtotal Kategori (Di bawah Diskon, Service & Pajak) -->
+            <div class="flex items-center justify-between p-3 rounded-xl bg-canvas border border-divider text-xs">
+              <span class="font-semibold text-muted">Subtotal</span>
+              <span id="split-subtotal-items" class="font-bold font-mono-num text-ink text-sm">Rp0</span>
             </div>
           </div>
 

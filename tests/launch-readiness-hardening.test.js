@@ -650,7 +650,7 @@ test('UX & Financial Polish: Super Admin bank card, Detail Bon info popover, per
 
   // 3. Per-category Tax, Service Charge & Discount (Model B)
   assert.ok(splitJs.includes('toggleCategoryFee(') && splitJs.includes('updateCategoryFeeValue('), 'scripts-split must support per-category fee inputs');
-  assert.ok(allocJs.includes('perCatCalc') && allocJs.includes('netFoodAfterDiscount'), 'Allocation engine must calculate Tax/Service/Discount per category');
+  assert.ok(allocJs.includes('perCatCalc') && allocJs.includes('netFoodBeforeTax'), 'Allocation engine must calculate Tax/Service/Discount per category');
   assert.ok(expenseSvc.includes('category_fees: data.category_fees'), 'ExpenseService must persist category_fees in formula_inputs_json');
 
   // 4. Trash-icon guest deletion in Step 2 friend selection
@@ -696,7 +696,7 @@ test('Database Studio USERS Reset Password & Memory Guest Group Isolation', () =
 
   // 3. Memory guest group isolation (kept in client memory, never persisted to USERS table)
   assert.ok(stateJs.includes('group_name: ownerGroup') && stateJs.includes('clearCustomGuests()'), 'State.addCustomGuest must tag group_name and expose clearCustomGuests');
-  assert.ok(splitJs.includes('const isAllowedForGroup = (guestGroup === myGroup)'), '_getKnownParticipantsPool must isolate memory guests by group_name');
+  assert.ok(splitJs.includes('const isAllowedForGroup = isSuperAdmin || (guestGroup === myGroup)'), '_getKnownParticipantsPool must isolate memory guests by group_name (with Super Admin bypass)');
   assert.ok(authExtraJs.includes('if (prevGroup !== nextGroup)') && authExtraJs.includes('State.clearCustomGuests()'), 'handleSaveProfile must clear memory guests on group change');
 });
 
@@ -918,7 +918,7 @@ test('Food & Belanja Additional Cards Use 1-Line Qty Stepper (No Row Subtotal), 
   assert.equal((splitJs.match(/container\.querySelectorAll\('textarea'\)/g) || []).length, 1, 'container.querySelectorAll(textarea) must only appear once inside renderOtherCategoriesForm');
   assert.ok(splitJs.includes('autoGrowTextarea(') && itemsJs.includes('UI.autoGrowTextarea(this)'), 'Item names in Step 1 must auto-wrap via autoGrowTextarea without row subtotal');
   assert.ok(!itemsJs.includes('id="item-subtotal-'), 'renderBillItems must not render per-row subtotal');
-  assert.ok(splitJs.includes('<span class="font-semibold text-muted">Subtotal Item</span>') && splitJs.includes('p-2 rounded-xl border border-divider bg-surface hover:border-papaya/50'), 'Other category cards must match Makan & Minum row bg-surface and bottom Subtotal Item box');
+  assert.ok(splitJs.includes('<span class="font-semibold text-muted">Subtotal</span>') && splitJs.includes('p-2 rounded-xl border border-divider bg-surface hover:border-papaya/50'), 'Other category cards must match Makan & Minum row bg-surface and bottom Subtotal box');
   assert.ok(allocJs.includes('setCustomExpenseAllocationMode(') && allocJs.includes('stepCustomExpenseParticipantUnit('), 'Step 3 must provide Bagi Rata & Per Unit allocation for Food/Belanja cards');
   assert.ok(allocJs.includes('>Makan &amp; Minum</span>') && !allocJs.includes('>#${idx + 1}</span>'), 'Step 3 allocation cards must replace #1/#2 numbers with category badges');
   assert.ok(ocrJs.includes('unitPrice: row.unitPrice') && ocrJs.includes('qty: row.qty'), 'OCR smart merge must populate qty & unitPrice for new Food/Belanja cards');
@@ -998,4 +998,53 @@ test('Detail Bon Per-Category Grouping, Updated 8-Table Reset DB Info & Clean Ad
   assert.ok(!adminHtml.includes('Merekam setiap aksi administratif, perubahan role'), 'Audit Trail subtitle must be removed');
   assert.ok(!adminHtml.includes('Integrasi Google Sign-In Resmi untuk akses 1-klik pengguna'), 'Google OAuth card subtitle must be removed');
   assert.ok(adminHtml.includes('Cara Mendapatkan Google Client ID:'), 'Instructional guide boxes in Reset Database tab must be preserved');
+});
+
+test('Discount -> Service Charge -> Tax Above Subtotal (Tax Includes Service Charge) & Super Admin Guest Addition', () => {
+  const splitHtml = fs.readFileSync(path.join(process.cwd(), 'src/views/view-split.html'), 'utf8');
+  const splitJs = fs.readFileSync(path.join(process.cwd(), 'src/scripts/scripts-split.html'), 'utf8');
+  const allocJs = fs.readFileSync(path.join(process.cwd(), 'src/scripts/scripts-split-allocation.html'), 'utf8');
+  const itemsJs = fs.readFileSync(path.join(process.cwd(), 'src/scripts/scripts-split-items.html'), 'utf8');
+  const modalHtml = fs.readFileSync(path.join(process.cwd(), 'src/modals/modal-add-participant.html'), 'utf8');
+  const codeJs = fs.readFileSync(path.join(process.cwd(), 'src/Code.js'), 'utf8');
+
+  // 1. Order in default Makan & Minum card: Discount -> Service Charge -> Tax -> Subtotal
+  const discIdx = splitHtml.indexOf('id="toggle-fee-discount"');
+  const svcIdx = splitHtml.indexOf('id="toggle-fee-service"');
+  const taxIdx = splitHtml.indexOf('id="toggle-fee-tax"');
+  const subIdx = splitHtml.indexOf('id="split-subtotal-items"');
+  assert.ok(discIdx > 0 && svcIdx > discIdx && taxIdx > svcIdx && subIdx > taxIdx, 'view-split.html must order Discount -> Service Charge -> Tax above Subtotal');
+
+  // 2. Tax base includes Service Charge (Item - Discount + Service Charge)
+  assert.ok(allocJs.includes('const netFoodBeforeTax = Math.max(0, subtotalFood - discountAmount + effectiveServiceAmount);'), 'Food tax base must include Service Charge');
+  assert.ok(allocJs.includes('const cNetBeforeTax = Math.max(0, catSub - cDisc + cSrv);'), 'Other category tax base must include Service Charge');
+  assert.ok(splitJs.includes('const taxBase = Math.max(0, catTotal - discAmt + svcAmt);'), 'Category live fee badges must compute tax on Item - Discount + Service Charge');
+
+  // 3. Super Admin non-account guest participant addition
+  assert.ok(modalHtml.includes('onsubmit="event.preventDefault(); UI.submitManualParticipantFromModal();"'), 'modal-add-participant must support form submit via button or Enter');
+  assert.ok(splitJs.includes('const isAllowedForGroup = isSuperAdmin || (guestGroup === myGroup)'), '_getKnownParticipantsPool must allow SUPER_ADMIN to see custom guests');
+  assert.ok(itemsJs.includes("if (panelMan) panelMan.classList.remove('hidden');") && itemsJs.includes('if (isSuperAdmin) return true;'), 'openAddParticipantModal & renderCustomGuestsInModal must work cleanly for SUPER_ADMIN');
+  assert.ok(codeJs.includes('if (isSuperAdmin && !myGroup) return true;'), 'getAllUsersForPicker must allow SUPER_ADMIN without group_name to see active users');
+});
+
+test('PWA/Mobile Anti Auto-Zoom (16px Form Controls), Interactive-Widget Viewport & View-Switch Viewport Reset', () => {
+  const stylesHtml = fs.readFileSync(path.join(process.cwd(), 'src/styles/styles.html'), 'utf8');
+  const codeJs = fs.readFileSync(path.join(process.cwd(), 'src/Code.js'), 'utf8');
+  const indexHtml = fs.readFileSync(path.join(process.cwd(), 'src/index.html'), 'utf8');
+  const pwaHtml = fs.readFileSync(path.join(process.cwd(), 'pwa-wrapper/index.html'), 'utf8');
+  const mainJs = fs.readFileSync(path.join(process.cwd(), 'src/scripts/scripts-main.html'), 'utf8');
+  const splitJs = fs.readFileSync(path.join(process.cwd(), 'src/scripts/scripts-split.html'), 'utf8');
+
+  // 1. 16px mobile form control font-size prevents iOS/Android PWA auto-zoom without user-scalable=no
+  assert.ok(stylesHtml.includes('font-size: 16px !important;'), 'styles.html must enforce 16px font-size on mobile form controls to prevent auto-zoom');
+  assert.ok(stylesHtml.includes('width: 100%;\n    max-width: 100%;') && stylesHtml.includes('section[id^="view-"]'), 'styles.html must lock 100% max-width on root, #app-main & views without 100vw drift');
+
+  // 2. interactive-widget=resizes-content in GAS Code.js, index.html & pwa-wrapper/index.html
+  assert.ok(codeJs.includes('interactive-widget=resizes-content'), 'Code.js viewport meta must include interactive-widget=resizes-content');
+  assert.ok(indexHtml.includes('interactive-widget=resizes-content') && !indexHtml.includes('user-scalable=no'), 'index.html must include interactive-widget=resizes-content without user-scalable=no');
+  assert.ok(pwaHtml.includes('interactive-widget=resizes-content'), 'pwa-wrapper/index.html must include interactive-widget=resizes-content');
+
+  // 3. View & step transitions blur active inputs and reset X/Y scroll offsets
+  assert.ok(mainJs.includes('_resetMobileViewport()') && mainJs.includes('active.blur()') && mainJs.includes('document.documentElement.scrollLeft = 0'), 'scripts-main.html must blur active input and reset X/Y scroll on view switch');
+  assert.ok(splitJs.includes('this._resetMobileViewport()'), 'scripts-split.html must reset mobile viewport on wizard step switch');
 });

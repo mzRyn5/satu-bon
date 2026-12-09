@@ -159,7 +159,8 @@
   }
 
   html, body {
-    max-width: 100vw;
+    width: 100%;
+    max-width: 100%;
     overflow-x: hidden !important;
     overflow-y: auto;
     -webkit-overflow-scrolling: touch;
@@ -169,6 +170,13 @@
     -webkit-text-size-adjust: 100%;
     text-size-adjust: 100%;
     touch-action: pan-x pan-y;
+  }
+
+  #app-main,
+  section[id^="view-"] {
+    width: 100%;
+    max-width: 100%;
+    min-width: 0;
   }
 
   /* Seluruh kontainer overflow X/Y aktif bisa di-scroll mulus (scrollbar disembunyikan secara visual) */
@@ -198,8 +206,20 @@
     height: 0;
   }
 
-  /* Mobile / PWA Fixed App-Shell: #app-main berhenti pas di tepi atas #mobile-bottom-nav (Zero Overlap) */
+  /* Mobile / PWA Fixed App-Shell & Anti Auto-Zoom: #app-main berhenti pas di tepi atas #mobile-bottom-nav (Zero Overlap) */
   @media (max-width: 639px) {
+    /* Cegah auto-zoom iOS/Android PWA saat fokus pada form control (harus >= 16px) */
+    input[type="text"],
+    input[type="number"],
+    input[type="email"],
+    input[type="password"],
+    input[type="date"],
+    input[type="search"],
+    select,
+    textarea {
+      font-size: 16px !important;
+    }
+
     html:has(body.sb-mobile-shell),
     body.sb-mobile-shell {
       height: 100dvh;

@@ -640,17 +640,50 @@
       }, 1000);
     },
 
+    _resetMobileViewport() {
+      try {
+        const active = document.activeElement;
+        if (active && active !== document.body && typeof active.blur === 'function') {
+          active.blur();
+        }
+      } catch (e) {}
+      const applyReset = () => {
+        try {
+          if (typeof window.scrollTo === 'function') window.scrollTo(0, 0);
+          if (document.documentElement) {
+            document.documentElement.scrollTop = 0;
+            document.documentElement.scrollLeft = 0;
+          }
+          if (document.body) {
+            document.body.scrollTop = 0;
+            document.body.scrollLeft = 0;
+          }
+          const appMain = document.getElementById('app-main');
+          if (appMain) {
+            appMain.scrollTop = 0;
+            appMain.scrollLeft = 0;
+          }
+        } catch (e) {}
+      };
+      applyReset();
+      if (typeof window.requestAnimationFrame === 'function') {
+        window.requestAnimationFrame(applyReset);
+      }
+    },
+
     navigate(viewName) {
       const isAuth = Boolean(State.get().currentUser && State.get().sessionToken);
       if (!isAuth && viewName !== 'auth') {
         State.clearSession();
         State.setView('auth');
+        this._resetMobileViewport();
         this.refreshGoogleButton();
         this.initLucide();
         return;
       }
       if (isAuth && viewName === 'auth') {
         State.setView('home');
+        this._resetMobileViewport();
         try {
           if (typeof this.checkGuideSliderVisibility === 'function') this.checkGuideSliderVisibility();
           if (typeof this.refreshHomeData === 'function') this.refreshHomeData();
@@ -662,8 +695,7 @@
       }
 
       State.setView(viewName);
-      const appMain = document.getElementById('app-main');
-      if (appMain) appMain.scrollTop = 0;
+      this._resetMobileViewport();
 
       try {
         if (viewName === 'home') {

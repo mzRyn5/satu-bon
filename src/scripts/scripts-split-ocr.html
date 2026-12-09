@@ -307,7 +307,7 @@
       let addedItemizedCount = 0;
       let addedNonItemizedCount = 0;
       let foodTaxAmountAcc = appendMode
-        ? Math.round(Math.max(0, (this._itemizedState.items || []).reduce((s, it) => s + ((it.price || 0) * (it.qty || 1)), 0) - (this._itemizedState.discountAmount || 0)) * ((this._itemizedState.taxRatePercent || 0) / 100))
+        ? Math.round(Math.max(0, (this._itemizedState.items || []).reduce((s, it) => s + ((it.price || 0) * (it.qty || 1)), 0) - (this._itemizedState.discountAmount || 0) + (this._itemizedState.serviceAmount || 0)) * ((this._itemizedState.taxRatePercent || 0) / 100))
         : 0;
       let foodServiceAcc = appendMode ? (Number(this._itemizedState.serviceAmount) || 0) : 0;
       let foodDiscountAcc = appendMode ? (Number(this._itemizedState.discountAmount) || 0) : 0;
@@ -420,9 +420,9 @@
       const catHidden = document.getElementById('split-item-category');
       if (catHidden) catHidden.value = this._itemizedState.selectedCategory;
 
-      // Sinkronkan pajak/service/diskon kategori itemized
+      // Sinkronkan diskon/service/pajak kategori itemized (Dasar Pajak = Item - Diskon + Service Charge)
       const totalFoodSubtotal = (this._itemizedState.items || []).reduce((s, it) => s + ((it.price || 0) * (it.qty || 1)), 0);
-      const netFoodBase = Math.max(0, totalFoodSubtotal - foodDiscountAcc);
+      const netFoodBase = Math.max(0, totalFoodSubtotal - foodDiscountAcc + foodServiceAcc);
       const effectiveFoodTaxRate = (anyExplicitFoodTax && netFoodBase > 0 && foodTaxAmountAcc > 0)
         ? Math.round((foodTaxAmountAcc / netFoodBase) * 1000) / 10
         : 0;

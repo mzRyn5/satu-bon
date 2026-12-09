@@ -341,6 +341,11 @@
       if (!modal) return;
       modal.classList.remove('hidden');
 
+      const panelMan = document.getElementById('panel-manual-user');
+      const panelReg = document.getElementById('panel-registered-users');
+      if (panelMan) panelMan.classList.remove('hidden');
+      if (panelReg) panelReg.classList.add('hidden');
+
       const nameInput = document.getElementById('modal-manual-participant-name');
       if (nameInput) {
         nameInput.value = '';
@@ -479,8 +484,20 @@
         if (!this._itemizedState.participantIds) {
           this._itemizedState.participantIds = [];
         }
-        this._itemizedState.participantIds.push(newGuest.user_id);
+        if (!this._itemizedState.participantChecked) {
+          this._itemizedState.participantChecked = {};
+        }
+        if (!this._itemizedState.participantIds.includes(newGuest.user_id)) {
+          this._itemizedState.participantIds.push(newGuest.user_id);
+        }
         this._itemizedState.participantChecked[newGuest.user_id] = true;
+        if (!this._itemizedState.participantCustomAssignments) {
+          this._itemizedState.participantCustomAssignments = {};
+        }
+        const allCustomIds = (this._itemizedState.customExpenses || []).map(e => e.id);
+        if (allCustomIds.length > 0) {
+          this._itemizedState.participantCustomAssignments[newGuest.user_id] = [...allCustomIds];
+        }
       }
 
       if (input) input.value = '';
@@ -493,7 +510,14 @@
     renderCustomGuestsInModal() {
       const container = document.getElementById('modal-custom-guests-list');
       if (!container) return;
-      const guests = State.get().customGuests || [];
+      const currentUser = State.get().currentUser;
+      const isSuperAdmin = Boolean(currentUser && String(currentUser.role || '').toUpperCase() === 'SUPER_ADMIN');
+      const myGroup = String((currentUser && currentUser.group_name) || '').trim().toLowerCase();
+      const guests = (State.get().customGuests || []).filter(g => {
+        if (!g || !g.user_id) return false;
+        if (isSuperAdmin) return true;
+        return String(g.group_name || '').trim().toLowerCase() === myGroup;
+      });
       if (guests.length === 0) {
         container.innerHTML = '';
         return;
