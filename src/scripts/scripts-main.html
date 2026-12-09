@@ -1241,6 +1241,9 @@
     if (!e.target.closest('[id^="popover-detail-"]') && !e.target.closest('button[onclick*="toggleParticipantPopover"]')) {
       document.querySelectorAll('[id^="popover-detail-"]').forEach(el => el.classList.add('hidden'));
     }
+    if (!e.target.closest('.cat-subtotal-popover') && !e.target.closest('button[onclick*="toggleCategorySubtotalPopover"]')) {
+      document.querySelectorAll('.cat-subtotal-popover').forEach(el => el.classList.add('hidden'));
+    }
   });
 
   // Inisialisasi saat dokumen siap

@@ -1048,3 +1048,14 @@ test('PWA/Mobile Anti Auto-Zoom (16px Form Controls), Interactive-Widget Viewpor
   assert.ok(mainJs.includes('_resetMobileViewport()') && mainJs.includes('active.blur()') && mainJs.includes('document.documentElement.scrollLeft = 0'), 'scripts-main.html must blur active input and reset X/Y scroll on view switch');
   assert.ok(splitJs.includes('this._resetMobileViewport()'), 'scripts-split.html must reset mobile viewport on wizard step switch');
 });
+
+test('Step 1 Subtotal Info Detail Popover Shows Per-Item Total Prices & Full Fee Composition', () => {
+  const splitHtml = fs.readFileSync(path.join(process.cwd(), 'src/views/view-split.html'), 'utf8');
+  const splitJs = fs.readFileSync(path.join(process.cwd(), 'src/scripts/scripts-split.html'), 'utf8');
+  const mainJs = fs.readFileSync(path.join(process.cwd(), 'src/scripts/scripts-main.html'), 'utf8');
+
+  assert.ok(splitHtml.includes("UI.toggleCategorySubtotalPopover('Makan & Minum', event)") && splitHtml.includes('id="cat-subtotal-popover-makan-minum"'), 'Default Makan & Minum Subtotal must include info detail icon & popover');
+  assert.ok(splitJs.includes("UI.toggleCategorySubtotalPopover('${safeCatJs}', event)") && splitJs.includes('toggleCategorySubtotalPopover(catName, evt)'), 'Additional category cards must include info detail icon & live composition popover');
+  assert.ok(splitJs.includes('<span>Total Item</span>') && splitJs.includes('<span>Dasar Pajak</span>') && splitJs.includes('<span>Service Charge</span>'), 'Subtotal popover must show Total Item, Discount, Service Charge, Tax Base, Tax/PPN & Subtotal');
+  assert.ok(mainJs.includes('.cat-subtotal-popover'), 'Global click listener must close subtotal detail popovers when clicking outside');
+});

@@ -478,9 +478,21 @@
             </div>
 
             <!-- Subtotal Kategori (Di bawah Diskon, Service & Pajak) -->
-            <div class="flex items-center justify-between p-3 rounded-xl bg-canvas border border-divider text-xs">
-              <span class="font-semibold text-muted">Subtotal</span>
+            <div class="relative flex items-center justify-between p-3 rounded-xl bg-canvas border border-divider text-xs">
+              <div class="flex items-center gap-1.5 min-w-0">
+                <span class="font-semibold text-muted">Subtotal</span>
+                <button
+                  type="button"
+                  onclick="UI.toggleCategorySubtotalPopover('Makan & Minum', event)"
+                  class="p-0.5 rounded-full text-muted hover:text-papaya hover:bg-papaya-light transition-all-fast shrink-0 cursor-pointer inline-flex items-center justify-center"
+                  title="Lihat komposisi biaya Makan & Minum"
+                  aria-label="Detail komposisi biaya Makan & Minum"
+                >
+                  <i data-lucide="info" class="w-3.5 h-3.5"></i>
+                </button>
+              </div>
               <span id="split-subtotal-items" class="font-bold font-mono-num text-ink text-sm">Rp0</span>
+              <div id="cat-subtotal-popover-makan-minum" class="cat-subtotal-popover hidden absolute left-0 right-0 bottom-full mb-2 z-50 max-h-72 overflow-y-auto p-3 rounded-xl border border-divider bg-canvas shadow-xl text-[11px] space-y-2"></div>
             </div>
           </div>
 

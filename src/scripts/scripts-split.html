@@ -1191,14 +1191,141 @@
             </div>
 
             <!-- Subtotal Kategori (Di bawah Diskon, Service & Pajak — identik dengan Card Makan & Minum) -->
-            <div class="flex items-center justify-between p-3 rounded-xl bg-canvas border border-divider text-xs">
-              <span class="font-semibold text-muted">Subtotal</span>
+            <div class="relative flex items-center justify-between p-3 rounded-xl bg-canvas border border-divider text-xs">
+              <div class="flex items-center gap-1.5 min-w-0">
+                <span class="font-semibold text-muted">Subtotal</span>
+                <button
+                  type="button"
+                  onclick="UI.toggleCategorySubtotalPopover('${safeCatJs}', event)"
+                  class="p-0.5 rounded-full text-muted hover:text-papaya hover:bg-papaya-light transition-all-fast shrink-0 cursor-pointer inline-flex items-center justify-center"
+                  title="Lihat komposisi biaya ${safeCatHtml}"
+                  aria-label="Detail komposisi biaya ${safeCatHtml}"
+                >
+                  <i data-lucide="info" class="w-3.5 h-3.5"></i>
+                </button>
+              </div>
               <span id="cat-total-display-${safeCatKey}" class="font-bold font-mono-num text-ink text-sm">${State.formatCurrency(catFinalTotal)}</span>
+              <div id="cat-subtotal-popover-${slug}" class="cat-subtotal-popover hidden absolute left-0 right-0 bottom-full mb-2 z-50 max-h-72 overflow-y-auto p-3 rounded-xl border border-divider bg-canvas shadow-xl text-[11px] space-y-2"></div>
             </div>
           </div>
         `;
       }).join('');
       container.querySelectorAll('textarea').forEach(ta => this.autoGrowTextarea(ta));
+    },
+
+    closeAllCategorySubtotalPopovers() {
+      document.querySelectorAll('.cat-subtotal-popover').forEach(el => el.classList.add('hidden'));
+    },
+
+    toggleCategorySubtotalPopover(catName, evt) {
+      if (evt && typeof evt.stopPropagation === 'function') evt.stopPropagation();
+      const isDefaultFood = this._isItemizedCategory(catName);
+      const popId = isDefaultFood
+        ? 'cat-subtotal-popover-makan-minum'
+        : ('cat-subtotal-popover-' + this._catKeySlug(catName));
+      const popEl = document.getElementById(popId);
+      if (!popEl) return;
+
+      const wasOpen = !popEl.classList.contains('hidden');
+      this.closeAllCategorySubtotalPopovers();
+      if (wasOpen) return;
+
+      // Kumpulkan daftar item (nama + total harga saja) & komposisi biaya live
+      const itemRows = [];
+      let itemsTotal = 0;
+      let discAmt = 0;
+      let svcAmt = 0;
+      let taxEnabled = false;
+      let taxRate = 0;
+
+      if (isDefaultFood) {
+        const items = (this._itemizedState.items || []).filter(it => (it.name && it.name.trim()) || Number(it.price) > 0);
+        items.forEach(it => {
+          const qty = Math.max(1, parseInt(it.qty, 10) || 1);
+          const total = !it.isSharing ? ((Number(it.price) || 0) * qty) : (Number(it.price) || 0);
+          itemsTotal += total;
+          const label = (it.name && it.name.trim()) ? it.name.trim() : 'Item';
+          itemRows.push({ label: qty > 1 ? `${qty}x ${label}` : label, total });
+        });
+        const feeCfg = this._ensureFeeConfig();
+        discAmt = feeCfg.discount.enabled ? Math.min(itemsTotal, Math.max(0, Math.round(Number(document.getElementById('split-discount-amount')?.value) || 0))) : 0;
+        svcAmt = feeCfg.service.enabled ? Math.max(0, Math.round(Number(document.getElementById('split-service-amount')?.value) || 0)) : 0;
+        taxEnabled = Boolean(feeCfg.tax.enabled);
+        taxRate = taxEnabled ? (Number(document.getElementById('split-tax-rate-percent')?.value) || 0) : 0;
+      } else {
+        const rows = (this._itemizedState.customExpenses || []).filter(e => e.category === catName && ((e.name && e.name.trim()) || Number(e.amount) > 0));
+        rows.forEach(r => {
+          const total = Math.max(0, Math.round(Number(r.amount) || 0));
+          const qty = Math.max(1, parseInt(r.qty, 10) || 1);
+          itemsTotal += total;
+          const label = (r.name && r.name.trim()) ? r.name.trim() : 'Item';
+          itemRows.push({ label: qty > 1 ? `${qty}x ${label}` : label, total });
+        });
+        const cf = this._ensureCategoryFee(catName);
+        discAmt = cf.discountEnabled ? Math.min(itemsTotal, Math.max(0, Math.round(Number(cf.discountAmount) || 0))) : 0;
+        svcAmt = cf.serviceEnabled ? Math.max(0, Math.round(Number(cf.serviceAmount) || 0)) : 0;
+        taxEnabled = Boolean(cf.taxEnabled);
+        taxRate = taxEnabled ? (Number(cf.taxRate) || 0) : 0;
+      }
+
+      const taxBase = Math.max(0, itemsTotal - discAmt + svcAmt);
+      const taxAmt = taxEnabled ? Math.round(taxBase * (taxRate / 100)) : 0;
+      const finalSubtotal = taxBase + taxAmt;
+
+      const itemsHtml = itemRows.length > 0
+        ? itemRows.map(r => `
+            <div class="flex items-start justify-between gap-2.5 text-ink">
+              <span class="min-w-0 flex-1 whitespace-normal break-words leading-snug">${State.escapeHtml(r.label)}</span>
+              <span class="font-mono-num font-bold shrink-0 whitespace-nowrap">${State.formatCurrency(r.total)}</span>
+            </div>
+          `).join('')
+        : '<div class="text-muted italic">Belum ada item diisi</div>';
+
+      const feeLines = [
+        `<div class="flex items-center justify-between gap-2 text-muted">
+          <span>Total Item</span>
+          <span class="font-mono-num font-semibold text-ink whitespace-nowrap">${State.formatCurrency(itemsTotal)}</span>
+        </div>`,
+        discAmt > 0 ? `
+          <div class="flex items-center justify-between gap-2 text-emerald-700">
+            <span>Diskon / Promo</span>
+            <span class="font-mono-num font-semibold whitespace-nowrap">-${State.formatCurrency(discAmt)}</span>
+          </div>
+        ` : '',
+        svcAmt > 0 ? `
+          <div class="flex items-center justify-between gap-2 text-muted">
+            <span>Service Charge</span>
+            <span class="font-mono-num font-semibold text-ink whitespace-nowrap">+${State.formatCurrency(svcAmt)}</span>
+          </div>
+        ` : '',
+        (taxEnabled && taxRate > 0) ? `
+          <div class="flex items-center justify-between gap-2 text-muted">
+            <span>Dasar Pajak</span>
+            <span class="font-mono-num font-semibold text-ink whitespace-nowrap">${State.formatCurrency(taxBase)}</span>
+          </div>
+        ` : '',
+        (taxEnabled && taxAmt > 0) ? `
+          <div class="flex items-center justify-between gap-2 text-muted">
+            <span>Pajak / PPN (${taxRate}%)</span>
+            <span class="font-mono-num font-semibold text-ink whitespace-nowrap">+${State.formatCurrency(taxAmt)}</span>
+          </div>
+        ` : ''
+      ].filter(Boolean).join('');
+
+      popEl.innerHTML = `
+        <div class="font-bold text-ink pb-1.5 border-b border-divider flex items-center justify-between gap-2">
+          <span class="truncate">Komposisi ${State.escapeHtml(catName)}</span>
+          <span class="text-[10px] font-mono-num text-muted shrink-0">${itemRows.length} Item</span>
+        </div>
+        <div class="space-y-1">${itemsHtml}</div>
+        <div class="pt-1.5 border-t border-dashed border-divider space-y-1">${feeLines}</div>
+        <div class="pt-1.5 border-t border-divider flex items-center justify-between gap-2 font-bold text-ink">
+          <span>Subtotal</span>
+          <span class="font-mono-num text-papaya whitespace-nowrap">${State.formatCurrency(finalSubtotal)}</span>
+        </div>
+      `;
+
+      popEl.classList.remove('hidden');
     },
 
     toggleCustomExpenseAllParticipants(expId) {
