@@ -980,7 +980,9 @@
       const name = document.getElementById('reg-name').value;
       const email = document.getElementById('reg-email').value;
       const username = (document.getElementById('reg-username')?.value || '').trim();
-      const groupName = (document.getElementById('reg-group')?.value || '').trim();
+      const groupName = typeof this.getGroupChipsValue === 'function'
+        ? this.getGroupChipsValue('reg')
+        : (document.getElementById('reg-group')?.value || '').trim();
       const pass = document.getElementById('reg-password').value;
 
       if (!username) {

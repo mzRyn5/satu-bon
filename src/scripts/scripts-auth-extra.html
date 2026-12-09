@@ -74,15 +74,98 @@
       el.classList.toggle('hidden');
     },
 
+    _groupChipsState: { reg: [], settings: [], admin: [] },
+
+    _getGroupCtxIds(ctx) {
+      if (ctx === 'reg') return { inputId: 'reg-group', ddId: 'reg-group-dropdown', chipsId: 'reg-group-chips' };
+      if (ctx === 'admin') return { inputId: 'admin-user-form-group', ddId: 'admin-group-dropdown', chipsId: 'admin-user-group-chips' };
+      return { inputId: 'settings-group-input', ddId: 'settings-group-dropdown', chipsId: 'settings-group-chips' };
+    },
+
+    setGroupChips(ctx, raw) {
+      if (!this._groupChipsState) this._groupChipsState = { reg: [], settings: [], admin: [] };
+      const list = typeof State.parseGroupNames === 'function' ? State.parseGroupNames(raw) : [];
+      this._groupChipsState[ctx] = list;
+      const { inputId } = this._getGroupCtxIds(ctx);
+      const input = document.getElementById(inputId);
+      if (input) input.value = '';
+      this.renderGroupChips(ctx);
+    },
+
+    addGroupChip(ctx, rawName) {
+      if (!this._groupChipsState) this._groupChipsState = { reg: [], settings: [], admin: [] };
+      const current = Array.isArray(this._groupChipsState[ctx]) ? this._groupChipsState[ctx] : [];
+      const merged = typeof State.parseGroupNames === 'function'
+        ? State.parseGroupNames(current.concat(State.parseGroupNames(rawName)))
+        : current;
+      this._groupChipsState[ctx] = merged;
+      const { inputId, ddId } = this._getGroupCtxIds(ctx);
+      const input = document.getElementById(inputId);
+      const dd = document.getElementById(ddId);
+      if (input) input.value = '';
+      if (dd) dd.classList.add('hidden');
+      this.renderGroupChips(ctx);
+    },
+
+    removeGroupChip(ctx, name) {
+      if (!this._groupChipsState) this._groupChipsState = { reg: [], settings: [], admin: [] };
+      const target = String(name || '').trim().toLowerCase();
+      this._groupChipsState[ctx] = (this._groupChipsState[ctx] || []).filter(g => g.toLowerCase() !== target);
+      this.renderGroupChips(ctx);
+    },
+
+    getGroupChipsValue(ctx) {
+      const current = (this._groupChipsState && Array.isArray(this._groupChipsState[ctx])) ? this._groupChipsState[ctx] : [];
+      const { inputId } = this._getGroupCtxIds(ctx);
+      const pending = (document.getElementById(inputId)?.value || '').trim();
+      const combined = pending ? current.concat(State.parseGroupNames(pending)) : current;
+      return typeof State.formatGroupNames === 'function' ? State.formatGroupNames(combined) : combined.join(', ');
+    },
+
+    renderGroupChips(ctx) {
+      const { chipsId } = this._getGroupCtxIds(ctx);
+      const wrap = document.getElementById(chipsId);
+      if (!wrap) return;
+      const list = (this._groupChipsState && Array.isArray(this._groupChipsState[ctx])) ? this._groupChipsState[ctx] : [];
+      if (list.length === 0) {
+        wrap.innerHTML = '';
+        return;
+      }
+      wrap.innerHTML = list.map(g => `
+        <span class="inline-flex items-center gap-1 px-2 py-0.5 rounded-lg bg-papaya-light text-papaya border border-papaya/40 text-[11px] font-bold">
+          <span class="truncate max-w-[140px]">${State.escapeHtml(g)}</span>
+          <button type="button" onclick="UI.removeGroupChip('${ctx}', '${State.escapeJsAttr(g)}')" class="hover:text-rose-600 cursor-pointer leading-none inline-flex items-center" aria-label="Hapus kelompok ${State.escapeHtml(g)}">
+            <i data-lucide="x" class="w-3 h-3"></i>
+          </button>
+        </span>
+      `).join('');
+      this.initLucide();
+    },
+
+    handleGroupChipKeydown(ctx, ev) {
+      if (!ev) return;
+      if (ev.key === 'Enter' || ev.key === ',') {
+        const { inputId } = this._getGroupCtxIds(ctx);
+        const val = (document.getElementById(inputId)?.value || '').replace(/,/g, '').trim();
+        if (val) {
+          ev.preventDefault();
+          this.addGroupChip(ctx, val);
+        }
+      }
+    },
+
     _renderGroupDropdownItems(ctx, query) {
-      const ddId = ctx === 'reg' ? 'reg-group-dropdown' : 'settings-group-dropdown';
+      const { ddId } = this._getGroupCtxIds(ctx);
       const dd = document.getElementById(ddId);
       if (!dd) return;
       const q = String(query || '').trim();
       const qLower = q.toLowerCase();
+      const selectedLower = new Set(((this._groupChipsState && this._groupChipsState[ctx]) || []).map(x => x.toLowerCase()));
       const groups = Array.isArray(this._publicGroupsList) ? this._publicGroupsList : [];
-      const filtered = qLower ? groups.filter(g => g.toLowerCase().includes(qLower)) : groups;
-      const exactExists = qLower && groups.some(g => g.toLowerCase() === qLower);
+      const filtered = groups
+        .filter(g => !selectedLower.has(g.toLowerCase()))
+        .filter(g => !qLower || g.toLowerCase().includes(qLower));
+      const exactExists = qLower && (groups.some(g => g.toLowerCase() === qLower) || selectedLower.has(qLower));
 
       const escAttr = (s) => String(s).replace(/\\/g, '\\\\').replace(/'/g, "\\'").replace(/"/g, '&quot;');
       const escHtml = (s) => String(s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
@@ -92,7 +175,7 @@
         html += filtered.map(g => `
           <button type="button" onmousedown="event.preventDefault(); UI.selectGroupOption('${ctx}', '${escAttr(g)}')" class="w-full text-left px-2.5 py-2 rounded-lg hover:bg-papaya-light hover:text-papaya text-ink font-semibold flex items-center justify-between gap-2 cursor-pointer transition-colors">
             <span class="truncate">${escHtml(g)}</span>
-            <span class="text-[10px] text-muted shrink-0">Pilih</span>
+            <span class="text-[10px] text-muted shrink-0">Tambah</span>
           </button>
         `).join('');
       }
@@ -105,7 +188,7 @@
         `;
       }
       if (!html) {
-        html = '<div class="px-2.5 py-2 text-[11px] text-muted">Belum ada kelompok tersimpan — ketik nama kelompok baru.</div>';
+        html = '<div class="px-2.5 py-2 text-[11px] text-muted">Ketik nama kelompok lalu tekan Enter untuk menambahkan.</div>';
       }
       dd.innerHTML = html;
       this.initLucide();
@@ -115,8 +198,7 @@
       if (!this._publicGroupsList || this._publicGroupsList.length === 0) {
         await this.loadPublicGroupsForDatalists();
       }
-      const inputId = ctx === 'reg' ? 'reg-group' : 'settings-group-input';
-      const ddId = ctx === 'reg' ? 'reg-group-dropdown' : 'settings-group-dropdown';
+      const { inputId, ddId } = this._getGroupCtxIds(ctx);
       const input = document.getElementById(inputId);
       const dd = document.getElementById(ddId);
       if (!dd) return;
@@ -125,7 +207,7 @@
     },
 
     filterGroupDropdown(ctx, query) {
-      const ddId = ctx === 'reg' ? 'reg-group-dropdown' : 'settings-group-dropdown';
+      const { ddId } = this._getGroupCtxIds(ctx);
       const dd = document.getElementById(ddId);
       if (!dd) return;
       this._renderGroupDropdownItems(ctx, query);
@@ -134,7 +216,7 @@
 
     toggleGroupDropdown(ctx, ev) {
       if (ev) ev.stopPropagation();
-      const ddId = ctx === 'reg' ? 'reg-group-dropdown' : 'settings-group-dropdown';
+      const { ddId } = this._getGroupCtxIds(ctx);
       const dd = document.getElementById(ddId);
       if (!dd) return;
       if (dd.classList.contains('hidden')) {
@@ -145,12 +227,7 @@
     },
 
     selectGroupOption(ctx, val) {
-      const inputId = ctx === 'reg' ? 'reg-group' : 'settings-group-input';
-      const ddId = ctx === 'reg' ? 'reg-group-dropdown' : 'settings-group-dropdown';
-      const input = document.getElementById(inputId);
-      const dd = document.getElementById(ddId);
-      if (input) input.value = val;
-      if (dd) dd.classList.add('hidden');
+      this.addGroupChip(ctx, val);
     },
 
     onRegisterUsernameInput(val) {
@@ -203,7 +280,9 @@
       e.preventDefault();
       const btn = document.getElementById('btn-save-profile');
       const username = (document.getElementById('settings-username-input')?.value || '').trim();
-      const groupName = (document.getElementById('settings-group-input')?.value || '').trim();
+      const groupName = typeof this.getGroupChipsValue === 'function'
+        ? this.getGroupChipsValue('settings')
+        : (document.getElementById('settings-group-input')?.value || '').trim();
       this.setButtonLoading(btn, true, 'Menyimpan...');
       try {
         const prevGroup = String((State.get().currentUser && State.get().currentUser.group_name) || '').trim().toLowerCase();
@@ -315,7 +394,7 @@
       this._pwaBioBridgeInitialized = true;
 
       document.addEventListener('click', (ev) => {
-        ['reg-group-dropdown', 'settings-group-dropdown', 'reg-group-info-pop', 'settings-group-info-pop'].forEach(id => {
+        ['reg-group-dropdown', 'settings-group-dropdown', 'admin-group-dropdown', 'reg-group-info-pop', 'settings-group-info-pop'].forEach(id => {
           const el = document.getElementById(id);
           if (!el || el.classList.contains('hidden')) return;
           const wrap = el.closest('[id$="-combo-wrap"], .group');

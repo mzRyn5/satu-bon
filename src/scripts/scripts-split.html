@@ -58,6 +58,8 @@
           user_id: currentUser.user_id,
           display_name: currentUser.display_name || (currentUser.email ? currentUser.email.split('@')[0] : 'Saya'),
           email: currentUser.email || '',
+          group_name: currentUser.group_name || '',
+          group_names: typeof State.parseGroupNames === 'function' ? State.parseGroupNames(currentUser.group_name) : [],
           isRegistered: true,
           is_guest: false,
           is_me: true
@@ -71,6 +73,9 @@
           user_id: u.user_id,
           display_name: u.display_name || (u.email ? u.email.split('@')[0] : 'Pengguna'),
           email: u.email || '',
+          username: u.username || '',
+          group_name: u.group_name || '',
+          group_names: typeof State.parseGroupNames === 'function' ? State.parseGroupNames(u.group_name) : [],
           isRegistered: true,
           is_guest: false,
           is_me: u.user_id === myId
@@ -78,7 +83,9 @@
       });
 
       const isSuperAdmin = Boolean(currentUser && String(currentUser.role || '').toUpperCase() === 'SUPER_ADMIN');
-      const myGroup = String((currentUser && currentUser.group_name) || '').trim().toLowerCase();
+      const myGroupList = (typeof State.parseGroupNames === 'function' ? State.parseGroupNames(currentUser && currentUser.group_name) : [])
+        .map(g => g.toLowerCase());
+      const myGroup = myGroupList[0] || '';
       const activeIds = (this._itemizedState && Array.isArray(this._itemizedState.participantIds))
         ? this._itemizedState.participantIds
         : [];
@@ -87,7 +94,8 @@
       guests.forEach(g => {
         if (!g || !g.user_id || seen.has(g.user_id)) return;
         const guestGroup = String(g.group_name || '').trim().toLowerCase();
-        const isAllowedForGroup = isSuperAdmin || (guestGroup === myGroup) || (isEditingExpense && activeIds.includes(g.user_id));
+        const matchesUserGroups = myGroupList.length === 0 ? (guestGroup === '') : (guestGroup === '' || myGroupList.includes(guestGroup));
+        const isAllowedForGroup = isSuperAdmin || (guestGroup === myGroup) || matchesUserGroups || (isEditingExpense && activeIds.includes(g.user_id));
         if (!isAllowedForGroup) return;
         seen.add(g.user_id);
         pool.push({
@@ -1644,20 +1652,86 @@
       API.showToast(`Peserta tamu "${cleanName}" ditambahkan ke bon!`, 'success');
     },
 
+    _activeFriendGroupFilter: 'ALL',
+
+    setFriendGroupFilter(groupName) {
+      this._activeFriendGroupFilter = groupName || 'ALL';
+      this.renderFriendsSelectionList();
+    },
+
+    renderFriendGroupFilterBar(allPool) {
+      const bar = document.getElementById('friends-group-filter-bar');
+      if (!bar) return;
+      const currentUser = State.get().currentUser;
+      const isSuperAdmin = Boolean(currentUser && String(currentUser.role || '').toUpperCase() === 'SUPER_ADMIN');
+      const myGroups = typeof State.parseGroupNames === 'function' ? State.parseGroupNames(currentUser && currentUser.group_name) : [];
+
+      const groupMap = {};
+      myGroups.forEach(g => { groupMap[g.toLowerCase()] = g; });
+      if (isSuperAdmin && myGroups.length === 0) {
+        (allPool || []).forEach(u => {
+          (u.group_names || []).forEach(g => { groupMap[g.toLowerCase()] = g; });
+        });
+      }
+      const uniqueGroups = Object.keys(groupMap).map(k => groupMap[k]);
+      if (uniqueGroups.length < 2) {
+        this._activeFriendGroupFilter = 'ALL';
+        bar.classList.add('hidden');
+        bar.innerHTML = '';
+        return;
+      }
+
+      const activeFilter = this._activeFriendGroupFilter || 'ALL';
+      const activeLower = activeFilter.toLowerCase();
+      if (activeFilter !== 'ALL' && !groupMap[activeLower]) {
+        this._activeFriendGroupFilter = 'ALL';
+      }
+      const cur = this._activeFriendGroupFilter || 'ALL';
+      const chips = ['ALL'].concat(uniqueGroups);
+
+      bar.classList.remove('hidden');
+      bar.innerHTML = chips.map(g => {
+        const isSelected = (g === cur) || (g !== 'ALL' && cur !== 'ALL' && g.toLowerCase() === cur.toLowerCase());
+        const label = g === 'ALL' ? 'Semua Kelompok' : g;
+        return `
+          <button
+            type="button"
+            onclick="UI.setFriendGroupFilter('${State.escapeJsAttr(g)}')"
+            class="px-2.5 py-1 rounded-lg text-[11px] font-bold border whitespace-nowrap shrink-0 transition-all-fast cursor-pointer ${isSelected ? 'bg-papaya-light text-papaya border-papaya' : 'bg-surface text-muted border-divider hover:text-ink hover:bg-canvas'}"
+          >
+            ${State.escapeHtml(label)}
+          </button>
+        `;
+      }).join('');
+    },
+
     renderFriendsSelectionList() {
       const container = document.getElementById('friends-selection-list');
       if (!container) return;
 
       const all = this._getKnownParticipantsPool();
+      this.renderFriendGroupFilterBar(all);
       const activeIds = this._itemizedState.participantIds || [];
       const query = this._friendFilterQuery || '';
       const rawQuery = this._friendFilterRaw || '';
+      const activeGroupFilter = this._activeFriendGroupFilter || 'ALL';
+      const activeGroupLower = activeGroupFilter.toLowerCase();
 
       const filtered = all.filter(u => {
+        if (activeGroupFilter !== 'ALL' && !u.is_me) {
+          if (u.is_guest) {
+            const gGrp = String(u.group_name || '').trim().toLowerCase();
+            if (gGrp && gGrp !== activeGroupLower) return false;
+          } else {
+            const uGroups = (u.group_names || []).map(g => g.toLowerCase());
+            if (!uGroups.includes(activeGroupLower)) return false;
+          }
+        }
         if (!query) return true;
         const nameMatch = (u.display_name || '').toLowerCase().includes(query);
         const emailMatch = (u.email || '').toLowerCase().includes(query);
-        return nameMatch || emailMatch;
+        const groupMatch = (u.group_names || []).some(g => g.toLowerCase().includes(query));
+        return nameMatch || emailMatch || groupMatch;
       });
 
       const hasExactMatch = query && all.some(u => (u.display_name || '').toLowerCase() === query);
@@ -1702,7 +1776,10 @@
                   ${isMe ? '<span class="text-[9px] px-1.5 py-0.5 rounded bg-canvas border border-papaya text-papaya font-bold shrink-0">(Saya)</span>' : ''}
                   ${!u.isRegistered ? '<span class="text-[9px] px-1.5 py-0.5 rounded bg-surface border border-divider text-muted font-bold shrink-0">Tamu</span>' : ''}
                 </div>
-                <div class="text-[10px] text-muted truncate">${State.escapeHtml(u.username ? '@' + u.username : (u.email || 'Teman'))}</div>
+                <div class="text-[10px] text-muted truncate flex items-center gap-1.5 flex-wrap">
+                  <span class="truncate">${State.escapeHtml(u.username ? '@' + u.username : (u.email || 'Teman'))}</span>
+                  ${(!u.is_me && Array.isArray(u.group_names) && u.group_names.length > 0) ? u.group_names.slice(0, 2).map(g => `<span class="px-1.5 py-0.2 rounded bg-canvas border border-divider text-[9px] font-semibold text-muted">${State.escapeHtml(g)}</span>`).join('') : ''}
+                </div>
               </div>
             </div>
 

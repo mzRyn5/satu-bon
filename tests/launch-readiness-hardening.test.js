@@ -50,6 +50,12 @@ function loadGasSandbox(overrides = {}) {
         setNumberFormat: () => {},
         setFontWeight: () => ({})
       }),
+      appendRow: (rowVals) => {
+        if (!tablesData[name]) tablesData[name] = [];
+        const obj = {};
+        headers.forEach((h, hIdx) => { obj[h] = rowVals[hIdx]; });
+        tablesData[name].push(obj);
+      },
       deleteRow: (rowIndex) => {
         if (tablesData[name]) tablesData[name].splice(rowIndex - 2, 1);
       }
@@ -1024,7 +1030,7 @@ test('Discount -> Service Charge -> Tax Above Subtotal (Tax Includes Service Cha
   assert.ok(modalHtml.includes('onsubmit="event.preventDefault(); UI.submitManualParticipantFromModal();"'), 'modal-add-participant must support form submit via button or Enter');
   assert.ok(splitJs.includes('const isAllowedForGroup = isSuperAdmin || (guestGroup === myGroup)'), '_getKnownParticipantsPool must allow SUPER_ADMIN to see custom guests');
   assert.ok(itemsJs.includes("if (panelMan) panelMan.classList.remove('hidden');") && itemsJs.includes('if (isSuperAdmin) return true;'), 'openAddParticipantModal & renderCustomGuestsInModal must work cleanly for SUPER_ADMIN');
-  assert.ok(codeJs.includes('if (isSuperAdmin && !myGroup) return true;'), 'getAllUsersForPicker must allow SUPER_ADMIN without group_name to see active users');
+  assert.ok(codeJs.includes('if (isSuperAdmin && myGroups.length === 0) return true;'), 'getAllUsersForPicker must allow SUPER_ADMIN without group_name to see active users');
 });
 
 test('PWA/Mobile Anti Auto-Zoom (16px Form Controls), Interactive-Widget Viewport & View-Switch Viewport Reset', () => {
@@ -1058,4 +1064,60 @@ test('Step 1 Subtotal Info Detail Popover Shows Per-Item Total Prices & Full Fee
   assert.ok(splitJs.includes("UI.toggleCategorySubtotalPopover('${safeCatJs}', event)") && splitJs.includes('toggleCategorySubtotalPopover(catName, evt)'), 'Additional category cards must include info detail icon & live composition popover');
   assert.ok(splitJs.includes('<span>Total Item</span>') && splitJs.includes('<span>Dasar Pajak</span>') && splitJs.includes('<span>Service Charge</span>'), 'Subtotal popover must show Total Item, Discount, Service Charge, Tax Base, Tax/PPN & Subtotal');
   assert.ok(mainJs.includes('.cat-subtotal-popover'), 'Global click listener must close subtotal detail popovers when clicking outside');
+});
+
+test('Multi-Group Per User: Backend Helpers, Picker Intersection, Bank Sharing, Admin Member Count & Frontend Chip/Filter UI', () => {
+  const { ctx } = loadGasSandbox({
+    tables: {
+      USERS: [
+        { user_id: 'adm_1', email: 'admin@gmail.com', display_name: 'Admin', role: 'SUPER_ADMIN', status: 'ACTIVE', group_name: '' },
+        { user_id: 'usr_a', email: 'a@gmail.com', display_name: 'Andi', role: 'USER', status: 'ACTIVE', group_name: 'Kantor, Geng SMA' },
+        { user_id: 'usr_b', email: 'b@gmail.com', display_name: 'Budi', role: 'USER', status: 'ACTIVE', group_name: 'Geng SMA' },
+        { user_id: 'usr_c', email: 'c@gmail.com', display_name: 'Citra', role: 'USER', status: 'ACTIVE', group_name: 'Kantor, Keluarga' },
+        { user_id: 'usr_d', email: 'd@gmail.com', display_name: 'Dina', role: 'USER', status: 'ACTIVE', group_name: 'Klub Lari' }
+      ],
+      BANK_ACCOUNTS: [
+        { bank_account_id: 'bnk_b', user_id: 'usr_b', bank_name: 'BCA', account_holder: 'Budi', account_number: '1234567890', visibility: 'PUBLIC', status: 'ACTIVE' },
+        { bank_account_id: 'bnk_d', user_id: 'usr_d', bank_name: 'BRI', account_holder: 'Dina', account_number: '0987654321', visibility: 'PUBLIC', status: 'ACTIVE' }
+      ],
+      EXPENSES: [],
+      EXPENSE_SHARES: [],
+      REIMBURSEMENTS: [],
+      AUDIT_LOGS: [],
+      GROUPS: [],
+      DEVICE_CREDENTIALS: []
+    }
+  });
+
+  // 1. AuthService multi-group helpers
+  assert.deepEqual(Array.from(ctx.AuthService.parseGroupNames('Kantor, geng sma, Kantor,  Keluarga ')), ['Kantor', 'geng sma', 'Keluarga']);
+  assert.equal(ctx.AuthService.formatGroupNames('Kantor, Geng SMA, kantor'), 'Kantor, Geng SMA');
+  assert.equal(ctx.AuthService.hasSharedGroup('Kantor, Geng SMA', 'Geng SMA'), true);
+  assert.equal(ctx.AuthService.hasSharedGroup('Kantor, Geng SMA', 'Klub Lari'), false);
+
+  // 2. updateProfile registers all groups in GROUPS table
+  const updated = ctx.AuthService.updateProfile('usr_a', { groupName: 'Kantor, Geng SMA, Futsal' });
+  assert.equal(updated.group_name, 'Kantor, Geng SMA, Futsal');
+  const groupsRows = Array.from(ctx.Database.getTableRows('GROUPS', { bypassCache: true })).map(g => String(g.name || '').toLowerCase());
+  assert.ok(groupsRows.includes('kantor') && groupsRows.includes('geng sma') && groupsRows.includes('futsal'), 'All user groups must be registered in GROUPS');
+
+  // 3. Bank sharing via shared group intersection
+  const banksBForA = Array.from(ctx.AuthService.getBankAccounts('usr_b', 'usr_a'));
+  const banksDForA = Array.from(ctx.AuthService.getBankAccounts('usr_d', 'usr_a'));
+  assert.equal(banksBForA.length, 1, 'User sharing Geng SMA must see PUBLIC bank account');
+  assert.equal(banksDForA.length, 0, 'User with no shared group must not see unrelated PUBLIC bank account');
+
+  // 4. AdminService GROUPS member_count counts multi-group memberships accurately
+  const studioGroups = ctx.AdminService.getTableData('adm_1', 'GROUPS');
+  const kantorRow = Array.from(studioGroups.rows).find(r => String(r.name).toLowerCase() === 'kantor');
+  const smaRow = Array.from(studioGroups.rows).find(r => String(r.name).toLowerCase() === 'geng sma');
+  assert.equal(kantorRow._member_count_num, 2, 'Kantor should count Andi + Citra = 2');
+  assert.equal(smaRow._member_count_num, 2, 'Geng SMA should count Andi + Budi = 2');
+
+  // 5. Frontend multi-group chip picker & Step 2 filter chips
+  const authExtraJs = fs.readFileSync(path.join(process.cwd(), 'src/scripts/scripts-auth-extra.html'), 'utf8');
+  const splitHtml = fs.readFileSync(path.join(process.cwd(), 'src/views/view-split.html'), 'utf8');
+  const splitJs = fs.readFileSync(path.join(process.cwd(), 'src/scripts/scripts-split.html'), 'utf8');
+  assert.ok(authExtraJs.includes('setGroupChips(') && authExtraJs.includes('addGroupChip(') && authExtraJs.includes('removeGroupChip('), 'scripts-auth-extra.html must implement multi-group chip picker');
+  assert.ok(splitHtml.includes('id="friends-group-filter-bar"') && splitJs.includes('renderFriendGroupFilterBar('), 'Step 2 must render multi-group filter chips bar');
 });

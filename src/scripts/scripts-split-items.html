@@ -512,11 +512,13 @@
       if (!container) return;
       const currentUser = State.get().currentUser;
       const isSuperAdmin = Boolean(currentUser && String(currentUser.role || '').toUpperCase() === 'SUPER_ADMIN');
-      const myGroup = String((currentUser && currentUser.group_name) || '').trim().toLowerCase();
+      const myGroups = (typeof State.parseGroupNames === 'function' ? State.parseGroupNames(currentUser && currentUser.group_name) : [])
+        .map(g => g.toLowerCase());
       const guests = (State.get().customGuests || []).filter(g => {
         if (!g || !g.user_id) return false;
         if (isSuperAdmin) return true;
-        return String(g.group_name || '').trim().toLowerCase() === myGroup;
+        const gg = String(g.group_name || '').trim().toLowerCase();
+        return myGroups.length === 0 ? gg === '' : (gg === '' || myGroups.includes(gg));
       });
       if (guests.length === 0) {
         container.innerHTML = '';

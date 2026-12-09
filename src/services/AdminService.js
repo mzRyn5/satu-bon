@@ -114,7 +114,7 @@ const AdminService = {
     const email = String(data.email || '').trim().toLowerCase();
     const displayName = String(data.displayName || data.display_name || '').trim();
     const username = AuthService.normalizeUsername(data.username || email.split('@')[0]);
-    const groupName = String(data.groupName !== undefined ? data.groupName : (data.group_name || '')).trim().replace(/\s+/g, ' ').slice(0, 80);
+    const groupName = AuthService.formatGroupNames(data.groupName !== undefined ? data.groupName : (data.group_name || ''));
     const password = data.password ? String(data.password).trim() : 'user123';
     const role = data.role === CONFIG.ROLES.SUPER_ADMIN ? CONFIG.ROLES.SUPER_ADMIN : CONFIG.ROLES.USER;
     const status = data.status || CONFIG.USER_STATUS.ACTIVE;
@@ -149,7 +149,7 @@ const AdminService = {
 
     Database.insertRow(CONFIG.TABLES.USERS.name, newUser);
     if (newUser.group_name) {
-      try { AuthService.ensureGroupExists(newUser.group_name, adminUserId); } catch (e) {}
+      try { AuthService.ensureGroupsExist(newUser.group_name, adminUserId); } catch (e) {}
     }
 
     Database.insertRow(CONFIG.TABLES.AUDIT_LOGS.name, {
@@ -181,7 +181,7 @@ const AdminService = {
       email: data.email !== undefined ? String(data.email).trim().toLowerCase() : user.email,
       username: data.username !== undefined ? AuthService.normalizeUsername(data.username) : (user.username || ''),
       group_name: (data.groupName !== undefined || data.group_name !== undefined)
-        ? String(data.groupName !== undefined ? data.groupName : data.group_name).trim().replace(/\s+/g, ' ').slice(0, 80)
+        ? AuthService.formatGroupNames(data.groupName !== undefined ? data.groupName : data.group_name)
         : (user.group_name || ''),
       role: data.role !== undefined ? String(data.role).trim().toUpperCase() : user.role,
       status: data.status !== undefined ? String(data.status).trim().toUpperCase() : user.status,
@@ -212,7 +212,7 @@ const AdminService = {
 
     Database.updateRowById(CONFIG.TABLES.USERS.name, 'user_id', targetUserId, updateFields);
     if (updateFields.group_name) {
-      try { AuthService.ensureGroupExists(updateFields.group_name, adminUserId); } catch (e) {}
+      try { AuthService.ensureGroupsExist(updateFields.group_name, adminUserId); } catch (e) {}
     }
 
     Database.insertRow(CONFIG.TABLES.AUDIT_LOGS.name, {
@@ -358,9 +358,8 @@ const AdminService = {
       let backfilledAny = false;
       allUsers.forEach(u => {
         if (u.status === CONFIG.USER_STATUS.SUSPENDED || u.status === CONFIG.USER_STATUS.DELETED) return;
-        const gRaw = String(u.group_name || '').trim();
-        const gKey = gRaw.toLowerCase();
-        if (gKey) {
+        AuthService.parseGroupNames(u.group_name).forEach(gRaw => {
+          const gKey = gRaw.toLowerCase();
           groupMemberCounts[gKey] = (groupMemberCounts[gKey] || 0) + 1;
           // Auto-backfill kelompok dari user lama yang belum tercatat di tabel GROUPS
           if (!existingGroupKeys.has(gKey)) {
@@ -370,7 +369,7 @@ const AdminService = {
               backfilledAny = true;
             } catch (e) {}
           }
-        }
+        });
       });
       if (backfilledAny) {
         rows = Database.getTableRows(tableConfig.name, { bypassCache: true });
@@ -410,8 +409,9 @@ const AdminService = {
       const activeGroupSet = {};
       allUsers.forEach(u => {
         if (u.status === CONFIG.USER_STATUS.SUSPENDED || u.status === CONFIG.USER_STATUS.DELETED) return;
-        const g = String(u.group_name || '').trim().toLowerCase();
-        if (g) activeGroupSet[g] = true;
+        AuthService.parseGroupNames(u.group_name).forEach(g => {
+          activeGroupSet[g.toLowerCase()] = true;
+        });
       });
 
       const allGroups = Database.getTableRows(CONFIG.TABLES.GROUPS.name, { bypassCache: true });
@@ -602,8 +602,9 @@ const AdminService = {
     const activeUsers = users.filter(u => u.status === CONFIG.USER_STATUS.ACTIVE);
     const groupSet = {};
     users.forEach(u => {
-      const g = String(u.group_name || '').trim();
-      if (g) groupSet[g.toLowerCase()] = g;
+      AuthService.parseGroupNames(u.group_name).forEach(g => {
+        groupSet[g.toLowerCase()] = g;
+      });
     });
 
     const activeExpenses = expenses.filter(e => e.status === CONFIG.EXPENSE_STATUS.ACTIVE);

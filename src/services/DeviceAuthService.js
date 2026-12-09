@@ -385,9 +385,7 @@ const DeviceAuthService = {
     const targetUser = allUsers.find(u => u.user_id === targetUserId);
     const isSuperAdmin = reqUser && reqUser.role === CONFIG.ROLES.SUPER_ADMIN;
 
-    const reqGroup = reqUser ? String(reqUser.group_name || '').trim().toLowerCase() : '';
-    const targetGroup = targetUser ? String(targetUser.group_name || '').trim().toLowerCase() : '';
-    const sharesGroup = Boolean(reqGroup && targetGroup && reqGroup === targetGroup);
+    const sharesGroup = Boolean(reqUser && targetUser && AuthService.hasSharedGroup(reqUser.group_name, targetUser.group_name));
 
     let sharesTransaction = false;
     if (!isSuperAdmin && !sharesGroup && requestingUserId && targetUserId) {

@@ -233,7 +233,7 @@
                   <div class="font-bold text-coffee flex flex-wrap items-center gap-1.5">
                     <span>${State.escapeHtml(u.display_name)}</span>
                     ${isMe ? '<span class="text-[9px] px-1.5 py-0.2 rounded bg-coffee text-white font-extrabold">(Saya)</span>' : ''}
-                    ${u.group_name ? `<span class="text-[9px] px-1.5 py-0.2 rounded bg-papaya-light text-papaya border border-papaya/40 font-bold">${State.escapeHtml(u.group_name)}</span>` : ''}
+                    ${(typeof State.parseGroupNames === 'function' ? State.parseGroupNames(u.group_name) : (u.group_name ? [u.group_name] : [])).map(g => `<span class="text-[9px] px-1.5 py-0.2 rounded bg-papaya-light text-papaya border border-papaya/40 font-bold">${State.escapeHtml(g)}</span>`).join('')}
                   </div>
                   <div class="text-[10px] text-muted font-mono">${u.username ? '@' + State.escapeHtml(u.username) + ' · ' : ''}<span class="sm:hidden">${State.escapeHtml(u.email)}</span></div>
                 </div>
@@ -536,7 +536,11 @@
       const unEl = document.getElementById('admin-user-form-username');
       const grpEl = document.getElementById('admin-user-form-group');
       if (unEl) unEl.value = user.username || '';
-      if (grpEl) grpEl.value = user.group_name || '';
+      if (typeof this.setGroupChips === 'function') {
+        this.setGroupChips('admin', user.group_name || '');
+      } else if (grpEl) {
+        grpEl.value = user.group_name || '';
+      }
       document.getElementById('admin-user-form-password').value = '';
       document.getElementById('admin-user-form-password').required = false;
       document.getElementById('admin-user-form-password-hint').innerText = '(Kosongkan jika tidak ingin ganti password)';
@@ -553,8 +557,10 @@
       if (!dl) return;
       const set = {};
       (this._adminUsersList || []).forEach(u => {
-        const g = String(u.group_name || '').trim();
-        if (g) set[g.toLowerCase()] = g;
+        const list = typeof State.parseGroupNames === 'function' ? State.parseGroupNames(u.group_name) : (u.group_name ? [u.group_name] : []);
+        list.forEach(g => {
+          set[g.toLowerCase()] = g;
+        });
       });
       dl.innerHTML = Object.keys(set).sort().map(k => `<option value="${State.escapeHtml(set[k])}"></option>`).join('');
     },
@@ -565,7 +571,9 @@
       const name = document.getElementById('admin-user-form-name').value.trim();
       const email = document.getElementById('admin-user-form-email').value.trim();
       const username = (document.getElementById('admin-user-form-username')?.value || '').trim();
-      const groupName = (document.getElementById('admin-user-form-group')?.value || '').trim();
+      const groupName = typeof this.getGroupChipsValue === 'function'
+        ? this.getGroupChipsValue('admin')
+        : (document.getElementById('admin-user-form-group')?.value || '').trim();
       const password = document.getElementById('admin-user-form-password').value;
       const role = document.getElementById('admin-user-form-role').value;
       const status = document.getElementById('admin-user-form-status').value;

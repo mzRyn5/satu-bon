@@ -488,7 +488,7 @@ const AuthService = {
       });
       Database.insertRow(CONFIG.TABLES.USERS.name, user);
       if (user.group_name) {
-        try { this.ensureGroupExists(user.group_name, user.user_id); } catch (e) {}
+        try { this.ensureGroupsExist(user.group_name, user.user_id); } catch (e) {}
       }
       cache.remove(key);
       return this.createAuthenticatedResult(user);
@@ -608,7 +608,7 @@ const AuthService = {
       user_id: Database.generateUUID(),
       email: profile.email,
       username: profile.username || this.normalizeUsername(String(profile.email || '').split('@')[0]),
-      group_name: String(profile.groupName || '').trim(),
+      group_name: this.formatGroupNames(profile.groupName || ''),
       password_hash: profile.passwordHash || '',
       auth_provider: profile.provider,
       auth_subject: profile.subject,
@@ -782,15 +782,69 @@ const AuthService = {
     const users = Database.queryRows(CONFIG.TABLES.USERS.name, () => true);
     users.forEach(u => {
       if (u.status === CONFIG.USER_STATUS.SUSPENDED) return;
-      const g = String(u.group_name || '').trim();
-      if (g) {
+      this.parseGroupNames(u.group_name).forEach(g => {
         const key = g.toLowerCase();
         if (!map[key]) {
           map[key] = g;
         }
-      }
+      });
     });
     return Object.keys(map).map(k => map[k]).sort((a, b) => a.localeCompare(b, 'id'));
+  },
+
+  /**
+   * Memecah nilai group_name (string koma atau array) menjadi array nama kelompok bersih & unik
+   * @param {string|string[]} raw
+   * @returns {string[]}
+   */
+  parseGroupNames(raw) {
+    const parts = Array.isArray(raw) ? raw : String(raw || '').split(',');
+    const seen = {};
+    const out = [];
+    for (let i = 0; i < parts.length; i++) {
+      const clean = String(parts[i] || '').trim().replace(/\s+/g, ' ').slice(0, 40);
+      if (!clean) continue;
+      const key = clean.toLowerCase();
+      if (!seen[key]) {
+        seen[key] = true;
+        out.push(clean);
+        if (out.length >= 10) break;
+      }
+    }
+    return out;
+  },
+
+  /**
+   * Memformat multi-group menjadi string koma terstandardisasi untuk disimpan di USERS.group_name
+   * @param {string|string[]} raw
+   * @returns {string}
+   */
+  formatGroupNames(raw) {
+    return this.parseGroupNames(raw).join(', ').slice(0, 240);
+  },
+
+  /**
+   * Memastikan seluruh kelompok pada daftar multi-group terdaftar di tabel GROUPS
+   * @param {string|string[]} raw
+   * @param {string} actorUserId
+   */
+  ensureGroupsExist(raw, actorUserId) {
+    this.parseGroupNames(raw).forEach(g => {
+      try { this.ensureGroupExists(g, actorUserId); } catch (e) {}
+    });
+  },
+
+  /**
+   * Memeriksa apakah dua pengguna memiliki minimal 1 irisan kelompok yang sama (case-insensitive)
+   * @param {string|string[]} rawA
+   * @param {string|string[]} rawB
+   * @returns {boolean}
+   */
+  hasSharedGroup(rawA, rawB) {
+    const listA = this.parseGroupNames(rawA).map(g => g.toLowerCase());
+    if (listA.length === 0) return false;
+    const setA = new Set(listA);
+    return this.parseGroupNames(rawB).some(g => setA.has(g.toLowerCase()));
   },
 
   /**
@@ -825,9 +879,9 @@ const AuthService = {
     }
 
     if (data.groupName !== undefined) {
-      updateFields.group_name = String(data.groupName || '').trim().replace(/\s+/g, ' ').slice(0, 80);
+      updateFields.group_name = this.formatGroupNames(data.groupName);
       if (updateFields.group_name) {
-        try { this.ensureGroupExists(updateFields.group_name, userId); } catch (e) {}
+        try { this.ensureGroupsExist(updateFields.group_name, userId); } catch (e) {}
       }
     }
 

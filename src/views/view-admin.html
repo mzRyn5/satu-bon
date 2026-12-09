@@ -558,8 +558,15 @@
             <input type="text" id="admin-user-form-username" placeholder="contoh: dimas.s" class="w-full px-3 py-2 rounded-xl border border-divider bg-surface focus:bg-canvas focus:border-papaya focus:outline-none font-mono">
           </div>
           <div>
-            <label class="block font-bold text-coffee mb-1">Kelompok</label>
-            <input type="text" id="admin-user-form-group" list="admin-group-datalist" placeholder="Mis. Tim Proyek A" class="w-full px-3 py-2 rounded-xl border border-divider bg-surface focus:bg-canvas focus:border-papaya focus:outline-none">
+            <label class="block font-bold text-coffee mb-1">Kelompok (Bisa Multi-Group)</label>
+            <div id="admin-user-group-chips" class="flex flex-wrap gap-1.5 mb-1.5 empty:hidden"></div>
+            <div class="relative" id="admin-group-combo-wrap">
+              <input type="text" id="admin-user-form-group" list="admin-group-datalist" placeholder="Tambah / pilih kelompok (Enter)" onfocus="UI.openGroupDropdown('admin')" oninput="UI.filterGroupDropdown('admin', this.value)" onkeydown="UI.handleGroupChipKeydown('admin', event)" autocomplete="off" class="w-full pl-3 pr-7 py-2 rounded-xl border border-divider bg-surface focus:bg-canvas focus:border-papaya focus:outline-none">
+              <button type="button" onclick="UI.toggleGroupDropdown('admin', event)" class="absolute right-1.5 top-1/2 -translate-y-1/2 p-0.5 text-muted hover:text-ink cursor-pointer" aria-label="Buka daftar kelompok">
+                <i data-lucide="chevron-down" class="w-3.5 h-3.5"></i>
+              </button>
+              <div id="admin-group-dropdown" class="hidden absolute left-0 right-0 top-full mt-1 z-50 max-h-44 overflow-y-auto rounded-xl bg-canvas border border-divider shadow-xl p-1 text-xs space-y-0.5"></div>
+            </div>
           </div>
         </div>
 

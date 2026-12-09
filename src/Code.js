@@ -188,16 +188,16 @@ function apiHandler(action, payload, sessionToken) {
         break;
       case 'getAllUsersForPicker': {
         const isSuperAdmin = currentUser && currentUser.role === CONFIG.ROLES.SUPER_ADMIN;
-        const myGroup = String(currentUser.group_name || '').trim().toLowerCase();
+        const myGroups = AuthService.parseGroupNames(currentUser.group_name);
         result = Database.getTableRows(CONFIG.TABLES.USERS.name)
           .filter(u => {
             if (u.status === CONFIG.USER_STATUS.SUSPENDED) return false;
             if (u.user_id === userId) return true;
             if (u.role === CONFIG.ROLES.SUPER_ADMIN) return false;
-            // Super Admin tanpa kelompok dapat melihat seluruh pengguna aktif; user biasa terisolasi per kelompok
-            if (isSuperAdmin && !myGroup) return true;
-            if (!myGroup) return false;
-            return String(u.group_name || '').trim().toLowerCase() === myGroup;
+            // Super Admin tanpa kelompok dapat melihat seluruh pengguna aktif; user biasa melihat teman dari semua kelompoknya
+            if (isSuperAdmin && myGroups.length === 0) return true;
+            if (myGroups.length === 0) return false;
+            return AuthService.hasSharedGroup(myGroups, u.group_name);
           })
           .map(u => ({
             user_id: u.user_id,

@@ -349,9 +349,10 @@
       document.getElementById('settings-role-badge').innerText = u.role === 'SUPER_ADMIN' ? 'Super Admin' : 'Pengguna';
 
       const grpBadge = document.getElementById('settings-group-badge');
+      const userGroups = typeof State.parseGroupNames === 'function' ? State.parseGroupNames(u.group_name) : (u.group_name ? [u.group_name] : []);
       if (grpBadge) {
-        if (u.group_name) {
-          grpBadge.innerText = u.group_name;
+        if (userGroups.length > 0) {
+          grpBadge.innerText = userGroups.join(' · ');
           grpBadge.classList.remove('hidden');
         } else {
           grpBadge.classList.add('hidden');
@@ -360,7 +361,11 @@
       const unInput = document.getElementById('settings-username-input');
       const grpInput = document.getElementById('settings-group-input');
       if (unInput) unInput.value = u.username || '';
-      if (grpInput) grpInput.value = u.group_name || '';
+      if (typeof this.setGroupChips === 'function') {
+        this.setGroupChips('settings', u.group_name || '');
+      } else if (grpInput) {
+        grpInput.value = u.group_name || '';
+      }
       this.loadPublicGroupsForDatalists();
       this.refreshBiometricUI();
       if (typeof this.syncBiometricDeviceStatus === 'function') {

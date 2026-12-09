@@ -363,18 +363,32 @@ const ExpenseService = {
         myPaymentStatus = allSettled ? 'PAID' : 'PENDING';
       }
 
-      // Resolusi nama kelompok bon dari pembayar -> pembuat -> peserta pertama yang memiliki group_name
+      // Resolusi nama kelompok bon: prioritaskan irisan kelompok terbanyak antar peserta bon, fallback ke grup pertama pembayar/pembuat
       const creator = userMap[exp.created_by_user_id];
-      let resolvedGroupName = String((payer && payer.group_name) || (creator && creator.group_name) || '').trim();
-      if (!resolvedGroupName && rawExpShares.length > 0) {
-        for (let si = 0; si < rawExpShares.length; si++) {
-          const partUser = userMap[rawExpShares[si].user_id];
-          if (partUser && String(partUser.group_name || '').trim()) {
-            resolvedGroupName = String(partUser.group_name).trim();
-            break;
-          }
+      const groupVotes = {};
+      const groupDisplay = {};
+      const participantUsers = [payer, creator].concat(rawExpShares.map(s => userMap[s.user_id])).filter(Boolean);
+      const seenVoteUsers = {};
+      participantUsers.forEach(u => {
+        if (!u || !u.user_id || seenVoteUsers[u.user_id]) return;
+        seenVoteUsers[u.user_id] = true;
+        const uGroups = (typeof AuthService !== 'undefined' && typeof AuthService.parseGroupNames === 'function')
+          ? AuthService.parseGroupNames(u.group_name)
+          : String(u.group_name || '').split(',').map(s => s.trim()).filter(Boolean);
+        uGroups.forEach(g => {
+          const key = g.toLowerCase();
+          groupVotes[key] = (groupVotes[key] || 0) + 1;
+          if (!groupDisplay[key]) groupDisplay[key] = g;
+        });
+      });
+      let resolvedGroupName = '';
+      let maxVotes = 0;
+      Object.keys(groupVotes).forEach(k => {
+        if (groupVotes[k] > maxVotes) {
+          maxVotes = groupVotes[k];
+          resolvedGroupName = groupDisplay[k];
         }
-      }
+      });
 
       return Object.assign({}, exp, {
         payer_name: payerName,

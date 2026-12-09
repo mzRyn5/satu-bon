@@ -134,11 +134,33 @@
       this.notify();
     },
 
+    parseGroupNames(raw) {
+      const parts = Array.isArray(raw) ? raw : String(raw || '').split(',');
+      const seen = {};
+      const out = [];
+      for (let i = 0; i < parts.length; i++) {
+        const clean = String(parts[i] || '').trim().replace(/\s+/g, ' ').slice(0, 40);
+        if (!clean) continue;
+        const key = clean.toLowerCase();
+        if (!seen[key]) {
+          seen[key] = true;
+          out.push(clean);
+          if (out.length >= 10) break;
+        }
+      }
+      return out;
+    },
+
+    formatGroupNames(raw) {
+      return this.parseGroupNames(raw).join(', ').slice(0, 240);
+    },
+
     addCustomGuest(name) {
       const clean = String(name || '').trim();
       if (!clean) return null;
       const guestId = 'guest_' + Date.now() + Math.random().toString(36).substring(2, 6);
-      const ownerGroup = String((this._data.currentUser && this._data.currentUser.group_name) || '').trim().toLowerCase();
+      const userGroups = this.parseGroupNames(this._data.currentUser && this._data.currentUser.group_name);
+      const ownerGroup = (userGroups[0] || '').toLowerCase();
       const newGuest = {
         user_id: guestId,
         display_name: clean,

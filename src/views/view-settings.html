@@ -49,8 +49,9 @@
               </div>
             </div>
           </div>
+          <div id="settings-group-chips" class="flex flex-wrap gap-1.5 mb-1.5 empty:hidden"></div>
           <div class="relative" id="settings-group-combo-wrap">
-            <input type="text" id="settings-group-input" placeholder="Pilih / ketik kelompok" onfocus="UI.openGroupDropdown('settings')" oninput="UI.filterGroupDropdown('settings', this.value)" autocomplete="off" class="w-full pl-3 pr-7 py-2 text-xs rounded-lg border border-divider bg-surface focus:bg-canvas focus:border-papaya focus:outline-none">
+            <input type="text" id="settings-group-input" placeholder="Tambah / pilih kelompok (Enter)" onfocus="UI.openGroupDropdown('settings')" oninput="UI.filterGroupDropdown('settings', this.value)" onkeydown="UI.handleGroupChipKeydown('settings', event)" autocomplete="off" class="w-full pl-3 pr-7 py-2 text-xs rounded-lg border border-divider bg-surface focus:bg-canvas focus:border-papaya focus:outline-none">
             <button type="button" onclick="UI.toggleGroupDropdown('settings', event)" class="absolute right-1.5 top-1/2 -translate-y-1/2 p-0.5 text-muted hover:text-ink cursor-pointer" aria-label="Buka daftar kelompok">
               <i data-lucide="chevron-down" class="w-3.5 h-3.5"></i>
             </button>

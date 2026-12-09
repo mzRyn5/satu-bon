@@ -124,9 +124,10 @@
                 </div>
               </div>
             </div>
+            <div id="reg-group-chips" class="flex flex-wrap gap-1.5 mb-1.5 empty:hidden"></div>
             <div class="relative" id="reg-group-combo-wrap">
               <i data-lucide="users" class="w-4 h-4 text-muted absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none"></i>
-              <input type="text" id="reg-group" placeholder="Pilih / ketik kelompok" onfocus="UI.openGroupDropdown('reg')" oninput="UI.filterGroupDropdown('reg', this.value)" autocomplete="off" class="w-full pl-9 pr-8 py-2.5 text-sm rounded-xl border border-divider focus:outline-none focus:border-papaya bg-surface focus:bg-canvas transition-all-fast">
+              <input type="text" id="reg-group" placeholder="Tambah / pilih kelompok (Enter)" onfocus="UI.openGroupDropdown('reg')" oninput="UI.filterGroupDropdown('reg', this.value)" onkeydown="UI.handleGroupChipKeydown('reg', event)" autocomplete="off" class="w-full pl-9 pr-8 py-2.5 text-sm rounded-xl border border-divider focus:outline-none focus:border-papaya bg-surface focus:bg-canvas transition-all-fast">
               <button type="button" onclick="UI.toggleGroupDropdown('reg', event)" class="absolute right-2 top-1/2 -translate-y-1/2 p-1 text-muted hover:text-ink cursor-pointer" aria-label="Buka daftar kelompok">
                 <i data-lucide="chevron-down" class="w-4 h-4"></i>
               </button>
